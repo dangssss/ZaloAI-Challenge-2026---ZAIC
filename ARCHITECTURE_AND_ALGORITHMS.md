@@ -4,7 +4,7 @@
 
 ---
 
-## 📑 Mục Lục
+## Muc Luc
 1. [Hàm Mục Tiêu & Nguyên Lý Bất Biến (Deterministic Invariant)](#1-hàm-mục-tiêu--nguyên-lý-bất-biến)
 2. [Sơ Đồ Kiến Trúc Toàn Cảnh (End-to-End Architecture)](#2-sơ-đồ-kiến-trúc-toàn-cảnh)
 3. [Mô Hình Dữ Liệu Hợp Nhất (Unified Virtual Schema in DuckDB)](#3-mô-hình-dữ-liệu-hợp-nhất)
