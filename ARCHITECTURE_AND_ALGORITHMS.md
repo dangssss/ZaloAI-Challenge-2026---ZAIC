@@ -4,35 +4,40 @@
 
 ---
 
-## Muc Luc
-1. [Hàm Mục Tiêu & Nguyên Lý Bất Biến (Deterministic Invariant)](#1-hàm-mục-tiêu--nguyên-lý-bất-biến)
-2. [Sơ Đồ Kiến Trúc Toàn Cảnh (End-to-End Architecture)](#2-sơ-đồ-kiến-trúc-toàn-cảnh)
-3. [Mô Hình Dữ Liệu Hợp Nhất (Unified Virtual Schema in DuckDB)](#3-mô-hình-dữ-liệu-hợp-nhất)
-4. [Ánh Xạ Chuẩn Xác Với Rulebook Cuộc Thi (Sections 1-7)](#4-ánh-xạ-chuẩn-xác-với-rulebook-cuộc-thi)
-5. [Chi Tiết 11 Thuật Toán Cốt Lõi (Core Algorithms)](#5-chi-tiết-11-thuật-toán-cốt-lõi)
-   - [Thuật Toán 1: Chuẩn Hóa Số Liệu & Tiền Tệ Viết Tắt Tiếng Việt](#thuật-toán-1-chuẩn-hóa-số-liệu--tiền-tệ-viết-tắt-tiếng-việt)
-   - [Thuật Toán 2: Khử Nhập Nhằng Ngày Tháng Excel & Tối Đa Hóa Phương Sai Giờ](#thuật-toán-2-khử-nhập-nhằng-ngày-tháng-excel--tối-đa-hóa-phương-sai-giờ)
-   - [Thuật Toán 3: Chuẩn Hóa Thời Gian Ngữ Nghĩa, Phân Ca & Lịch Âm Tết](#thuật-toán-3-chuẩn-hóa-thời-gian-ngữ-nghĩa-phân-ca--lịch-âm-tết)
-   - [Thuật Toán 4: Chuẩn Hóa Trạng Thái & Ghi Nhận Doanh Thu Nghiêm Ngặt](#thuật-toán-4-chuẩn-hóa-trạng-thái--ghi-nhận-doanh-thu-nghiêm-ngặt)
-   - [Thuật Toán 5: Đối Soát Công Nợ Đa Nguồn (Loại Trừ COD & Sàn TMĐT)](#thuật-toán-5-đối-soát-công-nợ-đa-nguồn)
-   - [Thuật Toán 6: Gán Quyền & Xếp Hạng Hiệu Suất Nhân Viên Bán Hàng](#thuật-toán-6-gán-quyền--xếp-hạng-hiệu-suất-nhân-viên-bán-hàng)
-   - [Thuật Toán 7: Đếm Ngưỡng Doanh Thu Theo Đơn & Theo Ngày (GROUP BY HAVING)](#thuật-toán-7-đếm-ngưỡng-doanh-thu-theo-đơn--theo-ngày)
-   - [Thuật Toán 8: Giá Nhập Bình Quân Gia Quyền & Khớp Tên Hàng Mờ](#thuật-toán-8-giá-nhập-bình-quân-gia-quyền--khớp-tên-hàng-mờ)
+## Mục Lục
+1. [Hàm Mục Tiêu và Nguyên Lý Bất Biến](#1-hàm-mục-tiêu-và-nguyên-lý-bất-biến)
+2. [Sơ Đồ Kiến Trúc Toàn Cảnh](#2-sơ-đồ-kiến-trúc-toàn-cảnh)
+3. [Mô Hình Dữ Liệu Hợp Nhất trong DuckDB](#3-mô-hình-dữ-liệu-hợp-nhất-trong-duckdb)
+4. [Ánh Xạ Chuẩn Xác Với Rulebook Cuộc Thi](#4-ánh-xạ-chuẩn-xác-với-rulebook-cuộc-thi)
+5. [Chi Tiết 12 Thuật Toán Cốt Lõi](#5-chi-tiết-12-thuật-toán-cốt-lõi)
+   - [Thuật Toán 1: Chuẩn Hóa Số Liệu và Tiền Tệ Viết Tắt Tiếng Việt](#thuật-toán-1-chuẩn-hóa-số-liệu-và-tiền-tệ-viết-tắt-tiếng-việt)
+   - [Thuật Toán 2: Khử Nhập Nhằng Ngày Tháng Excel và Tối Đa Hóa Phương Sai Giờ](#thuật-toán-2-khử-nhập-nhằng-ngày-tháng-excel-và-tối-đa-hóa-phương-sai-giờ)
+   - [Thuật Toán 3: Chuẩn Hóa Thời Gian Ngữ Nghĩa, Phân Ca và Lịch Âm Tết](#thuật-toán-3-chuẩn-hóa-thời-gian-ngữ-nghĩa-phân-ca-và-lịch-âm-tết)
+   - [Thuật Toán 4: Chuẩn Hóa Trạng Thái và Ghi Nhận Doanh Thu Nghiêm Ngặt](#thuật-toán-4-chuẩn-hóa-trạng-thái-và-ghi-nhận-doanh-thu-nghiêm-ngặt)
+   - [Thuật Toán 5: Đối Soát Công Nợ Đa Nguồn (Loại Trừ COD và Sàn TMĐT)](#thuật-toán-5-đối-soát-công-nợ-đa-nguồn)
+   - [Thuật Toán 6: Gán Quyền và Xếp Hạng Hiệu Suất Nhân Viên Bán Hàng](#thuật-toán-6-gán-quyền-và-xếp-hạng-hiệu-suất-nhân-viên-bán-hàng)
+   - [Thuật Toán 7: Đếm Ngưỡng Doanh Thu Theo Đơn và Theo Ngày (GROUP BY HAVING)](#thuật-toán-7-đếm-ngưỡng-doanh-thu-theo-đơn-và-theo-ngày)
+   - [Thuật Toán 8: Giá Nhập Bình Quân Gia Quyền và Khớp Tên Hàng Mờ](#thuật-toán-8-giá-nhập-bình-quân-gia-quyền-và-khớp-tên-hàng-mờ)
    - [Thuật Toán 9: Bộ Giải Quyết Riêng Cho Ngành Dọc (Cà Phê, Nhà Thuốc, VLXD)](#thuật-toán-9-bộ-giải-quyết-riêng-cho-ngành-dọc)
-   - [Thuật Toán 10: Cơ Chế Kiểm Định DPC & Bộ Điều Khiển Từ Chối (Abstain Governor)](#thuật-toán-10-cơ-chế-kiểm-định-dpc--bộ-điều-khiển-từ-chối)
-   - [Thuật Toán 11: Fine-Tuning Qwen2.5 Làm Structured JSON Query Router](#thuật-toán-11-fine-tuning-qwen25-làm-structured-json-query-router)
-6. [Hướng Dẫn Đóng Góp & Phát Triển (Team Contribution Guide)](#6-hướng-dẫn-đóng-góp--phát-triển)
+   - [Thuật Toán 10: Xử Lý 10 Quy Tắc Nghiệp Vụ Mới Của Public Test](#thuật-toán-10-xử-lý-10-quy-tắc-nghiệp-vụ-mới-của-public-test)
+   - [Thuật Toán 11: Cơ Chế Kiểm Định DPC và Bộ Điều Khiển Từ Chối Thông Minh](#thuật-toán-11-cơ-chế-kiểm-định-dpc-và-bộ-điều-khiển-từ-chối-thông-minh)
+   - [Thuật Toán 12: Chiến Lược Nâng Cấp Mô Hình Qwen2.5-7B và 14B QLoRA Router](#thuật-toán-12-chiến-lược-nâng-cấp-mô-hình-qwen25-7b-và-14b-qlora-router)
+6. [Hướng Dẫn Đóng Góp và Phát Triển Dành Cho Toàn Đội](#6-hướng-dẫn-đóng-góp-và-phát-triển-dành-cho-toàn-đội)
 
 ---
 
-## 1. Hàm Mục Tiêu & Nguyên Lý Bất Biến
+## 1. Hàm Mục Tiêu và Nguyên Lý Bất Biến
 
 ### 1.1 Thách thức toán học của Penalized Accuracy (PA)
 Độ đo đánh giá của bài toán:
-$$\text{PA} = \frac{N_{\text{correct}} - N_{\text{incorrect}}}{N_{\text{total}}}$$
-- **Đúng**: $+1.0$ điểm
-- **Sai**: $-1.0$ điểm
-- **Abstain (Không trả lời được)**: $0.0$ điểm
+
+$$
+\text{PA} = \frac{N_{\text{correct}} - N_{\text{incorrect}}}{N_{\text{total}}}
+$$
+
+- **Đúng**: +1.0 điểm
+- **Sai**: -1.0 điểm
+- **Abstain (Không trả lời được)**: 0.0 điểm
 
 > [!WARNING]
 > **Hệ quả của hàm mục tiêu:** Kỳ vọng điểm số của việc dự đoán ngẫu nhiên hoặc đoán mò với xác suất tin cậy $p < 0.5$ luôn luôn là số âm:
@@ -52,44 +57,44 @@ $$\text{PA} = \frac{N_{\text{correct}} - N_{\text{incorrect}}}{N_{\text{total}}}
 
 ```mermaid
 flowchart TD
-    subgraph S1["Phase 1: Ingestion & Normalization"]
-        RawFiles["Raw SME Files<br/>(.sqlite, .xlsx, .csv)"] --> IngestEngine["Ingestion Engine<br/>(app/ingestion.py)"]
-        IngestEngine --> NormNum["parse_numeric()<br/>(1tr190 -> 1,190,000)"]
-        IngestEngine --> NormDate["parse_date_str()<br/>(Excel serial 45658 -> 2025-01-01)"]
-        IngestEngine --> VarHour["Hour Variance Selection<br/>(Chọn cột có giờ chi tiết > 1 unique)"]
-        IngestEngine --> StatusMap["Canonical Status Map<br/>(Huỷ đơn, Trả hàng, Hoàn thành)"]
+    subgraph S1["Pha 1: Nạp & Chuẩn Hóa Dữ Liệu"]
+        RawFiles["File SME Thô (.sqlite, .xlsx, .csv)"] --> IngestEngine["Ingestion Engine (app/ingestion.py)"]
+        IngestEngine --> NormNum["parse_numeric()<br/>1tr190 -> 1,190,000"]
+        IngestEngine --> NormDate["parse_date_str()<br/>Excel serial 45658 -> 2025-01-01"]
+        IngestEngine --> VarHour["Hour Variance Selection<br/>Chọn cột có giờ chi tiết > 1 unique"]
+        IngestEngine --> StatusMap["Canonical Status Map<br/>Huỷ đơn, Trả hàng, Hoàn thành"]
         NormNum & NormDate & VarHour & StatusMap --> DuckDBSchema[("DuckDB In-Memory<br/>Virtual Views: sales, purchase, debt, inventory")]
     end
 
-    subgraph S2["Phase 2: Semantic Intent & Temporal Routing"]
-        UserQ["User Question (Tiếng Việt SME)"] --> TempEng["Temporal Engine (app/temporal.py)<br/>(as_of_date, ca sáng/chiều, MTD, YoY, Tết)"]
+    subgraph S2["Pha 2: Phân Tích Ý Định & Điều Hướng"]
+        UserQ["Câu hỏi người dùng (Tiếng Việt SME)"] --> TempEng["Temporal Engine (app/temporal.py)<br/>as_of_date, ca sáng/chiều, MTD, YoY, Tết"]
         UserQ --> PlanRouter{"Planner & Intent Router (app/planner.py)"}
         TempEng --> PlanRouter
         
         PlanRouter -->|"Câu hỏi ngoài phạm vi dữ liệu"| AbstainAction["Abstain Governor<br/>type: unanswerable (0 điểm)"]
-        PlanRouter -->|"Pattern khớp nghiệp vụ SME"| DomainSolvers["Domain Solvers (P0)<br/>(Staff, Debt, Threshold, Unit Qty, Growth)"]
-        PlanRouter -->|"Ý định phức tạp / Long-tail"| LLMRouters["LoRA Qwen2.5-1.5B (P1)<br/>(JSON Query Plan Generator)"]
+        PlanRouter -->|"Mẫu nghiệp vụ xác định"| DomainSolvers["Domain Solvers (P0)<br/>Staff, Debt, Threshold, Unit Qty, Growth"]
+        PlanRouter -->|"Ý định phức tạp / Long-tail"| LLMRouters["LoRA Qwen2.5-7B / 14B (P1)<br/>JSON Query Plan Generator"]
     end
 
-    subgraph S3["Phase 3: Deterministic Query Execution"]
+    subgraph S3["Pha 3: Thực Thi Xác Định"]
         DomainSolvers -->|"Verified SQL / Pandas Plan"| ExecDuckDB["DuckDB Execution Engine"]
         LLMRouters -->|"Structured JSON Plan"| ExecDuckDB
         DuckDBSchema -.-> ExecDuckDB
-        ExecDuckDB --> RawVal["Computed Analytical Result"]
+        ExecDuckDB --> RawVal["Kết quả tính toán phân tích"]
     end
 
-    subgraph S4["Phase 4: Sanity Guard & Output Submission"]
-        RawVal --> GuardVerifier["DPC Verifier & Sanity Guard (app/verifier.py)<br/>(Check expected_type, percent 0-100, non-negative)"]
-        GuardVerifier -->|"Fail Sanity"| AbstainAction
-        GuardVerifier -->|"Pass Sanity"| Formatter["Output Formatter (app/output.py)"]
+    subgraph S4["Pha 4: Kiểm Định & Định Dạng Kết Quả"]
+        RawVal --> GuardVerifier["DPC Verifier & Sanity Guard (app/verifier.py)<br/>Kiểm tra expected_type, percent 0-100, non-negative"]
+        GuardVerifier -->|"Không đạt chuẩn"| AbstainAction
+        GuardVerifier -->|"Đạt chuẩn"| Formatter["Output Formatter (app/output.py)"]
         AbstainAction --> Formatter
-        Formatter --> OutputLine["submission.jsonl<br/>{id, type, answer}"]
+        Formatter --> OutputLine["submission.jsonl<br/>id, type, answer"]
     end
 ```
 
 ---
 
-## 3. Mô Hình Dữ Liệu Hợp Nhất (Unified Virtual Schema)
+## 3. Mô Hình Dữ Liệu Hợp Nhất trong DuckDB
 
 Toàn bộ dữ liệu từ 3 định dạng khác nhau (`.sqlite`, `.xlsx`, `.csv`) được nạp và chuẩn hóa thành 4 Virtual Views trong DuckDB:
 
@@ -153,22 +158,22 @@ erDiagram
 
 | Mục Rulebook | Quy định Trọng yếu của Zalo | Cách Hệ Thống Cài Đặt (Code Invariant) | File Nguồn |
 | :--- | :--- | :--- | :--- |
-| **§1. Đơn & Doanh thu** | Bỏ toàn bộ đơn có dòng trả hàng hoặc huỷ. Doanh thu = Tổng thành tiền dòng hàng (đã trừ giảm giá dòng, không trừ giảm giá cả đơn). | Lọc `_is_valid_order = true`, tính `SUM(_amount)`. Đơn đang giao vẫn tính doanh thu. | [`app/ingestion.py`](file:///d:/THIZALO/app/ingestion.py), [`app/planner.py`](file:///d:/THIZALO/app/planner.py) |
-| **§1. Hình thức thanh toán** | COD là hình thức thanh toán riêng, không tính vào tiền mặt hay nợ. | Phân loại `_payment_method` độc lập (`cod`, `cash`, `transfer`, `debt`). | [`app/ingestion.py`](file:///d:/THIZALO/app/ingestion.py) |
-| **§2. Thời gian & Ca** | Ca sáng: `06:00 - 13:59`, Ca chiều: `14:00 - 21:59`. Mốc tương đối tính theo `as_of_date`. | `TemporalEngine` trích xuất `shift`: sáng (`6 <= hour < 14`), chiều (`14 <= hour < 22`). | [`app/temporal.py`](file:///d:/THIZALO/app/temporal.py) |
-| **§2. Lịch Âm Tết** | Từ 23 tháng Chạp năm trước đến mùng 10 tháng Giêng. | Tra cứu bảng `calendar.csv` để chuyển đổi ngày âm sang khoảng ngày dương lịch. | [`app/temporal.py`](file:///d:/THIZALO/app/temporal.py) |
-| **§3. Xếp hạng Hàng & Khách** | Bỏ "Phí phục vụ". Bán chạy tính theo số lượng đơn vị cơ bản `SUM(_qty)`. Khách vãng lai bỏ khỏi xếp hạng khách. | Loại bỏ `"phí phục vụ"` trong query mặt hàng. Xếp hạng theo `SUM(_qty)`. | [`app/planner.py`](file:///d:/THIZALO/app/planner.py) |
-| **§3. Nhân viên giỏi nhất** | Xếp theo doanh thu `SUM(_amount)` trong kỳ, không theo số lượng đơn. | Truy vấn `ORDER BY SUM(_amount) DESC LIMIT 1` trên trường `_seller`. | [`app/planner.py`](file:///d:/THIZALO/app/planner.py) |
-| **§4. Công nợ** | Bỏ đơn COD và sàn TMĐT khỏi công nợ. Tuổi nợ tính từ ngày đặt đơn. | Chỉ tính hóa đơn có PTTT `ghi nợ/công nợ`. Tuổi nợ = `as_of_date - order_date`. | [`app/domain_solvers.py`](file:///d:/THIZALO/app/domain_solvers.py) |
-| **§5. Giá nhập bình quân** | Bình quân gia quyền theo số lượng: $\frac{\sum (q_i \cdot p_i)}{\sum q_i}$. | Bỏ phiếu nhập huỷ, tính tỷ số tổng tiền trên tổng số lượng nhập. | [`app/planner.py`](file:///d:/THIZALO/app/planner.py) |
-| **§6. Ngành dọc** | Cà phê: Size M/L tính món tận cùng `(M)` hoặc `(L)`. Nhà thuốc: Phân loại kê đơn vs không kê đơn theo danh mục. | `CoffeeSolver`, `PharmacySolver`, `ConstructionSolver` xử lý logic đặc thù. | [`app/domain_solvers.py`](file:///d:/THIZALO/app/domain_solvers.py) |
-| **§7. Không trả lời được** | Kỳ hỏi nằm hoàn toàn ngoài dữ liệu shop, hoặc thiếu cột thông tin $\to$ `unanswerable`. | `SchemaGuard` & `DateBoundaryGuard` phát hiện và trả về `unanswerable` (0 điểm). | [`app/verifier.py`](file:///d:/THIZALO/app/verifier.py) |
+| **Mục 1. Đơn & Doanh thu** | Bỏ toàn bộ đơn có dòng trả hàng hoặc huỷ. Doanh thu = Tổng thành tiền dòng hàng (đã trừ giảm giá dòng, không trừ giảm giá cả đơn). | Lọc `_is_valid_order = true`, tính `SUM(_amount)`. Đơn đang giao vẫn tính doanh thu. | `app/ingestion.py`, `app/planner.py` |
+| **Mục 1. Hình thức thanh toán** | COD là hình thức thanh toán riêng, không tính vào tiền mặt hay nợ. | Phân loại `_payment_method` độc lập (`cod`, `cash`, `transfer`, `debt`). | `app/ingestion.py` |
+| **Mục 2. Thời gian & Ca** | Ca sáng: `06:00 - 13:59`, Ca chiều: `14:00 - 21:59`. Mốc tương đối tính theo `as_of_date`. | `TemporalEngine` trích xuất `shift`: sáng (`6 <= hour < 14`), chiều (`14 <= hour < 22`). | `app/temporal.py` |
+| **Mục 2. Lịch Âm Tết** | Từ 23 tháng Chạp năm trước đến mùng 10 tháng Giêng. | Tra cứu bảng `calendar.csv` để chuyển đổi ngày âm sang khoảng ngày dương lịch. | `app/temporal.py` |
+| **Mục 3. Xếp hạng Hàng & Khách** | Bỏ "Phí phục vụ". Bán chạy tính theo số lượng đơn vị cơ bản `SUM(_qty)`. Khách vãng lai bỏ khỏi xếp hạng khách. | Loại bỏ `"phí phục vụ"` trong query mặt hàng. Xếp hạng theo `SUM(_qty)`. | `app/planner.py` |
+| **Mục 3. Nhân viên giỏi nhất** | Xếp theo doanh thu `SUM(_amount)` trong kỳ, không theo số lượng đơn. | Truy vấn `ORDER BY SUM(_amount) DESC LIMIT 1` trên trường `_seller`. | `app/planner.py` |
+| **Mục 4. Công nợ** | Bỏ đơn COD và sàn TMĐT khỏi công nợ. Tuổi nợ tính từ ngày đặt đơn. | Chỉ tính hóa đơn có PTTT `ghi nợ/công nợ`. Tuổi nợ = `as_of_date - order_date`. | `app/domain_solvers.py` |
+| **Mục 5. Giá nhập bình quân** | Bình quân gia quyền theo số lượng: $\frac{\sum (q_i \cdot p_i)}{\sum q_i}$. | Bỏ phiếu nhập huỷ, tính tỷ số tổng tiền trên tổng số lượng nhập. | `app/planner.py` |
+| **Mục 6. Ngành dọc** | Cà phê: Size M/L tính món tận cùng `(M)` hoặc `(L)`. Nhà thuốc: Phân loại kê đơn vs không kê đơn theo danh mục. | `CoffeeSolver`, `PharmacySolver`, `ConstructionSolver` xử lý logic đặc thù. | `app/domain_solvers.py` |
+| **Mục 7. Không trả lời được** | Kỳ hỏi nằm hoàn toàn ngoài dữ liệu shop, hoặc thiếu cột thông tin -> `unanswerable`. | `SchemaGuard` & `DateBoundaryGuard` phát hiện và trả về `unanswerable` (0 điểm). | `app/verifier.py` |
 
 ---
 
-## 5. Chi Tiết 11 Thuật Toán Cốt Lõi
+## 5. Chi Tiết 12 Thuật Toán Cốt Lõi
 
-### Thuật Toán 1: Chuẩn Hóa Số Liệu & Tiền Tệ Viết Tắt Tiếng Việt
+### Thuật Toán 1: Chuẩn Hóa Số Liệu và Tiền Tệ Viết Tắt Tiếng Việt
 - **Vấn đề:** Các hóa đơn SME xuất hiện dạng số tiền viết tắt tự nhiên: `1tr190` ($1.190.000$ đ), `1tr040` ($1.040.000$ đ), `50k5` ($50.500$ đ), `2.5tr` ($2.500.000$ đ).
 - **Thuật toán `parse_numeric`:**
 ```python
@@ -204,7 +209,7 @@ def parse_numeric(val: Any) -> float:
 
 ---
 
-### Thuật Toán 2: Khử Nhập Nhằng Ngày Tháng Excel & Tối Đa Hóa Phương Sai Giờ
+### Thuật Toán 2: Khử Nhập Nhằng Ngày Tháng Excel và Tối Đa Hóa Phương Sai Giờ
 - **Vấn đề Serial Date:** Excel mã hóa ngày là số nguyên ngày trôi qua từ `1899-12-30`. Ví dụ: `45658` chính là ngày `2025-01-01`.
   $$\text{Date} = \text{Datetime}(\text{"1899-12-30"}) + \Delta D \quad (\forall 40000 \le \Delta D \le 60000)$$
 - **Tối đa hóa Phương sai Giờ (Hour Variance Maximization):**
@@ -214,11 +219,11 @@ def parse_numeric(val: Any) -> float:
 
 ---
 
-### Thuật Toán 3: Chuẩn Hóa Thời Gian Ngữ Nghĩa, Phân Ca & Lịch Âm Tết
-Class [`TemporalEngine`](file:///d:/THIZALO/app/temporal.py) phân tích câu hỏi người dùng đối chiếu với `as_of_date`:
-1. **Ngày tương đối:** `hôm nay` $\to$ `as_of_date`, `hôm qua` $\to$ `as_of_date - 1 day`.
-2. **Tuần:** Bắt đầu từ thứ Hai. `tuần này` $\to$ Từ thứ Hai đầu tuần đến hết `as_of_date`. `tuần trước` $\to$ Trọn vẹn thứ Hai đến Chủ nhật tuần liền trước.
-3. **Tháng M/Y & Quý:** `tháng 1/2026` $\to$ `2026-01-01` đến `2026-01-31`. Quý 1 $\to$ Tháng 1-3, Quý 2 $\to$ Tháng 4-6,...
+### Thuật Toán 3: Chuẩn Hóa Thời Gian Ngữ Nghĩa, Phân Ca và Lịch Âm Tết
+Class `TemporalEngine` (trong `app/temporal.py`) phân tích câu hỏi người dùng đối chiếu với `as_of_date`:
+1. **Ngày tương đối:** `hôm nay` -> `as_of_date`, `hôm qua` -> `as_of_date - 1 day`.
+2. **Tuần:** Bắt đầu từ thứ Hai. `tuần này` -> Từ thứ Hai đầu tuần đến hết `as_of_date`. `tuần trước` -> Trọn vẹn thứ Hai đến Chủ nhật tuần liền trước.
+3. **Tháng M/Y & Quý:** `tháng 1/2026` -> `2026-01-01` đến `2026-01-31`. Quý 1 -> Tháng 1-3, Quý 2 -> Tháng 4-6,...
 4. **Phân ca:**
    - Ca sáng: `06:00 <= hour < 14:00`
    - Ca chiều: `14:00 <= hour < 22:00`
@@ -227,19 +232,19 @@ Class [`TemporalEngine`](file:///d:/THIZALO/app/temporal.py) phân tích câu h�
 
 ---
 
-### Thuật Toán 4: Chuẩn Hóa Trạng Thái & Ghi Nhận Doanh Thu Nghiêm Ngặt
+### Thuật Toán 4: Chuẩn Hóa Trạng Thái và Ghi Nhận Doanh Thu Nghiêm Ngặt
 Ánh xạ các chuỗi trạng thái ngôn ngữ tự nhiên về 4 canonical states:
-- `hoàn thành`: `Đã hoàn thành`, `Hoàn thành`, `Thành công`, `Đã lấy`, `Đã giao`, `Đã thanh toán`. $\to$ `_is_valid_order = true`
+- `hoàn thành`: `Đã hoàn thành`, `Hoàn thành`, `Thành công`, `Đã lấy`, `Đã giao`, `Đã thanh toán` -> `_is_valid_order = true`
 - `huỷ`: `Huỷ đơn`, `Hủy`, `Cancel`, `Khách huỷ`, `Không giao được`, `Thất bại`, `Bom hàng`.
 - `trả hàng`: `Trả hàng`, `Đã trả hàng`, `Đổi trả`, `Hoàn hàng`, `Khách trả`.
 - `đang giao`: `Đang giao`, `Chờ giao`, `Vận chuyển`, `Đang gửi`.
 
-**Nguyên tắc cấp độ Đơn hàng (§1):**
+**Nguyên tắc cấp độ Đơn hàng (Mục 1 Rulebook):**
 Nếu một đơn hàng có ít nhất một dòng bị huỷ hoặc trả hàng, toàn bộ đơn hàng đó bị loại khỏi doanh thu.
 
 ---
 
-### Thuật Toán 5: Đối Soát Công Nợ Đa Nguồn (Loại Trừ COD & Sàn TMĐT)
+### Thuật Toán 5: Đối Soát Công Nợ Đa Nguồn (Loại Trừ COD và Sàn TMĐT)
 1. **Lọc hóa đơn phát sinh nợ:**
    $$\mathcal{H}_{\text{debt}} = \{ h \in \text{HoaDon} \mid \text{Date}(h) \le T_{\text{as\_of}} \land \text{PTTT}(h) \in \{\text{ghi\_nợ}, \text{công\_nợ}, \text{debt}\} \land \text{PTTT}(h) \notin \{\text{COD}, \text{Sàn}\} \}$$
 2. **Tổng hợp số tiền khách đã thanh toán lũy kế:**
@@ -251,7 +256,7 @@ Nếu một đơn hàng có ít nhất một dòng bị huỷ hoặc trả hàng
 
 ---
 
-### Thuật Toán 6: Gán Quyền & Xếp Hạng Hiệu Suất Nhân Viên Bán Hàng
+### Thuật Toán 6: Gán Quyền và Xếp Hạng Hiệu Suất Nhân Viên Bán Hàng
 Trường nhân viên phụ trách được gom chuẩn hóa vào `_seller`:
 - SQLite: `don_hang.manhanvien`
 - Excel: `BanHang_HoaDon.Mã NV bán` hoặc `DuLieuBanHang.Người bán`
@@ -277,8 +282,8 @@ ORDER BY total_rev DESC LIMIT 1
 
 ---
 
-### Thuật Toán 7: Đếm Ngưỡng Doanh Thu Theo Đơn & Theo Ngày
-- **Đếm số ngày có doanh thu $\ge X$:**
+### Thuật Toán 7: Đếm Ngưỡng Doanh Thu Theo Đơn và Theo Ngày
+- **Đếm số ngày có doanh thu >= X:**
 ```sql
 SELECT COUNT(*) FROM (
     SELECT _order_date, SUM(_amount) as daily_rev
@@ -289,7 +294,7 @@ SELECT COUNT(*) FROM (
     HAVING daily_rev >= :threshold
 )
 ```
-- **Đếm số đơn hàng có giá trị $\ge X$:**
+- **Đếm số đơn hàng có giá trị >= X:**
 ```sql
 SELECT COUNT(*) FROM (
     SELECT _order_id, SUM(_amount) as order_rev
@@ -303,7 +308,7 @@ SELECT COUNT(*) FROM (
 
 ---
 
-### Thuật Toán 8: Giá Nhập Bình Quân Gia Quyền & Khớp Tên Hàng Mờ
+### Thuật Toán 8: Giá Nhập Bình Quân Gia Quyền và Khớp Tên Hàng Mờ
 $$\bar{P}_{\text{nhập}} = \frac{\sum_{i=1}^m (\text{Qty}_i \times \text{Price}_i)}{\sum_{i=1}^m \text{Qty}_i}$$
 Khi tên sản phẩm trong câu hỏi không trùng khít với mã sản phẩm trong kho:
 $$\text{FuzzyScore}(p, q) = \begin{cases} 
@@ -314,7 +319,7 @@ $$\text{FuzzyScore}(p, q) = \begin{cases}
 
 ---
 
-### Thuật Toán 9: Bộ Giải Quyết Riêng Cho Ngành Dọc (§6)
+### Thuật Toán 9: Bộ Giải Quyết Riêng Cho Ngành Dọc (Mục 6)
 1. **Ngành Cà phê (Coffee):**
    - Đồ uống phân size: Món có tên kết thúc bằng `(M)` hoặc `(L)` (không phân biệt hoa thường).
    - Tự động lọc các mặt hàng pha chế theo size khi người dùng hỏi về doanh thu hoặc số ly size M/L.
@@ -327,60 +332,78 @@ $$\text{FuzzyScore}(p, q) = \begin{cases}
 
 ---
 
-### Thuật Toán 10: Cơ Chế Kiểm Định DPC & Bộ Điều Khiển Từ Chối
-Class [`DPCVerifier`](file:///d:/THIZALO/app/verifier.py) áp dụng 3 rào chắn bảo vệ điểm số:
-1. **Type Guard:** Đối chiếu kết quả trả về với `expected_type` (`number`, `percent`, `string`, `list`, `date`, `boolean`, `table`, `unanswerable`). Lệch kiểu $\to$ Tự động chuyển thành `unanswerable` (0 điểm) để tránh bị phạt $-1$ điểm.
+### Thuật Toán 10: Xử Lý 10 Quy Tắc Nghiệp Vụ Mới Của Public Test
+1. **Khách trung thành nhất:** Khách có nhiều ngày mua nhất trong kỳ:
+   `SELECT _customer_id, COUNT(DISTINCT _order_date) as cnt FROM sales WHERE _customer_id NOT IN ('KH0000', 'Khách lẻ') GROUP BY _customer_id ORDER BY cnt DESC LIMIT 1`
+2. **Khách sộp nhất:** Khách có giá trị trung bình đơn cao nhất, điều kiện $\ge 3$ đơn:
+   `SELECT _customer_id, AVG(_amount) as avg_val FROM sales GROUP BY _customer_id HAVING COUNT(DISTINCT _order_id) >= 3 ORDER BY avg_val DESC LIMIT 1`
+3. **Khách hay đổi ý nhất:** Khách có nhiều đơn trạng thái `huỷ` nhất trong kỳ.
+4. **Mặt hàng được ưa chuộng nhất:** Mặt hàng xuất hiện trong nhiều đơn nhất:
+   `SELECT _product_name, COUNT(DISTINCT _order_id) as cnt FROM sales GROUP BY _product_name ORDER BY cnt DESC LIMIT 1`
+5. **Nhân viên / thợ chăm chỉ nhất:** Người có nhiều ngày làm việc nhất (ngày có ít nhất 1 đơn/phiếu):
+   `SELECT _seller, COUNT(DISTINCT _order_date) as work_days FROM sales GROUP BY _seller ORDER BY work_days DESC LIMIT 1`
+6. **Ngày đắt khách nhất:** Ngày có số lượng đơn đặt nhiều nhất trong kỳ:
+   `SELECT _order_date, COUNT(DISTINCT _order_id) as order_count FROM sales GROUP BY _order_date ORDER BY order_count DESC LIMIT 1`
+7. **Giờ cao điểm:** Khung 1 giờ tròn ($h$ đến $h+1$) có nhiều đơn nhất. Trả về $h$ kiểu `number`:
+   `SELECT CAST(FLOOR(_order_hour) AS INT) as peak_hour, COUNT(DISTINCT _order_id) as cnt FROM sales GROUP BY peak_hour ORDER BY cnt DESC LIMIT 1`
+8. **Nhà cung cấp chính:** Nhà cung cấp có nhiều phiếu nhập nhất trong kỳ (bỏ phiếu huỷ), không phải người nhập nhiều tiền nhất.
+9. **Báo cáo tiền mặt theo ca:** Lấy đúng số tiền mặt theo giờ thu tiền thực tế ghi trên phiếu thu/sổ quỹ (bao gồm cả tiền khách trả nợ).
+10. **Topping cà phê ghi chung ô:** Tách ô thành 2 dòng mặt hàng riêng: món nước và topping.
+
+---
+
+### Thuật Toán 11: Cơ Chế Kiểm Định DPC và Bộ Điều Khiển Từ Chối Thông Minh
+Class `DPCVerifier` (trong `app/verifier.py`) áp dụng 3 rào chắn bảo vệ điểm số:
+1. **Type Guard:** Đối chiếu kết quả trả về với `expected_type` (`number`, `percent`, `string`, `list`, `date`, `boolean`, `table`, `unanswerable`). Lệch kiểu -> Tự động chuyển thành `unanswerable` (0 điểm) để tránh bị phạt -1 điểm.
 2. **Sanity Check:**
-   - Tỷ trọng mặt hàng, tỷ trọng kênh bán $\in [0, 100]\%$.
-   - Doanh thu, số lượng bán $\ge 0$.
+   - Tỷ trọng mặt hàng, tỷ trọng kênh bán nằm trong $[0, 100]\%$.
+   - Doanh thu, số lượng bán >= 0.
    - Tỷ lệ tăng trưởng được phép âm (khi suy giảm).
-3. **Date Boundary Guard:** Nếu khoảng thời gian hỏi nằm hoàn toàn nằm ngoài khoảng ngày có dữ liệu của shop $\to$ Trả về `unanswerable` thay vì trả về `0`.
+3. **Date Boundary Guard:** Nếu khoảng thời gian hỏi nằm hoàn toàn ngoài khoảng ngày có dữ liệu của shop -> Trả về `unanswerable` thay vì trả về `0`.
 
 ---
 
-### Thuật Toán 11: Fine-Tuning Qwen2.5 Làm Structured JSON Query Router
-- **Mục tiêu:** Xử lý các câu hỏi long-tail mà rule-based chưa bao quát hết, chuyển ngôn ngữ tự nhiên thành JSON Query Plan thực thi trên DuckDB.
-- **Cấu hình Huấn luyện PEFT / LoRA:**
-  - Base Model: `Qwen2.5-1.5B-Instruct`
-  - Precision: `bfloat16`
-  - Rank $r = 16$, $\alpha = 32$, Dropout $= 0.05$
-  - Target Modules: `["q_proj", "k_proj", "v_proj", "o_proj", "gate_proj", "up_proj", "down_proj"]`
-  - Output Schema:
-  ```json
-  {
-    "intent": "revenue_by_seller",
-    "target_table": "sales",
-    "filters": [
-      {"column": "_seller", "op": "==", "value": "NV001"},
-      {"column": "_order_date", "op": ">=", "value": "2026-02-01"},
-      {"column": "_order_date", "op": "<=", "value": "2026-02-28"},
-      {"column": "_is_valid_order", "op": "==", "value": true}
-    ],
-    "aggregation": "SUM(_amount)",
-    "expected_type": "number",
-    "abstain": false
-  }
-  ```
+### Thuật Toán 12: Chiến Lược Nâng Cấp Mô Hình Qwen2.5-7B và 14B QLoRA Router
+- **Mục tiêu:** Giải quyết các câu hỏi long-tail phức tạp mà tập luật rule-based chưa bao quát, đóng vai trò chuyển dịch câu hỏi tiếng Việt sang cấu trúc JSON Query Plan cho DuckDB thực thi.
+- **Cấu hình mô hình đề xuất:**
+  - **Lựa chọn 1: `Qwen2.5-7B-Instruct`** (hoặc `Qwen2.5-Coder-7B-Instruct`): Nén 4-bit (chỉ tốn ~5GB VRAM), tốc độ 50 tokens/s, suy luận tiếng Việt xuất sắc.
+  - **Lựa chọn 2: `Qwen2.5-14B-Instruct`**: Mô hình chạm trần 15B của cuộc thi, năng lực reasoning tương đương GPT-4o-mini. Nén 4-bit AWQ/GGUF chỉ tốn ~9GB VRAM.
+- **Định dạng sinh Query Plan:**
+```json
+{
+  "intent": "revenue_by_seller",
+  "target_table": "sales",
+  "filters": [
+    {"column": "_seller", "op": "==", "value": "NV001"},
+    {"column": "_order_date", "op": ">=", "value": "2026-02-01"},
+    {"column": "_order_date", "op": "<=", "value": "2026-02-28"},
+    {"column": "_is_valid_order", "op": "==", "value": true}
+  ],
+  "aggregation": "SUM(_amount)",
+  "expected_type": "number",
+  "abstain": false
+}
+```
 
 ---
 
-## 6. Hướng Dẫn Đóng Góp & Phát Triển (Team Contribution Guide)
+## 6. Hướng Dẫn Đóng Góp và Phát Triển Dành Cho Toàn Đội
 
-### 6.1 Cài đặt Môi trường
+### 6.1 Cài đặt môi trường
 ```bash
 # Clone repo
-git clone <repo-url>
+git clone https://github.com/hieple241/THIZALO.git
 cd THIZALO
 
 # Khởi tạo virtual environment
 python -m venv .venv
 source .venv/bin/activate  # Hoặc .venv\Scripts\activate trên Windows
 
-# Cài đặt dependencies
+# Cài đặt thư viện phụ thuộc
 pip install -r requirements.txt
 ```
 
-### 6.2 Chạy Bộ Kiểm Thử Hồi Quy (Regression Tests)
+### 6.2 Chạy bộ kiểm thử hồi quy
 ```bash
 # Kiểm tra bộ test cải tiến v8 (14 câu trọng điểm)
 python scripts/test_v8_improvements.py
@@ -392,9 +415,9 @@ python scripts/test_v6_improvements.py
 python -m unittest discover tests/
 ```
 
-### 6.3 Chạy Đánh Giá Toàn Diện (Full Audit)
+### 6.3 Chạy đánh giá toàn diện tập Train (3.000 câu)
 ```bash
-# Chạy audit trên toàn bộ 3,000 câu tập train
+# Chạy audit đa luồng xuất kết quả vào thư mục result/audit_v8
 python scripts/deep_audit.py --out result/audit_v8
 
 # Theo dõi tiến độ trong cửa sổ dòng lệnh khác
