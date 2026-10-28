@@ -1,0 +1,58 @@
+# Python & Bytecode
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+env/
+venv/
+.venv/
+.venv*/
+ENV/
+
+# Large Datasets & Compressed Archives
+*.zip
+*.tar.gz
+*.7z
+train/data/
+train/questions.jsonl
+train/answers.jsonl
+public_test/
+data/
+*.sqlite
+*.xlsx
+*.csv
+
+# Model Weights & Checkpoints (Heavy Binaries > 50MB)
+app/models/*/checkpoint*
+app/models/*/*.pt
+app/models/*/*.pth
+app/models/*/*.bin
+app/models/*/*.safetensors
+*.safetensors
+*.pt
+*.pth
+*.bin
+
+# Backups & Heavy Training Dumps
+backups/
+upload_for_training/*.jsonl
+upload_for_training/verified_plan_split/
+.cache/
+
+# Audit Dumps & Result Logs
+result/deep_audit_*
+result/logs/
+result/*.txt
+result/*.jsonl
+scripts/archive/
+*.log
+
+# IDE & OS Files
+.idea/
+.vscode/
+*.swp
+*.swo
+.DS_Store
+Thumbs.db
+app/training/*.jsonl
