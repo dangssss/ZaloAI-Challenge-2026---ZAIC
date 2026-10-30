@@ -1,95 +1,105 @@
-"""Rulebook-oriented local scorer for lab answer comparisons.
+"""Score one answer the way the organizers' rules say (rulebook "Per-question scoring").
 
-This checks JSON types and numeric values more strictly than the repo scorer.
-The competition's private scorer remains authoritative for name aliases.
+    number   exact value              percent  equal after rounding to 2 decimals
+    string   normalized name equals the answer or one of its accepted forms (aliases)
+    date, boolean  exact              list     same order, each element by the string/number rule
+    table    columns by normalized name, else by position; rows as a set
+    unanswerable is correct only against unanswerable; abstain or a missing answer scores 0.
 """
 
 from __future__ import annotations
 
 import math
 import re
+import unicodedata
 from typing import Any
 
-from app.evaluation.scorer import compare_string
+
+def normalize_name(text: Any) -> str:
+    """NFC, lowercase, anything but a letter, digit or space becomes a space, spaces collapsed."""
+    text = unicodedata.normalize("NFC", str(text)).lower()
+    text = "".join(char if char.isalnum() or char.isspace() else " " for char in text)
+    return re.sub(r"\s+", " ", text).strip()
 
 
-def _number_equal(predicted: Any, expected: Any) -> bool:
-    return (
-        type(predicted) in (int, float)
-        and type(expected) in (int, float)
-        and math.isfinite(predicted)
-        and math.isfinite(expected)
-        and math.isclose(predicted, expected, rel_tol=0.0, abs_tol=1e-6)
-    )
+def _is_number(value: Any) -> bool:
+    return type(value) in (int, float) and math.isfinite(value)
+
+
+def _flatten(aliases: Any) -> list[str]:
+    if isinstance(aliases, str):
+        return [aliases]
+    if isinstance(aliases, list):
+        return [form for item in aliases for form in _flatten(item)]
+    return []
+
+
+def _name_equal(predicted: Any, expected: str, aliases: Any = None) -> bool:
+    if not isinstance(predicted, str):
+        return False
+    return normalize_name(predicted) in {normalize_name(form) for form in [expected, *_flatten(aliases)]}
 
 
 def _value_equal(predicted: Any, expected: Any, aliases: Any = None) -> bool:
+    """One list element or table cell: the string rule for names, the number rule for numbers."""
     if isinstance(expected, bool):
         return type(predicted) is bool and predicted == expected
-    if type(expected) in (int, float):
-        return _number_equal(predicted, expected)
+    if _is_number(expected):
+        return _is_number(predicted) and predicted == expected
     if isinstance(expected, str):
-        return isinstance(predicted, str) and compare_string(
-            predicted, expected, aliases if isinstance(aliases, list) else None
-        )
-    if isinstance(expected, list):
-        return (
-            isinstance(predicted, list)
-            and len(predicted) == len(expected)
-            and all(
-                _value_equal(
-                    p,
-                    e,
-                    aliases[index] if isinstance(aliases, list) and index < len(aliases) else None,
-                )
-                for index, (p, e) in enumerate(zip(predicted, expected))
-            )
-        )
+        return _name_equal(predicted, expected, aliases)
     return type(predicted) is type(expected) and predicted == expected
 
 
-def _table_equal(predicted: Any, expected: Any) -> bool:
+def _list_equal(predicted: Any, expected: list, aliases: Any) -> bool:
+    aliases = aliases if isinstance(aliases, list) else []
+    return (isinstance(predicted, list) and len(predicted) == len(expected)
+            and all(_value_equal(p, e, aliases[i] if i < len(aliases) else None)
+                    for i, (p, e) in enumerate(zip(predicted, expected))))
+
+
+def _column_order(predicted: list, expected: list) -> list[int]:
+    """Where each expected column sits in the prediction: by normalized name, else by position."""
+    names = [normalize_name(column) for column in predicted]
+    wanted = [normalize_name(column) for column in expected]
+    if len(set(names)) == len(names) and sorted(names) == sorted(wanted):
+        return [names.index(name) for name in wanted]
+    return list(range(len(expected)))
+
+
+def _table_equal(predicted: Any, expected: Any, aliases: Any) -> bool:
     if not isinstance(predicted, dict) or not isinstance(expected, dict):
         return False
     pred_columns, true_columns = predicted.get("columns"), expected.get("columns")
     pred_rows, true_rows = predicted.get("rows"), expected.get("rows")
-    if (
-        not isinstance(pred_columns, list)
-        or not isinstance(true_columns, list)
-        or len(pred_columns) != len(true_columns)
-        or not all(isinstance(column, str) for column in pred_columns)
-        or not isinstance(pred_rows, list)
-        or not isinstance(true_rows, list)
-        or len(pred_rows) != len(true_rows)
-    ):
+    if (not isinstance(pred_columns, list) or not isinstance(true_columns, list)
+            or len(pred_columns) != len(true_columns)
+            or not all(isinstance(column, str) for column in pred_columns)
+            or not isinstance(pred_rows, list) or not isinstance(true_rows, list)
+            or len(pred_rows) != len(true_rows)):
         return False
-    remaining = list(true_rows)
+    if not all(isinstance(row, list) and len(row) == len(true_columns) for row in pred_rows):
+        return False
+    order = _column_order(pred_columns, true_columns)
+    aliases = aliases if isinstance(aliases, list) else []
+    remaining = list(range(len(true_rows)))
     for row in pred_rows:
-        if not isinstance(row, list) or len(row) != len(true_columns):
-            return False
-        match = next(
-            (
-                index
-                for index, target in enumerate(remaining)
-                if isinstance(target, list)
-                and len(target) == len(row)
-                and all(_value_equal(p, e) for p, e in zip(row, target))
-            ),
-            None,
-        )
+        row = [row[index] for index in order]
+        match = next((k for k in remaining
+                      if isinstance(true_rows[k], list) and len(true_rows[k]) == len(row)
+                      and all(_value_equal(p, e, aliases[k] if k < len(aliases) else None)
+                              for p, e in zip(row, true_rows[k]))), None)
         if match is None:
             return False
-        remaining.pop(match)
+        remaining.remove(match)
     return True
 
 
-def score_answer(
-    prediction: dict[str, Any], ground_truth: dict[str, Any]
-) -> tuple[int, str]:
+def score_answer(prediction: dict[str, Any], ground_truth: dict[str, Any]) -> tuple[int, str]:
     """Return (+1/-1/0, correct/incorrect/abstain) for one labeled answer."""
     pred_type = prediction.get("type")
     true_type = ground_truth.get("type")
-    if pred_type == "abstain":
+    if pred_type in (None, "abstain"):
         return 0, "abstain"
     if pred_type != true_type:
         return -1, "incorrect"
@@ -98,22 +108,22 @@ def score_answer(
 
     predicted = prediction.get("answer")
     expected = ground_truth.get("answer")
-    if pred_type in {"number", "percent"}:
-        correct = _number_equal(predicted, expected)
+    aliases = ground_truth.get("alias")
+    if pred_type == "number":
+        correct = _is_number(predicted) and _is_number(expected) and predicted == expected
+    elif pred_type == "percent":
+        correct = _is_number(predicted) and _is_number(expected) and round(predicted, 2) == round(expected, 2)
     elif pred_type == "boolean":
         correct = type(predicted) is bool and predicted == expected
     elif pred_type == "date":
-        correct = (
-            isinstance(predicted, str)
-            and bool(re.fullmatch(r"\d{4}-\d{2}(?:-\d{2})?", predicted))
-            and predicted == expected
-        )
+        correct = (isinstance(predicted, str) and bool(re.fullmatch(r"\d{4}-\d{2}(?:-\d{2})?", predicted))
+                   and predicted == expected)
     elif pred_type == "string":
-        correct = _value_equal(predicted, expected, ground_truth.get("alias"))
+        correct = isinstance(expected, str) and _name_equal(predicted, expected, aliases)
     elif pred_type == "list":
-        correct = _value_equal(predicted, expected, ground_truth.get("alias"))
+        correct = isinstance(expected, list) and _list_equal(predicted, expected, aliases)
     elif pred_type == "table":
-        correct = _table_equal(predicted, expected)
+        correct = _table_equal(predicted, expected, aliases)
     else:
         correct = False
     return (1, "correct") if correct else (-1, "incorrect")

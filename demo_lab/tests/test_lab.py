@@ -82,6 +82,40 @@ class ScoringTests(unittest.TestCase):
         self.assertEqual(score_answer({"type": "unanswerable"}, answerable), (-1, "incorrect"))
         self.assertEqual(score_answer({"type": "abstain"}, answerable), (0, "abstain"))
 
+    def test_score_answer_follows_the_organizer_matching_rules(self):
+        names = {"columns": ["khach_hang", "so_tien_no"], "rows": [["Đỗ Đức An", 5], ["Lâm Bảo Ngọc", 7]]}
+        correct = [
+            ("punctuation becomes a space", {"type": "string", "answer": "Sting-dâu (330ml)"},
+             {"type": "string", "answer": "Sting dâu 330ml", "alias": []}),
+            ("code of the item", {"type": "string", "answer": "sp0042"},
+             {"type": "string", "answer": "Sting dâu 330ml", "alias": [["SP0042"]]}),
+            ("percent rounded to 2 decimals", {"type": "percent", "answer": 12.345},
+             {"type": "percent", "answer": 12.35, "alias": []}),
+            ("integer written as a float", {"type": "number", "answer": 48250000.0},
+             {"type": "number", "answer": 48250000, "alias": []}),
+            ("list element by its code", {"type": "list", "answer": ["SP0003", "Cà phê đen (M)"]},
+             {"type": "list", "answer": ["Cà phê sữa (M)", "Cà phê đen (M)"], "alias": [["SP0003"], ["SP0001"]]}),
+            ("table columns by name, rows as a set", {"type": "table", "answer": {
+                "columns": ["So tien no", "Khach hang"], "rows": [[7, "Lâm Bảo Ngọc"], [5, "KH0124"]]}},
+             {"type": "table", "answer": names, "alias": [["KH0124"], ["KH0027"]]}),
+            ("table columns by position when names differ", {"type": "table", "answer": {
+                "columns": ["kh", "no"], "rows": [["Đỗ Đức An", 5], ["Lâm Bảo Ngọc", 7]]}},
+             {"type": "table", "answer": names, "alias": []}),
+        ]
+        wrong = [
+            ("diacritics are kept", {"type": "string", "answer": "Sting dau 330ml"},
+             {"type": "string", "answer": "Sting dâu 330ml", "alias": []}),
+            ("percent sign", {"type": "percent", "answer": 12.45}, {"type": "percent", "answer": -12.45, "alias": []}),
+            ("number is exact", {"type": "number", "answer": 3.334}, {"type": "number", "answer": 3.33, "alias": []}),
+            ("list order", {"type": "list", "answer": ["B", "A"]}, {"type": "list", "answer": ["A", "B"], "alias": []}),
+        ]
+        for name, prediction, truth in correct:
+            with self.subTest(name):
+                self.assertEqual(score_answer(prediction, truth), (1, "correct"))
+        for name, prediction, truth in wrong:
+            with self.subTest(name):
+                self.assertEqual(score_answer(prediction, truth), (-1, "incorrect"))
+
     def test_compute_pa_metrics_joins_by_id_and_counts_missing_as_abstain(self):
         truths = [{"id": "one", "type": "number", "answer": 5}, {"id": "two", "type": "number", "answer": 10},
                   {"id": "three", "type": "unanswerable", "answer": None}]
