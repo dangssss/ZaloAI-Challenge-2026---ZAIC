@@ -1,0 +1,473 @@
+"""Execute a query plan (demo_lab/engine/query_plan.py) on one shop and format the answer.
+
+execute_plan(question, plan, ws) -> (prediction, status). The prediction is a
+submission row; status names the measure/operation used or why the plan was
+not executed. Anything not implemented abstains instead of guessing.
+"""
+
+from __future__ import annotations
+
+from datetime import date, timedelta
+from decimal import ROUND_HALF_UP, Decimal
+from typing import Any, Callable, Optional
+
+import pandas as pd
+
+from app.output import OutputFormatter
+from app.temporal import TemporalEngine
+from demo_lab.engine.debt import DEBT_MEASURES, aged_debt, debt_by_customer, debt_value
+from demo_lab.question.entity_linker import link
+from demo_lab.engine.lots import (
+    EXPIRY_FILTERS, LOT_MEASURES, expiring_value, expiry_recorded, in_window, items_by_expiry, lot_stock,
+    nearest_expiry, of_product,
+)
+from demo_lab.engine.plan_context import (
+    Period, PlanError, SalesContext, build_sales_context, check_coverage, compare_period,
+    customer_display, filter_mask, period_mask, product_key, resolve_day, resolve_name, resolve_period,
+)
+from demo_lab.question.normalizer import fold, fold_tokens
+from demo_lab.engine.query_plan import Filter, QueryPlan, validate_plan
+
+SALES_MEASURES = {"revenue", "order_count", "cancelled_order_count", "cancel_rate", "avg_order_value",
+                  "quantity", "order_presence", "customer_count", "gross_profit"}
+PURCHASE_MEASURES = {"purchase_amount", "purchase_receipt_count", "purchase_quantity", "avg_import_price"}
+# Rulebook §7: these mean the data cannot answer, which is itself the answer.
+UNANSWERABLE_REASONS = {"outside_data": "Kỳ hỏi nằm ngoài dữ liệu của shop",
+                        "not_recorded": "Shop không ghi loại thông tin này"}
+MONEY_MEASURES = {"revenue", "avg_order_value", "gross_profit", "purchase_amount", "avg_import_price"}
+PERCENT_MEASURES = {"cancel_rate"}
+GROUP_COLUMNS = {"day": "day", "hour": "hour", "month": "month", "weekday": "weekday",
+                 "product": "product_key", "category": "category",
+                 "customer": "customer_key", "customer_group": "customer_group", "staff": "staff",
+                 "channel": "channel", "payment_method": "payment", "order": "order_id"}
+COMPARISONS: dict[str, Callable[[float, float], bool]] = {
+    ">=": lambda a, b: a >= b, ">": lambda a, b: a > b, "<=": lambda a, b: a <= b,
+    "<": lambda a, b: a < b, "==": lambda a, b: a == b,
+}
+
+
+def _round_half_up(value: float, places: int = 0) -> float:
+    quantum = Decimal(1).scaleb(-places)
+    return float(Decimal(str(value)).quantize(quantum, rounding=ROUND_HALF_UP))
+
+
+def _finish(measure: str, value: Optional[float]) -> Optional[float]:
+    if value is None or pd.isna(value):
+        return None
+    if measure in MONEY_MEASURES:
+        return _round_half_up(value)
+    if measure in PERCENT_MEASURES:
+        return _round_half_up(value, 2)
+    return float(value)
+
+
+# ---- sales measures, per group or for the whole selection -----------------------------------
+
+def _sales_by_group(measure: str, rows: pd.DataFrame, keys: pd.Series) -> pd.Series:
+    """Measure of each group of `rows` (keys aligned with rows); empty groups are absent."""
+    valid = rows["order_valid"]
+    goods = valid & ~rows["is_service_fee"]
+    if measure == "revenue":
+        return rows.loc[valid, "amount"].groupby(keys[valid]).sum()
+    if measure in ("order_count", "order_presence"):
+        mask = goods if measure == "order_presence" else valid
+        return rows.loc[mask, "order_id"].groupby(keys[mask]).nunique()
+    if measure == "cancelled_order_count":
+        mask = rows["order_cancelled"]
+        return rows.loc[mask, "order_id"].groupby(keys[mask]).nunique()
+    if measure == "cancel_rate":
+        total = rows["order_id"].groupby(keys).nunique()
+        cancelled = rows.loc[rows["order_cancelled"], "order_id"].groupby(keys[rows["order_cancelled"]]).nunique()
+        return (cancelled.reindex(total.index, fill_value=0) / total * 100)
+    if measure == "avg_order_value":
+        revenue = rows.loc[valid, "amount"].groupby(keys[valid]).sum()
+        orders = rows.loc[valid, "order_id"].groupby(keys[valid]).nunique()
+        return revenue / orders
+    if measure == "quantity":
+        return rows.loc[goods, "base_qty"].groupby(keys[goods]).sum()
+    if measure == "customer_count":
+        mask = valid & rows["customer_key"].notna()
+        return rows.loc[mask, "customer_key"].groupby(keys[mask]).nunique()
+    if measure == "gross_profit":
+        if rows.loc[valid, "cost"].isna().all():
+            raise PlanError("cost_not_recorded")
+        profit = rows["amount"] - rows["qty"] * rows["cost"].fillna(0.0)
+        return profit[valid].groupby(keys[valid]).sum()
+    raise PlanError(f"measure_{measure}_unsupported")
+
+
+def _sales_value(measure: str, rows: pd.DataFrame) -> Optional[float]:
+    if rows.empty:
+        return 0.0 if measure not in ("avg_order_value", "cancel_rate") else None
+    series = _sales_by_group(measure, rows, pd.Series("all", index=rows.index))
+    return float(series.get("all", 0.0)) if len(series) else (0.0 if measure not in ("avg_order_value",) else None)
+
+
+# ---- purchase measures (canonical purchase view) -------------------------------------------
+
+def _purchase_rows(context: SalesContext, period: Period, filters: list[Any], plan: QueryPlan) -> pd.DataFrame:
+    purchase = context.views.views.get("purchase")
+    if purchase is None or "receipt_date" not in purchase:
+        raise PlanError("purchase_not_recorded")
+    rows = purchase[(purchase["receipt_date"] >= period.start) & (purchase["receipt_date"] <= period.end)
+                    & ~purchase["is_cancelled"]]
+    for item in filters:
+        if item.field == "product" and "product" in rows:
+            result = link(" ".join(fold_tokens(str(item.value))), list(purchase["product"].dropna().astype(str).unique()))
+            if result.name is None or result.ambiguous:
+                raise PlanError("product_unresolved")
+            rows = rows[rows["product"].map(product_key) == product_key(result.name)]
+        elif item.field == "supplier" and "supplier" in rows:
+            rows = rows[rows["supplier"].astype(str).map(product_key).str.contains(product_key(item.value), regex=False)]
+        else:
+            raise PlanError(f"purchase_filter_{item.field}_unsupported")
+    unit = plan.params.get("per_unit") or plan.params.get("unit")
+    if unit and "unit" in rows and rows["unit"].notna().any():
+        rows = rows[rows["unit"].astype(str).map(product_key) == product_key(unit)]
+    return rows
+
+
+def _purchase_value(measure: str, rows: pd.DataFrame, by_line: bool) -> Optional[float]:
+    """by_line: a product filter applies, so amounts come from lines, not whole receipts."""
+    if measure == "purchase_amount":
+        if by_line or "receipt_total" not in rows:
+            totals = rows["line_amount"] if "line_amount" in rows else pd.Series([None])
+        else:
+            totals = rows.drop_duplicates("receipt_id")["receipt_total"]
+        if totals.isna().any():
+            raise PlanError("purchase_amount_missing")
+        return float(totals.sum())
+    if measure == "purchase_receipt_count":
+        return float(rows["receipt_id"].nunique())
+    if measure == "purchase_quantity":
+        return float(rows["base_qty"].sum()) if "base_qty" in rows else None
+    if measure == "avg_import_price":
+        if rows.empty or not rows["qty"].sum():
+            return None
+        return float(rows["line_amount"].sum() / rows["qty"].sum())
+    raise PlanError(f"measure_{measure}_unsupported")
+
+
+# ---- executor ---------------------------------------------------------------------------------
+
+class PlanExecutor:
+    """Executes validated plans against one shop's sales context."""
+
+    def __init__(self, ws: Any, as_of_date: str, engine: TemporalEngine):
+        self.ws = ws
+        self.context = build_sales_context(ws)
+        self.as_of_date = as_of_date
+        self.engine = engine
+
+    def period(self, span: Optional[dict[str, str]]) -> Period:
+        if not span:
+            raise PlanError("period_missing")
+        return resolve_period(self.engine, span["text"], self.as_of_date)
+
+    def mask(self, filters: list[Any]) -> pd.Series:
+        mask = pd.Series(True, index=self.context.lines.index)
+        for item in filters:
+            mask &= filter_mask(self.context, item)
+        return mask
+
+    def value(self, measure: str, period: Period, filters: list[Any], plan: QueryPlan) -> Optional[float]:
+        check_coverage(self.context, period)
+        if measure in PURCHASE_MEASURES:
+            rows = _purchase_rows(self.context, period, filters, plan)
+            by_line = any(item.field == "product" for item in filters)
+            return _finish(measure, _purchase_value(measure, rows, by_line))
+        if measure not in SALES_MEASURES:
+            raise PlanError(f"measure_{measure}_unsupported")
+        rows = self.context.lines[period_mask(self.context, period) & self.mask(filters)]
+        return _finish(measure, _sales_value(measure, rows))
+
+    def by_group(self, plan: QueryPlan, period: Period) -> pd.Series:
+        if plan.group_by not in GROUP_COLUMNS or plan.measure not in SALES_MEASURES:
+            raise PlanError(f"group_{plan.group_by}_{plan.measure}_unsupported")
+        check_coverage(self.context, period)
+        rows = self.context.lines[period_mask(self.context, period) & self.mask(plan.filters)]
+        column = GROUP_COLUMNS[plan.group_by]
+        if plan.group_by == "product":
+            rows = rows[~rows["is_service_fee"]]
+        keys = rows[column]
+        rows, keys = rows[keys.notna() & (keys.astype(str) != "")], keys[keys.notna() & (keys.astype(str) != "")]
+        return _sales_by_group(plan.measure, rows, keys)
+
+    def label(self, group_by: str, key: Any) -> Any:
+        if group_by == "product":
+            return self.context.product_names.get(key, key)
+        if group_by == "customer":
+            return customer_display(self.context, key)
+        if group_by == "hour":
+            return int(key)
+        return key
+
+    def order(self, series: pd.Series, group_by: str, descending: bool) -> list[Any]:
+        """Keys by value, ties by code (product code, customer code, date) ascending (§9)."""
+        def code(key: Any) -> str:
+            return self.context.product_codes.get(key, str(key)) if group_by == "product" else str(key)
+        return sorted(series.index, key=lambda k: ((-series[k] if descending else series[k]), code(k)))
+
+
+def _price_change_effect(executor: PlanExecutor, plan: QueryPlan) -> float:
+    """§5: % change of base-unit quantity, N days from the price change vs N days before."""
+    day_span, window = plan.params.get("date"), plan.params.get("window_days")
+    if not isinstance(day_span, dict) or not isinstance(window, int) or window <= 0:
+        raise PlanError("price_change_params_missing")
+    change_day = date.fromisoformat(resolve_day(executor.engine, day_span["text"], executor.as_of_date))
+    after = Period(change_day.isoformat(), (change_day + timedelta(days=window - 1)).isoformat())
+    before = Period((change_day - timedelta(days=window)).isoformat(), (change_day - timedelta(days=1)).isoformat())
+    sold_after = executor.value("quantity", after, plan.filters, plan)
+    sold_before = executor.value("quantity", before, plan.filters, plan)
+    if not sold_before:
+        raise PlanError("change_from_zero")
+    return _round_half_up((sold_after - sold_before) / sold_before * 100, 2)
+
+
+def _unsold_item_count(executor: PlanExecutor, period: Period, plan: QueryPlan) -> int:
+    """§5: products sold before the period (valid orders) and not sold in it."""
+    check_coverage(executor.context, period)
+    lines = executor.context.lines
+    goods = lines[lines["order_valid"] & ~lines["is_service_fee"] & executor.mask(plan.filters)]
+    before = set(goods.loc[goods["day"] < period.start, "product_key"])
+    during = set(goods.loc[(goods["day"] >= period.start) & (goods["day"] <= period.end), "product_key"])
+    return len(before - during)
+
+
+def _as_of_day(executor: PlanExecutor, plan: QueryPlan) -> str:
+    """'Đến hết ngày X' of a stock or debt question: the as_of span, else the period span, else today."""
+    span = plan.as_of or (plan.periods[0] if plan.periods else None)
+    if not span:
+        return executor.as_of_date
+    scope = executor.engine.resolve(span["text"], executor.as_of_date)
+    day = str(scope.end_date or executor.as_of_date)
+    return min(day, executor.as_of_date)
+
+
+def _debt_answer(executor: PlanExecutor, plan: QueryPlan) -> tuple[str, Any]:
+    """Debt measures (§4): totals, per-customer ranking and the customer debt table."""
+    context = executor.context
+    day = _as_of_day(executor, plan)
+    if context.data_start and day < context.data_start:
+        raise PlanError("outside_data")
+    customer_filters = [f for f in plan.filters if f.field == "customer"]
+    if len(customer_filters) != len(plan.filters):
+        raise PlanError("debt_filter_unsupported")
+    keys = None
+    if customer_filters:
+        keys = set(context.lines.loc[filter_mask(context, customer_filters[0]), "customer_key"].dropna())
+    def one(measure: str) -> float:
+        period = executor.period(plan.periods[0]) if measure in ("debt_added", "debt_repaid") else None
+        value = debt_value(context, measure, period, day, keys)
+        return _round_half_up(value) if measure != "debtor_count" else value
+
+    if plan.operation == "value" and plan.measure == "debt_age_amount":
+        if plan.having is None:
+            raise PlanError("debt_age_needs_having")
+        return "number", _round_half_up(aged_debt(context, day, COMPARISONS[plan.having.op], plan.having.value))
+    if plan.operation == "value":
+        return plan.answer_type, one(plan.measure)
+    if plan.operation == "list_values" and plan.measures:
+        # "nợ thêm bao nhiêu và trả được bao nhiêu": one value per measure, in question order.
+        if not all(m in DEBT_MEASURES for m in plan.measures):
+            raise PlanError("debt_list_measure_unsupported")
+        return "list", [one(measure) for measure in plan.measures]
+    if plan.measure != "debt_outstanding" or plan.group_by != "customer":
+        raise PlanError(f"debt_{plan.operation}_unsupported")
+    series = debt_by_customer(context, day).map(_round_half_up)
+    if series.empty:
+        raise PlanError("no_groups")
+    ordered = sorted(series.index, key=lambda key: (-series[key], str(key)))
+    if plan.operation == "argmax":
+        return "string", customer_display(context, ordered[0])
+    top = ordered[:plan.k] if plan.k else ordered
+    if plan.operation == "top_k":
+        return "list", [customer_display(context, key) for key in top]
+    if plan.operation == "table":
+        rows = [[customer_display(context, key), int(series[key])] for key in top]
+        return "table", {"columns": ["khach_hang", "so_tien_no"], "rows": rows}
+    raise PlanError(f"debt_{plan.operation}_unsupported")
+
+
+def _lot_answer(executor: PlanExecutor, plan: QueryPlan) -> tuple[str, Any]:
+    """Lot stock and expiry (pharmacy rules): capital, nearest expiry, counts and listings."""
+    context = executor.context
+    if context.views.views.get("lots") is None:
+        if context.views.meta.get("readme_complete") or expiry_recorded(executor.ws) is False:
+            raise PlanError("not_recorded")
+        raise PlanError("lots_unsupported")
+    day = _as_of_day(executor, plan)
+    stock = lot_stock(context, day)
+    for item in plan.filters:
+        if item.field == "expiry_between":
+            window = executor.period({"text": str(item.value)})
+            stock = in_window(stock, window.start, window.end)
+        elif item.field == "expiry_within_days":
+            end = date.fromisoformat(day) + timedelta(days=int(item.value))
+            stock = in_window(stock, day, end.isoformat())
+        elif item.field == "product":
+            name = resolve_name(item.value, stock["product"].dropna().unique().tolist(), "product")
+            stock = of_product(stock, name)
+        else:
+            raise PlanError(f"lot_filter_{item.field}_unsupported")
+    if plan.measure == "nearest_expiry":
+        return "date", nearest_expiry(stock, day)
+    if plan.measure == "expiring_stock_value":
+        return "number", expiring_value(stock)
+    if plan.operation == "count_groups":
+        column = "lot" if plan.group_by == "lot" else "product_code"
+        return "number", int(stock[column].nunique())
+    if plan.operation == "list_items":
+        return "list", items_by_expiry(stock)
+    raise PlanError(f"lot_{plan.operation}_unsupported")
+
+
+def _stock_on_day(executor: PlanExecutor, plan: QueryPlan) -> int:
+    """Base-unit stock of one item at the end of the asked day (§5)."""
+    views = executor.context.views
+    products = [f for f in plan.filters if f.field == "product"]
+    if len(products) != 1 or len(plan.filters) != 1:
+        raise PlanError("stock_needs_one_product")
+    names = views.stock_products()
+    if not names:
+        raise PlanError("not_recorded" if views.meta.get("readme_complete") else "stock_unsupported")
+    name = resolve_name(products[0].value, names, "product")
+    stock = views.stock_at(name, _as_of_day(executor, plan))
+    if stock is None:
+        raise PlanError("stock_unknown_for_day")
+    return int(_round_half_up(stock))
+
+
+def _operate(executor: PlanExecutor, plan: QueryPlan) -> tuple[str, Any]:
+    operation, measure = plan.operation, plan.measure
+    if measure == "price_change_effect":
+        return "percent", _price_change_effect(executor, plan)
+    if measure in LOT_MEASURES or plan.group_by == "lot" or any(f.field in EXPIRY_FILTERS for f in plan.filters):
+        return _lot_answer(executor, plan)
+    if measure == "stock_quantity" and operation == "value":
+        return "number", _stock_on_day(executor, plan)
+    if measure in DEBT_MEASURES:
+        return _debt_answer(executor, plan)
+    periods = [executor.period(span) for span in plan.periods]
+    main = periods[0] if periods else None
+    if operation == "value":
+        if main is None:
+            raise PlanError("period_missing")
+        if measure == "unsold_item_count":
+            return "number", _unsold_item_count(executor, main, plan)
+        return plan.answer_type, executor.value(measure, main, plan.filters, plan)
+    if operation == "share":
+        whole = executor.value(measure, main, plan.filters, plan)
+        part = executor.value(measure, main, plan.filters + plan.part_filters, plan)
+        if not whole:
+            raise PlanError("share_of_zero")
+        return "percent", _round_half_up(part / whole * 100, 2)
+    if operation in ("change_pct", "difference"):
+        kind = plan.compare["kind"]
+        current = executor.value(measure, main, plan.filters, plan)
+        if kind == "other_measure":
+            other = executor.value(plan.compare["measure"], main, plan.filters, plan)
+        elif kind == "other_filters":
+            overridden = {item["field"] for item in plan.compare.get("filters", [])}
+            other_filters = [f for f in plan.filters if f.field not in overridden] + [
+                Filter(item["field"], item["value"], bool(item.get("negate", False))) for item in plan.compare.get("filters", [])]
+            other = executor.value(measure, main, other_filters, plan)
+        elif kind == "explicit_period":
+            other = executor.value(measure, executor.period(plan.compare["period"]), plan.filters, plan)
+        else:
+            other = executor.value(measure, compare_period(main, kind), plan.filters, plan)
+        if current is None or other is None:
+            raise PlanError("missing_value")
+        if operation == "difference":
+            return plan.answer_type, current - other
+        if not other:
+            raise PlanError("change_from_zero")
+        return "percent", _round_half_up((current - other) / other * 100, 2)
+    if operation in ("argmax", "argmin", "top_k"):
+        series = executor.by_group(plan, main)
+        if plan.measure in MONEY_MEASURES:
+            series = series.map(_round_half_up)
+        if series.empty:
+            raise PlanError("no_groups")
+        ordered = executor.order(series, plan.group_by, descending=operation != "argmin")
+        if operation == "top_k":
+            return "list", [executor.label(plan.group_by, key) for key in ordered[:plan.k]]
+        best = executor.label(plan.group_by, ordered[0])
+        return plan.answer_type, best
+    if operation in ("count_groups", "share_of_groups"):
+        series = executor.by_group(plan, main)
+        having = plan.having
+        if having.measure and having.measure != plan.measure:
+            raise PlanError("having_other_measure_unsupported")
+        passing = int(sum(COMPARISONS[having.op](float(v), having.value) for v in series))
+        if operation == "count_groups":
+            return "number", passing
+        universe = len(series)
+        if not universe:
+            raise PlanError("no_groups")
+        return "percent", _round_half_up(passing / universe * 100, 2)
+    if operation == "list_values":
+        if plan.series:
+            return "list", [executor.value(measure, main, plan.filters + list(group), plan) for group in plan.series]
+        if plan.group_by in ("month", "day") and len(periods) == 1:
+            return "list", [executor.value(measure, part, plan.filters, plan) for part in _split(main, plan.group_by)]
+        return "list", [executor.value(measure, period, plan.filters, plan) for period in periods]
+    if operation == "is_increasing":
+        values = [executor.value(measure, period, plan.filters, plan) for period in periods]
+        if len(values) < 2 or any(v is None for v in values):
+            raise PlanError("not_enough_periods")
+        return "boolean", all(b > a for a, b in zip(values, values[1:]))
+    raise PlanError(f"operation_{operation}_unsupported")
+
+
+def _split(period: Period, unit: str) -> list[Period]:
+    """Calendar months or days of a period, in order (each answer of "mỗi tháng ...")."""
+    start, end = date.fromisoformat(period.start), date.fromisoformat(period.end)
+    parts, current = [], start
+    while current <= end:
+        if unit == "day":
+            last = current
+        else:
+            following = (current.replace(day=1) + timedelta(days=32)).replace(day=1)
+            last = min(end, following - timedelta(days=1))
+        parts.append(Period(current.isoformat(), last.isoformat()))
+        current = last + timedelta(days=1)
+    return parts
+
+
+def _repair(plan: QueryPlan) -> QueryPlan:
+    """Undo two common parser slips that keep the plan's meaning.
+
+    * A "size" that is not M/L/S is the rest of the product name ("Thép D10" + "cây 11.7m").
+    * Counting customers grouped by customer with a threshold means a per-customer order count.
+    """
+    products = [f for f in plan.filters if f.field == "product"]
+    sizes = [f for f in plan.filters if f.field == "size" and fold(str(f.value)).strip(" ()") not in ("m", "l", "s")]
+    if len(products) == 1 and len(sizes) == 1:
+        products[0].value = f"{products[0].value} {sizes[0].value}"
+        plan.filters = [f for f in plan.filters if f is not sizes[0]]
+    if plan.measure == "customer_count" and plan.group_by == "customer" and plan.having is not None:
+        plan.measure = "order_count"
+    return plan
+
+
+def execute_plan(question: dict[str, Any], raw_plan: Optional[dict[str, Any]], ws: Any,
+                 engine: Optional[TemporalEngine] = None) -> tuple[dict[str, Any], str]:
+    """Answer one question from its plan; abstains with a reason when it cannot."""
+    qid = question["id"]
+    plan, errors = validate_plan(raw_plan)
+    if plan is None:
+        return OutputFormatter.format(qid, "abstain", None), "invalid_plan"
+    if not plan.answerable:
+        return OutputFormatter.format(qid, "unanswerable", None), "unanswerable_plan"
+    plan = _repair(plan)
+    executor = PlanExecutor(ws, question["as_of_date"], engine or TemporalEngine())
+    try:
+        answer_type, value = _operate(executor, plan)
+    except PlanError as error:
+        if error.reason in UNANSWERABLE_REASONS:
+            return OutputFormatter.format(qid, "unanswerable", None, UNANSWERABLE_REASONS[error.reason]), error.reason
+        return OutputFormatter.format(qid, "abstain", None), error.reason
+    if value is None:
+        return OutputFormatter.format(qid, "abstain", None), "no_value"
+    return OutputFormatter.format(qid, answer_type, value), f"{plan.operation}:{plan.measure}"

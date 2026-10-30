@@ -1,0 +1,240 @@
+"""The DataMate pipeline, stage by stage as in the architecture diagram (see PIPELINE.md).
+
+    question -> 1 normalise -> 2 temporal -> 3 router & schema guard
+             -> 4a P0 solvers | 4b LLM QuerySpec -> 5 DuckDB / rulebook engine
+             -> 6 verifier -> 7 governor -> submission row
+
+Every submitted answer, P0 or LLM, passes the verifier (answer_guard.check);
+sales answers of the LLM branch are also recomputed on DuckDB (DPC check).
+
+Policies (to compare on held-out data):
+    router     P0 answers only when its solver is trusted (train-learned table), else LLM, P0 as fallback
+    p0_first   P0 answers whenever it can, LLM only where P0 abstains
+    llm_first  LLM answers whenever it can, P0 as fallback
+    p0_only    no LLM
+"""
+
+from __future__ import annotations
+
+import json
+import time
+from collections import Counter
+from dataclasses import dataclass, field
+from pathlib import Path
+from typing import Any, Optional
+
+from app.decision import DecisionController
+from app.output import OutputFormatter
+from app.temporal import TemporalEngine
+from demo_lab.guard.answer_guard import check
+from demo_lab.p0.planner import LabPlanner
+from demo_lab.ingest.workspace import get_lab_workspace, load_lab_workspace
+from demo_lab.engine.plan_context import PlanError, build_sales_context, resolve_period
+from demo_lab.engine.query_engine import execute_spec
+from demo_lab.question.normalizer import normalize_question, shop_vocabulary
+from demo_lab.guard.router import TRUST_PATH, Route, TrustTable, route, signature
+from demo_lab.guard.schema_guard import missing_information
+from demo_lab.ingest.semantic_layer import get_layer
+from demo_lab.ingest.shop_profile import get_profile
+from demo_lab.llm.local_model import DEFAULT_MODEL, MODELS, LocalModel
+from demo_lab.llm.query_parser import QueryParser
+from demo_lab.llm.rulebook import load_rules
+from demo_lab.paths import TRAIN_DIR
+
+POLICIES = ("router", "p0_first", "llm_first", "p0_only")
+EVEN_ODDS = 0.5  # an answer is worth submitting only when right more often than wrong
+
+
+@dataclass
+class TimeScope:
+    start: Optional[str]
+    end: Optional[str]
+    outside_data: bool
+
+
+@dataclass
+class Trace:
+    normalized: str = ""
+    time: Optional[TimeScope] = None
+    route: Optional[Route] = None
+    p0: Optional[dict[str, Any]] = None
+    p0_reason: Optional[str] = None
+    llm: Optional[dict[str, Any]] = None
+    llm_status: Optional[str] = None
+    guard: Optional[str] = None
+    final_branch: str = ""
+    seconds: float = 0.0
+    extra: dict[str, Any] = field(default_factory=dict)
+
+
+def schema_guard(question: str, time: TimeScope, ws: Any) -> Optional[str]:
+    """Why the shop data cannot answer the question (§7), or None."""
+    if time.outside_data:
+        return "Kỳ hỏi nằm ngoài khoảng ngày có dữ liệu của shop"
+    missing = missing_information(question, get_profile(ws))
+    return f"Shop không ghi {missing}" if missing else None
+
+
+def resolve_time(question: str, as_of_date: str, engine: TemporalEngine, ws: Any) -> TimeScope:
+    """Period the question names, and whether it lies wholly outside the shop data (§7)."""
+    try:
+        period = resolve_period(engine, question, as_of_date)
+    except PlanError:
+        return TimeScope(None, None, False)
+    context = build_sales_context(ws)
+    outside = bool(context.data_start and context.data_end
+                   and (period.end < context.data_start or period.start > context.data_end))
+    return TimeScope(period.start, period.end, outside)
+
+
+class Pipeline:
+    def __init__(self, calendar_path: str, trust: TrustTable, parser: Any = None, policy: str = "router",
+                 is_test: bool = False, data_dir: Optional[Path] = None):
+        if policy not in POLICIES:
+            raise ValueError(f"policy must be one of {POLICIES}")
+        self.engine = TemporalEngine(calendar_path)
+        self.p0 = LabPlanner(self.engine, use_view_solvers=True, normalize_questions=True)
+        self.decision = DecisionController()
+        self.trust, self.parser, self.policy = trust, parser, policy
+        self.is_test, self.data_dir = is_test, data_dir
+
+    def _p0(self, question: dict[str, Any], ws: Any) -> tuple[dict[str, Any], Optional[str]]:
+        try:
+            answer_type, value, confidence, reason = self.p0.plan_and_execute(question["question"], question["as_of_date"], ws)
+        except Exception as error:  # a P0 crash is an abstain, never a stop
+            return OutputFormatter.format(question["id"], "abstain", None), f"P0 error {type(error).__name__}"
+        prediction = self.decision.decide(question["id"], answer_type, value, confidence, reason)
+        # The verifier sees every branch: a P0 answer that fails it is a P0 abstain, so the LLM gets the question.
+        prediction, verdict = check(prediction, question["question"], ws)
+        return prediction, reason if verdict == "ok" else f"{reason} [withheld: {verdict}]"
+
+    def _llm(self, question: dict[str, Any], normalized: str, ws: Any, trace: Trace) -> dict[str, Any]:
+        try:
+            parsed = self.parser.parse(get_layer(ws), normalized, question["as_of_date"])
+            trace.llm = {k: parsed[k] for k in ("raw", "errors", "repairs", "retried", "latency_seconds")}
+            prediction, status = execute_spec(question, parsed["spec"], ws, self.engine)
+        except Exception as error:  # a parser or engine bug is an abstain, counted in the trace, never a stop
+            prediction, status = OutputFormatter.format(question["id"], "abstain", None), f"llm_error:{type(error).__name__}"
+        trace.llm_status = status
+        if prediction.get("type") == "unanswerable" and status == "unanswerable_spec" \
+                and (trace.p0 or {}).get("type") != "unanswerable":
+            # The parser saying "not recorded" is a guess about the data; alone it is not worth a ±1 answer.
+            prediction, status = OutputFormatter.format(question["id"], "abstain", None), "unanswerable_unconfirmed"
+            trace.llm_status = status
+        prediction, trace.guard = check(prediction, question["question"], ws)
+        trace.extra["llm_prediction"] = prediction
+        return prediction
+
+    def _fallback_ok(self, p0: dict[str, Any], reason: Optional[str]) -> bool:
+        if p0.get("type") == "abstain":
+            return False
+        precision = self.trust.precision(signature(reason, p0.get("type")))
+        return (precision if precision is not None else self.trust.prior) > EVEN_ODDS
+
+    def answer(self, question: dict[str, Any]) -> tuple[dict[str, Any], Trace]:
+        started = time.perf_counter()
+        trace = Trace()
+        ws = (load_lab_workspace(question["business_id"], self.data_dir) if self.data_dir
+              else get_lab_workspace(question["business_id"], is_test=self.is_test))
+        trace.normalized = normalize_question(question["question"], protected=shop_vocabulary(ws)).text
+        trace.time = resolve_time(trace.normalized, question["as_of_date"], self.engine, ws)
+        p0, trace.p0_reason = self._p0(question, ws)
+        trace.p0 = p0
+        llm_available = self.parser is not None and self.policy != "p0_only"
+        trace.route = route(p0, trace.p0_reason, self.trust, schema_guard(trace.normalized, trace.time, ws), llm_available)
+        if trace.route.branch == "unsupported":
+            final, trace.final_branch = OutputFormatter.format(question["id"], "unanswerable", None, trace.route.reason), "guard"
+        elif not llm_available or (self.policy == "p0_first" and p0.get("type") != "abstain"):
+            final, trace.final_branch = p0, "p0"
+        elif self.policy == "router" and trace.route.branch == "p0":
+            final, trace.final_branch = p0, "p0"
+        else:
+            final, trace.final_branch = self._llm(question, trace.normalized, ws, trace), "llm"
+            if final.get("type") == "abstain" and self._fallback_ok(p0, trace.p0_reason):
+                final, trace.final_branch = p0, "p0_fallback"
+        trace.seconds = round(time.perf_counter() - started, 3)
+        return final, trace
+
+
+def trace_row(question: dict[str, Any], final: dict[str, Any], trace: Trace) -> dict[str, Any]:
+    """One JSON-able line of the run log."""
+    return {"id": question["id"], "business_id": question["business_id"], "question": question["question"],
+            "normalized": trace.normalized, "time": trace.time.__dict__ if trace.time else None,
+            "route": trace.route.__dict__ if trace.route else None, "p0": trace.p0, "p0_reason": trace.p0_reason,
+            "llm": trace.llm, "llm_status": trace.llm_status, "guard": trace.guard,
+            "final_branch": trace.final_branch, "final": final, "seconds": trace.seconds}
+
+
+def load_trust(path: Optional[Path] = None) -> TrustTable:
+    return TrustTable.load(path or TRUST_PATH)
+
+
+# ---- building and running -------------------------------------------------------------------
+
+def load_model(name: str = DEFAULT_MODEL) -> LocalModel:
+    """Load a local model on the GPU once; pass it to build_pipeline to reuse it."""
+    model = LocalModel(**MODELS[name])
+    model.load()
+    return model
+
+
+def build_pipeline(set_dir: Path = TRAIN_DIR, policy: str = "router", model: Optional[LocalModel] = None) -> Pipeline:
+    """A pipeline for one question-set folder (rulebook.md, calendar.csv, data/<shop>/).
+
+    The set's own rulebook and calendar are used, so a new set with new shops runs
+    the same way. Without `model`, the default model is loaded unless policy is p0_only.
+    """
+    set_dir = Path(set_dir)
+    parser = None
+    if policy != "p0_only":
+        parser = QueryParser(model or load_model(), load_rules(str(set_dir / "rulebook.md")))
+    return Pipeline(str(set_dir / "calendar.csv"), load_trust(), parser, policy, data_dir=set_dir / "data")
+
+
+def read_questions(path: Path) -> list[dict[str, Any]]:
+    return [json.loads(line) for line in Path(path).read_text(encoding="utf-8").splitlines() if line.strip()]
+
+
+def write_submission(pipeline: Pipeline, questions: list[dict[str, Any]], out: Path,
+                     progress_every: int = 25) -> Counter:
+    """Answer every question; one {"id","type","answer"} line each in `out`, a trace line each in <out>.log.jsonl.
+
+    A failure on one question writes an abstain for it and the run continues.
+    """
+    out = Path(out)
+    out.parent.mkdir(parents=True, exist_ok=True)
+    counts, started = Counter(), time.perf_counter()
+    with out.open("w", encoding="utf-8") as answers, out.with_suffix(".log.jsonl").open("w", encoding="utf-8") as log:
+        for index, question in enumerate(questions, start=1):
+            try:
+                final, trace = pipeline.answer(question)
+                row = trace_row(question, final, trace)
+            except Exception as error:  # one broken question must not stop the submission
+                final = {"id": question["id"], "type": "abstain"}
+                row = {"id": question["id"], "error": f"{type(error).__name__}: {error}", "final": final}
+            answers.write(json.dumps(final, ensure_ascii=False) + "\n")
+            log.write(json.dumps(row, ensure_ascii=False, default=str) + "\n")
+            answers.flush()
+            log.flush()
+            counts[final.get("type")] += 1
+            if progress_every and (index % progress_every == 0 or index == len(questions)):
+                print(f"{index}/{len(questions)} {dict(counts)} {time.perf_counter() - started:.0f}s", flush=True)
+    return counts
+
+
+def stages(final: dict[str, Any], trace: Trace) -> dict[str, Any]:
+    """What each stage of the diagram did for one question, in order (for ask.py and the notebook)."""
+    llm = trace.llm or {}
+    return {
+        "1 câu đã chuẩn hoá": trace.normalized,
+        "2 kỳ hỏi": trace.time.__dict__ if trace.time else None,
+        "3 router": trace.route.__dict__ if trace.route else None,
+        "4a P0": {"answer": trace.p0, "reason": trace.p0_reason},
+        "4b LLM spec": llm.get("raw"),
+        "4b sửa spec": llm.get("repairs"),
+        "5 tính toán": trace.llm_status,
+        "6 verifier": trace.guard,
+        "7 nhánh trả lời": trace.final_branch,
+        "đáp án": final,
+        "giây": trace.seconds,
+    }

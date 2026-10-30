@@ -1,0 +1,247 @@
+"""Normalise noisy Vietnamese questions: abbreviations, teencode, telex leftovers, typos.
+
+Public questions are written like chat messages: "th3/2026 sốp mik bnhiu đh z",
+"kòn nợ", "nhaapj hàng", "nhap hagn", "doanhthu". This module rewrites such
+tokens to plain Vietnamese and leaves everything else untouched:
+
+* numbers and tokens with digits ("3tr7", "119k", "400mg", "nv005") are kept;
+* words of the shop's own data (product, group, customer, staff names) are
+  passed in as `protected` and never changed;
+* a generic correction is applied only when the result is a known word of
+  well-typed questions (demo_lab/resources/question_vocab.json).
+
+The output keeps the original text with replaced words, so P0 code that reads
+accented text still works, plus an accent-folded form for matching.
+"""
+
+from __future__ import annotations
+
+import json
+import re
+import unicodedata
+from dataclasses import dataclass, field
+from functools import lru_cache
+from typing import Iterable, Optional
+
+from demo_lab.paths import RESOURCES
+
+VOCAB_PATH = RESOURCES / "question_vocab.json"
+
+# Accent-folded token -> replacement: common Vietnamese chat short forms (dthu, bnhiu, ...).
+TOKEN_MAP: dict[str, str] = {
+    # how much / how many
+    "bn": "bao nhiêu", "bnhiu": "bao nhiêu", "bnhieu": "bao nhiêu", "bnhui": "bao nhiêu",
+    "bna": "bao nhiêu", "nhiu": "nhiêu",
+    # common words
+    "dthu": "doanh thu", "dc": "được", "ko": "không", "k": "không", "hok": "không",
+    "z": "vậy", "zay": "vậy", "zi": "vậy", "dza": "vậy", "dzay": "vậy", "j": "gì",
+    "zo": "vô", "zia": "về", "za": "ra", "mik": "mình", "mk": "mình", "mjk": "mình",
+    "hnay": "hôm nay", "hqua": "hôm qua", "ni": "này", "trc": "trước", "vs": "với",
+    "nhut": "nhất", "nhta": "nhất", "ngui": "người", "kon": "còn", "kua": "của", "ka": "cả",
+    "cko": "cho", "jum": "giùm", "jup": "giúp", "trog": "trong", "tog": "tổng", "cog": "cộng",
+    "dag": "đang", "tih": "tính", "bih": "bình", "bit": "biết", "mun": "muốn", "wan": "quán",
+    "wa": "qua", "sop": "shop", "lne": "lên", "lenn": "lên", "nhug": "những", "rui": "rồi",
+    "thg": "tháng", "nguog": "ngưỡng",
+    # domain abbreviations
+    "sp": "sản phẩm", "ncc": "nhà cung cấp", "nv": "nhân viên", "kh": "khách hàng",
+    "dh": "đơn hàng", "hsd": "hạn sử dụng", "sl": "số lượng",
+}
+# Lower-case original token -> replacement, where the folded form is ambiguous
+# ("mô" means nào, but "mo" may be mỡ or mơ in a product name).
+ORIGINAL_MAP: dict[str, str] = {
+    "mô": "nào", "rứa": "vậy", "mí": "mấy", "dảm": "giảm", "xố": "số", "nệ": "lệ", "dề": "về",
+    "đượt": "được", "lựơt": "lượt",
+}
+MONTH_RULES: tuple[tuple[re.Pattern[str], str], ...] = (
+    (re.compile(r"(?<![\w/])[Tt]h\s?(\d{1,2})(?=\b)"), r"tháng \1"),          # th3/2026, Th 7
+    (re.compile(r"(?<![\w/])[Tt](\d{1,2})(?=/\d)"), r"tháng \1"),              # T5/2025 (not "T5" = thứ Năm)
+    (re.compile(r"(?<![\w/])[Tt]h(?=\s+(?:này|nay|ni|trước|trc|truoc|sau|rồi|roi)\b)"), "tháng"),
+)
+_WORD = re.compile(r"[^\W_]+", re.UNICODE)
+# Counting units of the shops (folded); real words even when a question has no marks.
+UNIT_WORDS = {
+    "bich", "loc", "thung", "vi", "vien", "hop", "chai", "lon", "goi", "tuyp", "ong", "lo", "cai", "cay",
+    "tui", "bao", "kg", "met", "cuon", "tam", "bo", "doi", "chiec", "may", "ly", "dia", "to", "phan",
+    "xe", "khoi", "bao", "bin", "binh", "can", "mieng", "hu", "vi", "ket", "set", "suat",
+}
+
+
+def fold(text: str) -> str:
+    """Lower-case, strip Vietnamese marks, đ -> d."""
+    text = unicodedata.normalize("NFD", str(text).lower())
+    return "".join(c for c in text if unicodedata.category(c) != "Mn").replace("đ", "d")
+
+
+def fold_tokens(text: str) -> list[str]:
+    return re.findall(r"[a-z0-9]+", fold(text))
+
+
+_ONSET = r"(?:ngh|ng|nh|ch|gh|gi|kh|ph|qu|th|tr|b|c|d|g|h|k|l|m|n|p|r|s|t|v|x)?"
+_VOWELS = ("ieu|yeu|oai|oay|oeo|uay|uoi|uou|uya|uye|uyu|ai|ao|au|ay|eo|eu|ia|ie|iu|oa|oe|oi|ua|ue|ui|uo|uu|uy|ya|ye"
+           "|a|e|i|o|u|y")
+_SYLLABLE = re.compile(rf"{_ONSET}(?:{_VOWELS})(?:ng|nh|ch|c|m|n|p|t)?")
+
+
+def is_syllable(token: str) -> bool:
+    """True when an accent-folded token has the shape of one Vietnamese syllable.
+
+    "tiem", "nghe", "quen" are real words typed without marks; "hagn", "nguog",
+    "duco", "tieenf" are not syllables, so only those are treated as typos.
+    """
+    return bool(_SYLLABLE.fullmatch(token))
+
+
+def telex_decode(token: str) -> str:
+    """Undo telex leftovers in an accent-folded token: nhaapj -> nhap, dduowcj -> duoc."""
+    t = token
+    if len(t) > 2 and t[-1] in "sfrxj":
+        t = t[:-1]
+    t = t.replace("dd", "d")
+    t = re.sub(r"aa|aw", "a", t)
+    t = t.replace("ee", "e")
+    t = re.sub(r"oo|ow", "o", t)
+    return t.replace("uw", "u")
+
+
+@lru_cache(maxsize=1)
+def load_vocab() -> dict[str, int]:
+    if not VOCAB_PATH.is_file():
+        return {}
+    return json.loads(VOCAB_PATH.read_text(encoding="utf-8"))
+
+
+def _edit1(a: str, b: str) -> bool:
+    """Damerau distance exactly 1 (insert, delete, substitute, swap neighbours)."""
+    if a == b or abs(len(a) - len(b)) > 1:
+        return False
+    if len(a) == len(b):
+        diff = [i for i in range(len(a)) if a[i] != b[i]]
+        return len(diff) == 1 or (len(diff) == 2 and diff[1] == diff[0] + 1
+                                  and a[diff[0]] == b[diff[1]] and a[diff[1]] == b[diff[0]])
+    short, long_ = (a, b) if len(a) < len(b) else (b, a)
+    return any(long_[:i] + long_[i + 1:] == short for i in range(len(long_)))
+
+
+def _spell(token: str, vocab: dict[str, int]) -> Optional[str]:
+    """Most frequent known word one edit away, if clearly the best (len >= 4)."""
+    if len(token) < 4:
+        return None
+    candidates = sorted(((n, w) for w, n in vocab.items() if n >= 5 and _edit1(token, w)), reverse=True)
+    if not candidates:
+        return None
+    if len(candidates) > 1 and candidates[1][0] * 2 > candidates[0][0]:
+        return None  # two plausible corrections: leave it
+    return candidates[0][1]
+
+
+def _split_glued(token: str, vocab: dict[str, int]) -> Optional[str]:
+    """doanhthu -> doanh thu, when both halves are common words."""
+    if len(token) < 6:
+        return None
+    best = None
+    for i in range(2, len(token) - 1):
+        left, right = token[:i], token[i:]
+        if vocab.get(left, 0) >= 20 and vocab.get(right, 0) >= 20:
+            score = min(vocab[left], vocab[right])
+            if best is None or score > best[0]:
+                best = (score, f"{left} {right}")
+    return best[1] if best else None
+
+
+@dataclass
+class NormalizedQuestion:
+    original: str
+    text: str                      # original wording with corrected words
+    folded: str                    # accent-folded tokens of `text`, space separated
+    changes: list[tuple[str, str, str]] = field(default_factory=list)  # (before, after, rule)
+    unknown: list[str] = field(default_factory=list)                   # words left unrecognised
+
+
+def normalize_question(question: str, protected: Iterable[str] = (), vocab: Optional[dict[str, int]] = None) -> NormalizedQuestion:
+    """Rewrite abbreviations and typos; `protected` holds folded words of the shop's data."""
+    vocab = load_vocab() if vocab is None else vocab
+    keep = set(protected)
+    changes: list[tuple[str, str, str]] = []
+    text = question
+    for pattern, replacement in MONTH_RULES:
+        new = pattern.sub(replacement, text)
+        if new != text:
+            changes.append((text, new, "month_shorthand"))
+            text = new
+
+    unknown: list[str] = []
+    out: list[str] = []
+    position = 0
+    for index, match in enumerate(_WORD.finditer(text)):
+        out.append(text[position:match.start()])
+        position = match.end()
+        word = match.group(0)
+        lower, folded = word.lower(), fold(word)
+        replacement, rule = None, None
+        if any(ch.isdigit() for ch in folded) or folded in keep:
+            pass
+        elif lower in ORIGINAL_MAP:
+            replacement, rule = ORIGINAL_MAP[lower], "abbreviation"
+        elif folded in TOKEN_MAP:
+            replacement, rule = TOKEN_MAP[folded], "abbreviation"
+        elif (folded in vocab or folded in UNIT_WORDS or fold(word) != lower or not folded.isascii()
+              or is_syllable(folded) or (index > 0 and word != lower)):
+            # known word, unit, typed with Vietnamese marks, a real syllable typed
+            # without marks ("tiem"), or a capitalised name ("Max"): never "corrected"
+            pass
+        else:
+            decoded = telex_decode(folded)
+            if decoded != folded and decoded in vocab and is_syllable(decoded):
+                replacement, rule = decoded, "telex"
+            else:
+                replacement = _spell(folded, vocab)
+                rule = "typo" if replacement else None
+                if replacement is None:
+                    replacement = _split_glued(folded, vocab)
+                    rule = "glued" if replacement else None
+            if replacement is None and len(folded) > 1:
+                unknown.append(word)
+        if replacement is not None and fold(replacement) != folded:
+            changes.append((word, replacement, rule or ""))
+            out.append(replacement)
+        else:
+            out.append(word)
+    out.append(text[position:])
+    normalized = "".join(out)
+    return NormalizedQuestion(question, normalized, " ".join(fold_tokens(normalized)), changes, unknown)
+
+
+def shop_vocabulary(ws: object) -> set[str]:
+    """Folded words of names in a workspace: products, groups, customers, staff, suppliers.
+
+    Cached on the workspace; builds the canonical views so catalog names are included.
+    """
+    cached = getattr(ws, "_shop_vocabulary", None)
+    if cached is not None:
+        return cached
+    if getattr(ws, "_canonical_views", None) is None and hasattr(ws, "biz_id"):
+        try:
+            from demo_lab.ingest.canonical_views import get_canonical_views
+            get_canonical_views(ws)
+        except Exception:
+            pass
+    words: set[str] = set()
+    tables = getattr(ws, "tables", {}) or {}
+    sales = tables.get("sales")
+    if sales is not None:
+        for column in ("_product", "_category", "_customer", "_seller", "_channel", "_payment_method", "_unit"):
+            if column in sales:
+                for value in sales[column].dropna().astype(str).unique():
+                    words.update(fold_tokens(value))
+    views = getattr(ws, "_canonical_views", None)
+    if views is not None:
+        for frame in views.views.values():
+            for column in ("product", "category", "supplier", "unit", "base_unit", "large_unit"):
+                if column in frame:
+                    for value in frame[column].dropna().astype(str).unique():
+                        words.update(fold_tokens(value))
+    try:
+        ws._shop_vocabulary = words
+    except AttributeError:
+        pass
+    return words

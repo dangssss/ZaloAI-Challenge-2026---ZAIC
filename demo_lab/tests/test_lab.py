@@ -1,0 +1,96 @@
+"""CPU checks for the lab: run folders, shop split and scoring."""
+
+import json
+import tempfile
+import unittest
+from pathlib import Path
+
+from demo_lab.evaluation.runs import LabConfig, percentile, preflight, prepare_run, split_by_shop
+from demo_lab.evaluation.scoring import compute_pa_metrics, score_answer
+
+
+def _write_train_data(root: Path, shops: int = 10) -> None:
+    train = root / "train"
+    (train / "data").mkdir(parents=True)
+    (train / "calendar.csv").write_text("date\n", encoding="utf-8")
+    questions = [{"id": f"q{i}", "business_id": f"biz_{i:03}", "question": "Bao nhiêu đơn?",
+                  "as_of_date": "2026-01-01"} for i in range(shops)]
+    answers = [{"id": f"q{i}", "type": "number", "answer": i} for i in range(shops)]
+    for filename, rows in (("questions.jsonl", questions), ("answers.jsonl", answers)):
+        (train / filename).write_text("".join(json.dumps(row) + "\n" for row in rows), encoding="utf-8")
+
+
+class RunFolderTests(unittest.TestCase):
+    def test_prepare_run_refuses_folders_outside_the_lab_cache(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            with self.assertRaises(ValueError):
+                prepare_run(LabConfig(root=root, run_dir=root / "app/models/new"))
+            self.assertFalse((root / "app").exists())
+
+    def test_prepare_run_creates_a_folder_once_with_json_metadata(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            config = LabConfig(root=root, run_dir=root / ".cache/datamate_lab/run")
+            prepare_run(config)
+            metadata = json.loads((config.run_dir / "run_metadata.json").read_text())
+            self.assertEqual(metadata["config"]["seed"], 20261028)
+            with self.assertRaises(FileExistsError):
+                prepare_run(config)
+
+    def test_preflight_fails_when_train_data_is_missing(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            with self.assertRaises(FileNotFoundError):
+                preflight(LabConfig(root=root, run_dir=root / ".cache/datamate_lab/run"))
+
+    def test_split_by_shop_keeps_every_shop_in_exactly_one_split(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            _write_train_data(root)
+            config = LabConfig(root=root, run_dir=root / ".cache/datamate_lab/run")
+            prepare_run(config)
+            manifest = split_by_shop(config)
+            self.assertEqual(manifest["label_kind"], "ground_truth_final_answer")
+            self.assertEqual(manifest["counts"], {"validation": 2, "internal_test": 2, "train": 6})
+            groups = [set(manifest[key]) for key in ("train_businesses", "val_businesses", "internal_test_businesses")]
+            self.assertEqual(len(set.union(*groups)), 10)
+            self.assertEqual(sum(map(len, groups)), 10)
+
+
+    def test_percentile_interpolates_and_handles_empty_input(self):
+        self.assertIsNone(percentile([], .95))
+        self.assertEqual(percentile([1, 2, 3, 4], .5), 2.5)
+
+
+class ScoringTests(unittest.TestCase):
+    def test_score_answer_rejects_wrong_json_types_and_numeric_drift(self):
+        cases = [
+            ({"type": "number", "answer": "100"}, {"type": "number", "answer": 100}),
+            ({"type": "boolean", "answer": 1}, {"type": "boolean", "answer": True}),
+            ({"type": "number", "answer": 12.4}, {"type": "percent", "answer": 12.4}),
+            ({"type": "number", "answer": 100.4}, {"type": "number", "answer": 100}),
+            ({"type": "percent", "answer": 12.35}, {"type": "percent", "answer": 12.34}),
+        ]
+        for prediction, truth in cases:
+            with self.subTest(prediction=prediction, truth=truth):
+                self.assertEqual(score_answer(prediction, truth), (-1, "incorrect"))
+
+    def test_score_answer_separates_unanswerable_from_abstain(self):
+        answerable = {"type": "number", "answer": 10}
+        self.assertEqual(score_answer({"type": "unanswerable"}, {"type": "unanswerable", "answer": None}), (1, "correct"))
+        self.assertEqual(score_answer({"type": "unanswerable"}, answerable), (-1, "incorrect"))
+        self.assertEqual(score_answer({"type": "abstain"}, answerable), (0, "abstain"))
+
+    def test_compute_pa_metrics_joins_by_id_and_counts_missing_as_abstain(self):
+        truths = [{"id": "one", "type": "number", "answer": 5}, {"id": "two", "type": "number", "answer": 10},
+                  {"id": "three", "type": "unanswerable", "answer": None}]
+        predictions = [{"id": "two", "type": "number", "answer": 10}, {"id": "one", "type": "number", "answer": 6}]
+        metrics = compute_pa_metrics(predictions, truths)
+        self.assertEqual((metrics["Correct"], metrics["Incorrect"], metrics["Abstain"]), (1, 1, 1))
+        self.assertEqual(metrics["PA"], 0.0)
+        self.assertEqual(metrics["Coverage"], 0.6667)
+
+
+if __name__ == "__main__":
+    unittest.main()

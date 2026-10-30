@@ -1,0 +1,45 @@
+"""Answer every question of one question-set folder and write the submission file.
+
+The folder is any DataMate set laid out like the organiser's: questions.jsonl,
+rulebook.md, calendar.csv and data/<shop>/. The set's own rulebook and calendar
+are used, so a private set with new shops and new industry rules runs the same way.
+
+    python demo_lab/scripts/submit.py --set-dir public_test --out result/submission.jsonl
+
+Each line of the output: {"id", "type", "answer"} (or "reason" for unanswerable).
+A trace line per question goes to <out>.log.jsonl.
+"""
+
+from __future__ import annotations
+
+import argparse
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[2]
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
+
+from demo_lab.llm.local_model import DEFAULT_MODEL, MODELS  # noqa: E402
+from demo_lab.pipeline import POLICIES, build_pipeline, load_model, read_questions, write_submission  # noqa: E402
+
+
+def main() -> None:
+    args = argparse.ArgumentParser()
+    args.add_argument("--set-dir", required=True, type=Path)
+    args.add_argument("--out", required=True, type=Path)
+    args.add_argument("--policy", default="router", choices=POLICIES)
+    args.add_argument("--model", default=DEFAULT_MODEL, choices=sorted(MODELS))
+    args.add_argument("--limit", type=int, default=None)
+    options = args.parse_args()
+    for name in ("questions.jsonl", "rulebook.md", "calendar.csv", "data"):
+        if not (options.set_dir / name).exists():
+            raise SystemExit(f"{options.set_dir} has no {name}")
+    questions = read_questions(options.set_dir / "questions.jsonl")[:options.limit]
+    model = None if options.policy == "p0_only" else load_model(options.model)
+    write_submission(build_pipeline(options.set_dir, options.policy, model), questions, options.out)
+    print("WROTE", options.out, "and", options.out.with_suffix(".log.jsonl"))
+
+
+if __name__ == "__main__":
+    main()

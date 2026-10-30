@@ -1,0 +1,84 @@
+# DataMate lab
+
+Hệ thống trả lời câu hỏi dữ liệu SME (Zalo AI Challenge 2026), dựng theo sơ đồ kiến trúc của README gốc. Mọi code nằm trong `demo_lab/`; `app/` được gọi như thư viện, không sửa. Thiết kế từng bước: [PIPELINE.md](PIPELINE.md).
+
+```
+câu hỏi → 1 chuẩn hoá → 2 kỳ hỏi → 3 schema guard & router ─┬─ không hỗ trợ ─────────────► unanswerable
+                                                             ├─ 4a P0 (solver luật) ─────┐
+                                                             └─ 4b LLM → QuerySpec ──────┤
+                                       5 tính toán (DuckDB / rulebook) → 6 verifier + DPC → 7 đáp án / abstain
+```
+
+## Thư mục
+
+```
+demo_lab/
+├── DataMate_Lab.ipynb   notebook: chạy và quan sát mọi bước (bắt đầu từ đây)
+├── pipeline.py          ghép các bước; build_pipeline, load_model, write_submission, stages
+├── paths.py             đường dẫn repo, train/, resources/, thư mục kết quả
+├── ingest/              A–B  đọc file shop, README của BTC, hồ sơ shop, view nghiệp vụ trên DuckDB
+├── question/            1    chuẩn hoá câu (teencode, thiếu dấu), gắn tên hàng / khách
+├── guard/               3,6,7 schema guard, router, verifier
+├── p0/                  4a   solver P0 (app/planner.py + view solver của lab)
+├── llm/                 4b   nạp mô hình, prompt, QuerySpec, chọn luật rulebook liên quan
+├── engine/              5    QuerySpec → SQL DuckDB; đường rulebook (Pandas); nợ, tồn, lô; đối chiếu DPC
+├── evaluation/          chia split theo shop, chạy một split, chấm điểm, so cách điều hướng
+├── scripts/             lệnh dòng lệnh (mỗi file chỉ gọi hàm ở trên)
+├── tests/               unit test
+└── resources/           bảng tin cậy của router, từ vựng câu hỏi
+```
+
+## Cài đặt (Windows, GPU NVIDIA)
+
+1. Cần `uv` trên PATH.
+2. Chạy `demo_lab/setup_local.ps1`: tạo `.venv` ở gốc repo, cài PyTorch CUDA, các gói trong `requirements-local.txt` (gồm JupyterLab) và kernel `DataMate Local GPU`.
+3. Lần đầu chạy LLM sẽ tải weights Qwen3-4B (~8 GB). Mô hình chiếm khoảng 8 GB VRAM; đã chạy trên RTX 4060 Ti 16 GB.
+
+## Chạy bằng notebook
+
+```bash
+powershell -ExecutionPolicy Bypass -File demo_lab/open_lab.ps1
+```
+
+Hoặc mở `demo_lab/DataMate_Lab.ipynb` trong VS Code, chọn kernel `DataMate Local GPU`. Các mục:
+
+| Mục | Làm gì |
+|---|---|
+| 0 | Nạp code, kiểm tra GPU |
+| 1 | Số câu mỗi split, số câu mỗi shop |
+| 2 | Một shop qua mắt hệ thống: bảng, cột, mô tả, view DuckDB; truy vấn SQL thử |
+| 3 | Nạp mô hình một lần (`USE_LLM = False` để chạy không GPU) |
+| 4 | Hỏi một câu, xem bảng 7 bước: kỳ hỏi, router chọn nhánh nào, P0 trả lời gì, LLM viết spec gì, verifier, đáp án |
+| 5 | Chạy một mẫu split train, lọc câu sai, mở chi tiết từng câu sai |
+| 6 | Đo validation / internal_test (chỉ số tổng); bảng mọi lần chạy |
+| 7 | So các cách điều hướng trên log train |
+| 8 | Tạo file nộp bài cho một bộ đề |
+
+## Chạy bằng dòng lệnh
+
+Mọi lệnh chạy từ **gốc repo** bằng Python của `.venv` (máy không có `python` hệ thống).
+
+| Việc | Lệnh |
+|---|---|
+| Hỏi một câu, in từng bước | `.venv/Scripts/python.exe demo_lab/scripts/ask.py --shop biz_124 --as-of 2026-05-25 "Tháng 3/2026 doanh thu bao nhiêu?"` (thêm `--p0-only` để không cần GPU) |
+| Tạo file nộp | `.venv/Scripts/python.exe demo_lab/scripts/submit.py --set-dir public_test --out result/submission.jsonl` |
+| Cả luồng trên split train | `.venv/Scripts/python.exe demo_lab/scripts/run_pipeline.py --split train --limit 300 --policy llm_first` |
+| Cả luồng trên tập giữ lại | `.venv/Scripts/python.exe demo_lab/scripts/run_pipeline.py --split validation --policy router` |
+| So các cách điều hướng | `.venv/Scripts/python.exe demo_lab/scripts/policy_sim.py .cache/datamate_lab/<run>/trace.jsonl` |
+| Học lại bảng tin cậy của router | `.venv/Scripts/python.exe demo_lab/scripts/p0_records.py --split train` |
+| Kiểm tra executor theo luật | `.venv/Scripts/python.exe demo_lab/scripts/plan_check.py` |
+| Dựng lại từ vựng câu hỏi | `.venv/Scripts/python.exe demo_lab/scripts/build_question_vocab.py` |
+| Unit test (không GPU) | `.venv/Scripts/python.exe -m unittest discover -s demo_lab/tests -t .` |
+
+- `--policy`: `router` (mặc định: P0 khi đáng tin, còn lại LLM), `llm_first`, `p0_first`, `p0_only`. `--model`: `Qwen3-4B` (mặc định), `Qwen2.5-1.5B`, `Phi-4-mini`, `Gemma-4-E2B`.
+- `submit.py` dùng `rulebook.md`, `calendar.csv`, `data/` của chính bộ đề, nên bộ private (shop, ngành mới) chạy y như vậy; ghi thêm `<out>.log.jsonl` từng câu. Câu nào lỗi thành `abstain`, lượt chạy không dừng.
+- Kết quả các lần chạy: `.cache/datamate_lab/<run>/` (Git ignore).
+
+## Quy tắc dữ liệu
+
+- Phát triển chỉ dùng `train/` (30 shop, 3.000 câu có đáp án), chia theo shop thành train 1738 / validation 710 / internal_test 552 câu. Xem lỗi trên split train; validation và internal_test chỉ ghi số tổng.
+- `public_test/` chỉ đưa vào ở bước tạo file nộp.
+- Hệ thống không phụ thuộc tên shop, tên file hay ngành của train: bộ private có thể là shop và ngành chưa gặp.
+- Scorer `evaluation/scoring.py`: đúng +1, sai −1, `abstain` 0, `unanswerable` là một đáp án (+1/−1). Không phải scorer BTC.
+
+Code cũ không còn dùng (benchmark plan kiểu cũ, harvest, notebook cũ, trainer bản cũ) nằm ở `.cache/archive/demo_lab_old/` (Git ignore, không xoá).

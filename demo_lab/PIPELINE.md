@@ -1,0 +1,45 @@
+# DataMate pipeline (demo_lab)
+
+Luồng chạy theo sơ đồ kiến trúc của README gốc, dựng hoàn toàn trong `demo_lab/`; `app/` được gọi như thư viện, không sửa.
+Mục tiêu: không gắn với ngành hay định dạng file nào. Shop mới (kể cả ngành chưa gặp) được hiểu qua README của BTC và rulebook của bộ đề.
+
+```
+câu hỏi ─► 1 Chuẩn hoá câu ─► 2 Temporal ─► 3 Router & Schema Guard ─┬─► dữ liệu không hỗ trợ ─────────────► 7 Governor
+                                                                      ├─► mẫu nghiệp vụ tin cậy ─► 4a P0 ──┐
+                                                                      └─► còn lại ─► 4b LLM ─► QuerySpec ──┤
+dữ liệu shop ─► A Hồ sơ shop (README + file) ─► B Tầng nghiệp vụ trên DuckDB ◄──────────────────────────┘
+                                                        └─► 5 Kết quả ─► 6 Verifier ─► 7 Governor ─► submission
+```
+
+| Bước | Module | Việc |
+|---|---|---|
+| A | `ingest/shop_profile.py` | Đọc README + file: bảng, cột, mô tả của BTC, vai trò chung, kiểu, giá trị mẫu, khoảng ngày có dữ liệu, quy đổi đơn vị. Không có bảng mapping theo shop. |
+| B | `ingest/semantic_layer.py` | Đăng ký lên DuckDB: các view nghiệp vụ chung (`order_lines`, `orders`, `purchase_lines`, `payments`, `products`, `customers`, `lots`) đã áp luật chung của rulebook, và mọi bảng thô `raw_<bảng>` với cột giữ nguyên tên và mô tả. Thêm view trạng thái cho `engine/state_sql.py`: `debt_orders` (nợ theo đơn, §4), `stock_snapshot` / `stock_ledger` / `stock_moves` (tồn, §5). |
+| 1 | `question/normalizer.py` | Teencode, viết tắt, thiếu dấu. |
+| 2 | `pipeline.py` (`resolve_time`) | Kỳ hỏi, mốc "đến hết ngày", kỳ nằm ngoài dữ liệu. |
+| 3 | `guard/schema_guard.py`, `guard/router.py` | Schema guard (§7), luôn bật: kỳ hỏi nằm hoàn toàn ngoài dữ liệu; câu hỏi cần loại thông tin (giới tính, địa chỉ khách, lý do huỷ, đánh giá nhân viên, liều dùng) mà không cột nào của shop ghi → `unanswerable`. Lọc theo một trường bán hàng mà shop để trống toàn bộ (kênh, thanh toán, nhóm khách, nhân viên…) cũng là `unanswerable`. Rồi chọn nhánh: P0 chỉ khi solver P0 trả lời thuộc nhóm đã đo là đáng tin trên train; còn lại cho LLM. |
+| 4a | `p0/planner.py` | P0: solver của `app/planner.py` + view solver của lab. |
+| 4b | `llm/query_parser.py` | LLM đọc câu + catalog của shop + vài dòng rulebook liên quan → `QuerySpec` (JSON); sửa lỗi hiển nhiên, kiểm tra theo catalog, thử lại một lần. |
+| 5 | `engine/query_engine.py` | `QuerySpec` → SQL trên DuckDB; phép toán chung (giá trị, tỉ trọng, % thay đổi, chênh lệch, lớn nhất/nhỏ nhất, top k, đếm nhóm, liệt kê, bảng); metric theo rulebook (nợ, tồn, lô, hiệu ứng tăng giá…). |
+| 6 | `engine/query_engine.py` (`cross_check`), `engine/state_sql.py` | DPC: câu đi đường rulebook (Pandas) về bán hàng, nợ, tồn được tính lại bằng SQL trên view DuckDB; hai bên khác nhau thì `abstain`. |
+| 6–7 | `guard/answer_guard.py` | Áp cho mọi đáp án, cả P0 lẫn LLM: kiểu đáp án mong đợi, `DPCVerifier.sanity_check` của app, format §9; quyết định trả lời / `unanswerable` (±1) / `abstain` (0). Đáp án P0 bị loại thì câu chuyển sang LLM. |
+| — | `pipeline.py` | Ghép các bước. Chạy: notebook `DataMate_Lab.ipynb`, hoặc `scripts/ask.py` (một câu), `scripts/run_pipeline.py` (một split), `scripts/submit.py` (file nộp). |
+
+`QuerySpec` là truy vấn trên schema thật của shop, không phải danh sách measure cố định:
+
+```json
+{"answerable": true, "answer_type": "number", "operation": "value",
+ "table": "raw_bang_ke_phieu_giao_hang",
+ "measure": {"agg": "count_distinct", "columns": ["ma_don_hang", "lan_giao"]},
+ "period": {"text": "tháng 3/2026", "column": "ngay_giao_hang"}}
+```
+
+hoặc dùng metric theo rulebook: `"measure": {"metric": "revenue"}` trên `order_lines`.
+
+Dữ liệu dùng khi phát triển: chỉ `train/` (split train để xem lỗi; validation, internal_test chỉ đo số tổng). `public_test/` chỉ đưa vào ở bước chạy cuối.
+
+## Chạy
+
+Lệnh cài đặt, chạy một câu, tạo file nộp và đo: xem [README.md](README.md).
+
+Router chọn nhánh theo bảng tin cậy `resources/p0_trust.json` (độ chính xác của từng kiểu trả lời của P0, học trên split train). LLM nói "không trả lời được" chỉ được nhận khi P0 cũng nói vậy; câu nào bị verifier loại thì thành `abstain` (0 điểm), không bao giờ thành `unanswerable` (±1).

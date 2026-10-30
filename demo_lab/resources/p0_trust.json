@@ -1,0 +1,178 @@
+{
+ "prior": 0.7905009759271308,
+ "min_support": 5,
+ "signatures": {
+  "boolean:": [
+   10,
+   8
+  ],
+  "date:": [
+   85,
+   83
+  ],
+  "date:lo gan het han nhat con": [
+   3,
+   2
+  ],
+  "list:": [
+   77,
+   48
+  ],
+  "list:dual payment method revenue comparison": [
+   4,
+   1
+  ],
+  "list:no them va tra no cua": [
+   3,
+   2
+  ],
+  "list:sqlite pos reconciliation debt sum": [
+   1,
+   0
+  ],
+  "list:view": [
+   5,
+   5
+  ],
+  "number:": [
+   852,
+   695
+  ],
+  "number:day count with rev": [
+   10,
+   10
+  ],
+  "number:doanh thu nhom si #": [
+   2,
+   1
+  ],
+  "number:doanh thu thuoc ke don #": [
+   1,
+   0
+  ],
+  "number:doanh thu thuoc khong ke don": [
+   1,
+   0
+  ],
+  "number:excel pos cashbook reconciliation debt customer": [
+   6,
+   3
+  ],
+  "number:excel pos cashbook reconciliation debt sum": [
+   2,
+   0
+  ],
+  "number:generic order level debt customer count": [
+   1,
+   0
+  ],
+  "number:generic order level debt sum": [
+   13,
+   2
+  ],
+  "number:lai gop toan tiem #": [
+   3,
+   0
+  ],
+  "number:order threshold": [
+   7,
+   7
+  ],
+  "number:purchase ledger sonhaphang thanh tien": [
+   2,
+   0
+  ],
+  "number:purchase ledger sotay nhaphang thanh tien": [
+   1,
+   0
+  ],
+  "number:so khach mua": [
+   3,
+   0
+  ],
+  "number:sqlite pos reconciliation debt customer count": [
+   1,
+   1
+  ],
+  "number:sqlite pos reconciliation debt sum": [
+   8,
+   4
+  ],
+  "number:staff revenue": [
+   9,
+   9
+  ],
+  "number:tien thu no trong thang #": [
+   1,
+   1
+  ],
+  "number:unit quantity sold": [
+   46,
+   0
+  ],
+  "number:view": [
+   96,
+   96
+  ],
+  "percent:": [
+   160,
+   147
+  ],
+  "percent:category share": [
+   28,
+   28
+  ],
+  "percent:channel share": [
+   9,
+   7
+  ],
+  "percent:ti le khach mua": [
+   1,
+   0
+  ],
+  "percent:ti le thuoc ke don #": [
+   3,
+   0
+  ],
+  "percent:ti trong doanh thu nhom si": [
+   2,
+   0
+  ],
+  "string:": [
+   47,
+   27
+  ],
+  "string:purchase ledger danhsachnhaphang can tra ncc": [
+   2,
+   2
+  ],
+  "string:purchase ledger sonhaphang thanh tien": [
+   1,
+   1
+  ],
+  "string:top seller": [
+   7,
+   7
+  ],
+  "table:generic customer debt ranking": [
+   10,
+   5
+  ],
+  "unanswerable:du lieu doanh nghiep khong co": [
+   2,
+   1
+  ],
+  "unanswerable:du lieu khong co thong tin": [
+   7,
+   7
+  ],
+  "unanswerable:shop khong ghi tien nhap hang": [
+   2,
+   2
+  ],
+  "unanswerable:shop khong ghi ton kho": [
+   3,
+   3
+  ]
+ }
+}
