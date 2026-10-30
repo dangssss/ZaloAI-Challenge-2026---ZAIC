@@ -1,5 +1,5 @@
 {
- "prior": 0.7905009759271308,
+ "prior": 0.8644617380025941,
  "min_support": 5,
  "signatures": {
   "boolean:": [
@@ -16,7 +16,7 @@
   ],
   "list:": [
    77,
-   48
+   53
   ],
   "list:dual payment method revenue comparison": [
    4,
@@ -31,28 +31,60 @@
    0
   ],
   "list:view": [
-   5,
-   5
+   6,
+   6
   ],
   "number:": [
-   852,
-   695
+   836,
+   743
   ],
   "number:day count with rev": [
    10,
    10
   ],
+  "number:doanh thu hang khong ke don": [
+   8,
+   8
+  ],
+  "number:doanh thu hoat chat cetirizin": [
+   3,
+   3
+  ],
+  "number:doanh thu hoat chat ibuprofen": [
+   4,
+   4
+  ],
+  "number:doanh thu hoat chat loratadin": [
+   3,
+   3
+  ],
+  "number:doanh thu hoat chat natri clorid": [
+   2,
+   2
+  ],
+  "number:doanh thu hoat chat paracetamol": [
+   2,
+   2
+  ],
+  "number:doanh thu hoat chat paracetamol phenylephrin": [
+   3,
+   3
+  ],
+  "number:doanh thu hoat chat povidon iod": [
+   2,
+   2
+  ],
+  "number:doanh thu hoat chat vitamin c": [
+   3,
+   3
+  ],
   "number:doanh thu nhom si #": [
    2,
    1
   ],
-  "number:doanh thu thuoc ke don #": [
-   1,
-   0
-  ],
-  "number:doanh thu thuoc khong ke don": [
-   1,
-   0
+  "number:doanh thu thuoc ke don": [
+   7,
+   6
   ],
   "number:excel pos cashbook reconciliation debt customer": [
    6,
@@ -107,12 +139,80 @@
    1
   ],
   "number:unit quantity sold": [
-   46,
+   4,
    0
   ],
+  "number:unit quantity sold for bia tiger": [
+   1,
+   0
+  ],
+  "number:unit quantity sold for ca phe": [
+   2,
+   2
+  ],
+  "number:unit quantity sold for cappuccino": [
+   1,
+   1
+  ],
+  "number:unit quantity sold for cold brew": [
+   1,
+   1
+  ],
+  "number:unit quantity sold for keo cha": [
+   1,
+   1
+  ],
+  "number:unit quantity sold for keo dan": [
+   1,
+   1
+  ],
+  "number:unit quantity sold for nuoc ep": [
+   1,
+   1
+  ],
+  "number:unit quantity sold for nurofen for": [
+   2,
+   2
+  ],
+  "number:unit quantity sold for otrivin #": [
+   1,
+   1
+  ],
+  "number:unit quantity sold for pharmaton essential": [
+   1,
+   1
+  ],
+  "number:unit quantity sold for salonpas cao": [
+   1,
+   0
+  ],
+  "number:unit quantity sold for sinh to": [
+   2,
+   2
+  ],
+  "number:unit quantity sold for siro ho": [
+   2,
+   2
+  ],
+  "number:unit quantity sold for siro tiffy": [
+   1,
+   1
+  ],
+  "number:unit quantity sold for smecta hop": [
+   1,
+   0
+  ],
+  "number:unit quantity sold for tra dao": [
+   1,
+   1
+  ],
+  "number:unit quantity sold for tra sua": [
+   3,
+   3
+  ],
   "number:view": [
-   96,
-   96
+   97,
+   97
   ],
   "percent:": [
    160,
@@ -126,12 +226,12 @@
    9,
    7
   ],
+  "percent:ti le doanh thu thuoc ke": [
+   7,
+   7
+  ],
   "percent:ti le khach mua": [
    1,
-   0
-  ],
-  "percent:ti le thuoc ke don #": [
-   3,
    0
   ],
   "percent:ti trong doanh thu nhom si": [
@@ -159,7 +259,7 @@
    5
   ],
   "unanswerable:du lieu doanh nghiep khong co": [
-   2,
+   1,
    1
   ],
   "unanswerable:du lieu khong co thong tin": [
