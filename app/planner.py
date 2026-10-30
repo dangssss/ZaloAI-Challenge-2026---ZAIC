@@ -1757,7 +1757,7 @@ class SemanticPlanner:
                     pass
 
             # E3.95 Customer Group Revenue Share (%)
-            if answer_type == "abstain" and is_percent_intent and any(k in q_clean for k in ["nhom_than_thiet", "than_thiet", "nhom_si", "khach_si"]):
+            if answer_type == "abstain" and expected_type == "percent" and any(k in q_clean for k in ["nhom_than_thiet", "than_thiet", "nhom_si", "khach_si"]):
                 try:
                     sales_cols = ws.tables["sales"].columns if "sales" in ws.tables else []
                     if "_customer_group" in sales_cols:
