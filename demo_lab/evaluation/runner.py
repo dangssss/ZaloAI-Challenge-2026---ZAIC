@@ -14,7 +14,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Optional
 
-from demo_lab.evaluation.runs import SPLITS, LabConfig, load_split, prepare_run, split_by_shop, write_json
+from demo_lab.evaluation.runs import SPLITS, LabConfig, load_split, percentile, prepare_run, split_by_shop, write_json
 from demo_lab.evaluation.scoring import compute_pa_metrics, score_answer
 from demo_lab.paths import ROOT, RUNS_DIR
 from demo_lab.pipeline import Pipeline, trace_row
@@ -38,7 +38,7 @@ def run_split(pipeline: Pipeline, split: str = "train", limit: Optional[int] = N
         pairs = pairs[:limit]
 
     held_out = split in SPLITS
-    predictions, statuses, branches, llm_statuses = [], [], Counter(), Counter()
+    predictions, statuses, branches, llm_statuses, llm_calls = [], [], Counter(), Counter(), []
     by_branch: dict[str, Counter] = {}
     log = None if held_out else (config.run_dir / "trace.jsonl").open("w", encoding="utf-8")
     try:
@@ -49,6 +49,8 @@ def run_split(pipeline: Pipeline, split: str = "train", limit: Optional[int] = N
             statuses.append(status)
             branches[trace.final_branch] += 1
             by_branch.setdefault(trace.final_branch, Counter())[status] += 1
+            if trace.llm:
+                llm_calls.append(trace.llm)
             if trace.llm_status:
                 llm_statuses[trace.llm_status.split(":")[0] if held_out else trace.llm_status] += 1
             if log is not None:
@@ -65,9 +67,22 @@ def run_split(pipeline: Pipeline, split: str = "train", limit: Optional[int] = N
               "model": pipeline.parser.model.model_id if pipeline.parser else None,
               "questions": len(pairs), "metrics": compute_pa_metrics(predictions, [t for _, t in pairs]),
               "branches": dict(branches), "status_by_branch": {b: dict(c) for b, c in by_branch.items()},
-              "llm_status_counts": dict(llm_statuses.most_common(30))}
+              "llm_status_counts": dict(llm_statuses.most_common(30)), "llm": llm_summary(llm_calls)}
     write_json(config.run_dir / "report.json", report)
     return report, config.run_dir
+
+
+def llm_summary(calls: list[dict[str, Any]]) -> dict[str, Any]:
+    """Aggregates of the LLM calls of a run: how often the spec was valid, retries, speed."""
+    if not calls:
+        return {"calls": 0}
+    seconds = [c["latency_seconds"] for c in calls]
+    output_tokens = sum(c.get("output_tokens") or 0 for c in calls)
+    return {"calls": len(calls),
+            "valid_spec_rate": round(sum(not c["errors"] for c in calls) / len(calls), 4),
+            "retry_rate": round(sum(bool(c["retried"]) for c in calls) / len(calls), 4),
+            "seconds_p50": percentile(seconds, .5), "seconds_p95": percentile(seconds, .95),
+            "tokens_per_second": round(output_tokens / sum(seconds), 2) if sum(seconds) else None}
 
 
 def list_runs() -> list[dict[str, Any]]:

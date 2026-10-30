@@ -22,7 +22,7 @@ demo_lab/
 ├── p0/                  4a   solver P0 (app/planner.py + view solver của lab)
 ├── llm/                 4b   nạp mô hình, prompt, QuerySpec, chọn luật rulebook liên quan
 ├── engine/              5    QuerySpec → SQL DuckDB; đường rulebook (Pandas); nợ, tồn, lô; đối chiếu DPC
-├── evaluation/          chia split theo shop, chạy một split, chấm điểm, so cách điều hướng
+├── evaluation/          chia split theo shop, chạy một split, chấm điểm, so cách điều hướng, so sánh mô hình
 ├── scripts/             lệnh dòng lệnh (mỗi file chỉ gọi hàm ở trên)
 ├── tests/               unit test
 └── resources/           bảng tin cậy của router, từ vựng câu hỏi
@@ -51,8 +51,9 @@ Hoặc mở `demo_lab/DataMate_Lab.ipynb` trong VS Code, chọn kernel `DataMate
 | 4 | Hỏi một câu, xem bảng 7 bước: kỳ hỏi, router chọn nhánh nào, P0 trả lời gì, LLM viết spec gì, verifier, đáp án |
 | 5 | Chạy một mẫu split train, lọc câu sai, mở chi tiết từng câu sai |
 | 6 | Đo validation / internal_test (chỉ số tổng); bảng mọi lần chạy |
-| 7 | So các cách điều hướng trên log train |
-| 8 | Tạo file nộp bài cho một bộ đề |
+| 7 | So sánh các mô hình ngôn ngữ trên cùng một mẫu câu: PA, độ chính xác nhánh LLM, tỉ lệ spec hợp lệ, tốc độ, VRAM |
+| 8 | So các cách điều hướng trên log train |
+| 9 | Tạo file nộp bài cho một bộ đề |
 
 ## Chạy bằng dòng lệnh
 

@@ -92,5 +92,24 @@ class ScoringTests(unittest.TestCase):
         self.assertEqual(metrics["Coverage"], 0.6667)
 
 
+class ModelReportTests(unittest.TestCase):
+    def test_llm_summary_counts_valid_specs_retries_and_speed(self):
+        from demo_lab.evaluation.runner import llm_summary
+        calls = [{"errors": [], "retried": False, "latency_seconds": 2.0, "output_tokens": 40},
+                 {"errors": ["bad column"], "retried": True, "latency_seconds": 6.0, "output_tokens": 80}]
+        summary = llm_summary(calls)
+        self.assertEqual((summary["calls"], summary["valid_spec_rate"], summary["retry_rate"]), (2, 0.5, 0.5))
+        self.assertEqual(summary["tokens_per_second"], 15.0)
+        self.assertEqual(llm_summary([]), {"calls": 0})
+
+    def test_comparison_row_reports_the_llm_branch_precision(self):
+        from demo_lab.evaluation.model_compare import _row
+        report = {"questions": 10, "metrics": {"PA": 0.4, "Correct": 6, "Incorrect": 2, "Abstain": 2},
+                  "status_by_branch": {"llm": {"correct": 3, "incorrect": 1, "abstain": 2}, "p0": {"correct": 3}},
+                  "llm": {"valid_spec_rate": 0.9}}
+        row = _row("m", report, 120.0, 7.5)
+        self.assertEqual((row["llm_answers"], row["llm_precision"], row["run_minutes"]), (4, 0.75, 2.0))
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -111,7 +111,8 @@ class Pipeline:
     def _llm(self, question: dict[str, Any], normalized: str, ws: Any, trace: Trace) -> dict[str, Any]:
         try:
             parsed = self.parser.parse(get_layer(ws), normalized, question["as_of_date"])
-            trace.llm = {k: parsed[k] for k in ("raw", "errors", "repairs", "retried", "latency_seconds")}
+            trace.llm = {k: parsed[k] for k in ("raw", "errors", "repairs", "retried", "latency_seconds",
+                                                 "input_tokens", "output_tokens")}
             prediction, status = execute_spec(question, parsed["spec"], ws, self.engine)
         except Exception as error:  # a parser or engine bug is an abstain, counted in the trace, never a stop
             prediction, status = OutputFormatter.format(question["id"], "abstain", None), f"llm_error:{type(error).__name__}"

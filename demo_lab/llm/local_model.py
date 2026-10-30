@@ -43,6 +43,17 @@ class LocalModel:
                                                  trust_remote_code=False)
         self.model.eval()
 
+    def unload(self) -> None:
+        """Free the GPU memory, so another model can be loaded."""
+        import gc
+
+        import torch
+
+        self.model = self.tokenizer = None
+        gc.collect()
+        if torch.cuda.is_available():
+            torch.cuda.empty_cache()
+
     def generate(self, messages: list[dict[str, str]]) -> tuple[str, int, int, float]:
         """One greedy completion: (text, input tokens, output tokens, seconds)."""
         import torch
