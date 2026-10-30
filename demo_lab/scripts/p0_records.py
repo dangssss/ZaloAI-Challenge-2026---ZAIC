@@ -30,7 +30,8 @@ def main() -> None:
     options = args.parse_args()
     config = LabConfig(root=ROOT, run_dir=OUT_DIR)
     OUT_DIR.mkdir(parents=True, exist_ok=True)
-    split_by_shop(config)
+    if not config.split_dir.exists():  # the same seed always gives the same split; reuse it
+        split_by_shop(config)
     questions, truths = load_split(config, options.split)
     result = evaluate_planner(config, questions, truths, use_view_solvers=True, normalize_questions=True)
     print(options.split, result["metrics"]["PA"], result["metrics"]["Correct"], result["metrics"]["Incorrect"])
