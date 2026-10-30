@@ -277,9 +277,32 @@ def repair_spec(raw: Any) -> tuple[Any, list[str]]:
             spec["compare"], _ = {**compare, "kind": "same_period_last_year"}, notes.append("compare=last_year")
         elif ("previous" in kind or "prev" in kind) and not re.search(r"shift|filter|day|week", kind):
             spec["compare"], _ = {**compare, "kind": "previous_period"}, notes.append("compare=previous")
+    _same_column_series(spec, notes)
     if spec.get("source") is None and spec.get("answerable", True) is not False:
         spec["source"] = "order_lines"
     return spec, notes
+
+
+def _same_column_series(spec: dict[str, Any], notes: list[str]) -> None:
+    """Two "=" filters on one column can never both hold: the question lists each value.
+
+    "doanh thu đơn COD và đơn chuyển khoản, mỗi bên bao nhiêu" → one value per payment method.
+    """
+    filters = spec.get("filters")
+    if spec.get("operation") not in ("value", "list_values") or spec.get("series") or not isinstance(filters, list):
+        return
+    plain = [f for f in filters if isinstance(f, dict) and isinstance(f.get("column"), str)
+             and f.get("op", "=") == "=" and not f.get("negate")]
+    columns = [f["column"] for f in plain]
+    repeated = next((c for c in columns if columns.count(c) > 1), None)
+    if repeated is None:
+        return
+    group = [f for f in plain if f["column"] == repeated]
+    spec["filters"] = [f for f in filters if not any(f is g for g in group)]
+    spec["series"] = [[f] for f in group]
+    spec.update(operation="list_values", answer_type="list")
+    spec.pop("compare", None)
+    notes.append("same-column filters->series")
 
 
 class QueryParser:

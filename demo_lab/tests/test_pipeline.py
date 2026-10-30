@@ -76,6 +76,17 @@ class SpecRepairTests(unittest.TestCase):
             repair_spec({**base, "measure": {"agg": "count", "column": column}})
             repair_spec({**base, "measure": {"agg": ["count"], "column": column}})
 
+    def test_two_values_of_one_column_become_a_list(self):
+        spec, notes = repair_spec({"operation": "value", "answer_type": "number", "source": "order_lines",
+                                   "measure": {"metric": "revenue"}, "periods": [{"text": "tháng 3/2026"}],
+                                   "filters": [{"column": "payment", "value": "COD"}, {"column": "staff", "value": "An"},
+                                               {"column": "payment", "value": "chuyển khoản"}]})
+        self.assertEqual((spec["operation"], spec["answer_type"]), ("list_values", "list"))
+        self.assertEqual(spec["series"], [[{"column": "payment", "value": "COD"}],
+                                          [{"column": "payment", "value": "chuyển khoản"}]])
+        self.assertEqual(spec["filters"], [{"column": "staff", "value": "An"}])
+        self.assertIn("same-column filters->series", notes)
+
     def test_raw_table_aggregations_are_left_alone(self):
         spec, _ = repair_spec({"source": "raw_giao", "measure": {"agg": "count", "column": "ma_don"}})
         self.assertEqual(spec["measure"], {"agg": "count", "column": "ma_don"})

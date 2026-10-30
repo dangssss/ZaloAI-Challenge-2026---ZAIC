@@ -41,14 +41,16 @@ def _sales_shop() -> SimpleNamespace:
     """A workspace stand-in whose layer has one small order_lines view."""
     lines = pd.DataFrame({"order_id": ["A", "A", "B", "C"],
                           "order_date": pd.to_datetime(["2026-03-02", "2026-03-02", "2026-03-05", "2026-03-06"]),
-                          "product": ["Trà", "Bánh", "Trà", "Trà"], "amount": [20000.0, 15000.0, 20000.0, 40000.0],
+                          "product": ["Trà", "Bánh", "TRA ", "Trà"], "amount": [20000.0, 15000.0, 20000.0, 40000.0],
+                          "product_key": ["tra", "banh", "tra", "tra"],
                           "base_qty": [1.0, 1.0, 1.0, 2.0], "status": ["xong", "xong", "xong", "huỷ"],
                           "order_valid": [True, True, True, False], "order_cancelled": [False, False, False, True],
                           "is_service_fee": [False] * 4})
     conn = duckdb.connect(":memory:")
     conn.register("order_lines", lines)
     profile = ShopProfile("demo", "2026-01-01", AS_OF, {}, {}, {}, True)
-    context = SimpleNamespace(data_start="2026-01-01", data_end=AS_OF, product_codes={}, lines=lines)
+    context = SimpleNamespace(data_start="2026-01-01", data_end=AS_OF, product_codes={}, lines=lines,
+                              product_names={"tra": "Trà", "banh": "Bánh"})
     layer = SemanticLayer("demo", conn, profile, context, views={"order_lines": list(lines.columns)})
     return SimpleNamespace(_semantic_layer=layer)
 
@@ -72,6 +74,14 @@ class CrossCheckTests(unittest.TestCase):
         verdict = cross_check(self.QUESTION, self._spec(), _sales_shop(), TemporalEngine(),
                               {"id": "q", "type": "number", "answer": 95000})  # counted the cancelled order
         self.assertEqual(verdict, "values differ")
+
+    def test_an_item_counts_every_spelling_like_the_rulebook_path(self):
+        spec, errors = parse_spec({"answer_type": "number", "operation": "value", "source": "order_lines",
+                                   "measure": {"metric": "revenue"}, "periods": [{"text": "tháng 3/2026"}],
+                                   "filters": [{"column": "product", "value": "tra"}]},
+                                  {"order_lines": ["order_id", "order_date", "product", "amount"]})
+        layer = _sales_shop()._semantic_layer
+        self.assertEqual(_sql_operate(SqlQuery(layer, spec, AS_OF, TemporalEngine()), spec)[1], 40000)  # "Trà" + "TRA "
 
     def test_abstain_and_non_sales_metrics_are_not_checked(self):
         shop, engine = _sales_shop(), TemporalEngine()

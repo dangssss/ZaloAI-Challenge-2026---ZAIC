@@ -25,8 +25,8 @@ from app.output import OutputFormatter
 from app.temporal import TemporalEngine
 from demo_lab.question.entity_linker import link
 from demo_lab.engine.plan_context import (
-    RECORDED_COLUMNS, Period, PlanError, check_coverage, compare_period, customer_display, product_key, resolve_name,
-    resolve_period,
+    RECORDED_COLUMNS, Period, PlanError, check_coverage, coded_values, compare_period, customer_display, item_key,
+    product_key, require_recorded, resolve_name, resolve_period,
 )
 from demo_lab.engine.plan_executor import COMPARISONS, UNANSWERABLE_REASONS, _round_half_up, _split, execute_plan
 from demo_lab.llm.query_spec import Condition, Measure, QuerySpec
@@ -129,8 +129,8 @@ class SqlQuery:
     def _kind(self, column: str) -> str:
         return self.layer.column_kind(self.table, column)
 
-    def _resolve_text(self, column: str, value: Any) -> str:
-        """A name from the question as it is written in this column (§8: spellings are the same thing)."""
+    def _resolve_text(self, column: str, value: Any) -> list[str]:
+        """Every stored spelling of the name the question gives (§8: spellings are the same thing)."""
         key = (column, str(value))
         if key in self._resolved:
             return self._resolved[key]
@@ -145,25 +145,44 @@ class SqlQuery:
             if result.name is None or result.ambiguous:
                 raise PlanError(f"{column}_unresolved")
             exact = [result.name]
-        self._resolved[key] = exact[0]
-        return exact[0]
+        same = product_key(exact[0])
+        self._resolved[key] = [n for n in names if product_key(n) == same]
+        return self._resolved[key]
+
+    def _sales_values(self, column: str, value: Any) -> Optional[tuple[str, list[Any]]]:
+        """Items, channels and payment methods on the sales views are read exactly as the rulebook path reads them."""
+        context = self.layer.context
+        if self.table == "order_lines" and column in ("product", "product_code"):
+            return "product_key", [item_key(context, value)]
+        if self.table in ("order_lines", "orders") and column in ("channel", "payment"):
+            require_recorded(context.lines[column])
+            return column, sorted(coded_values(context, column, value))
+        return None
 
     def condition_sql(self, condition: Condition) -> tuple[str, list[Any]]:
         column, op, value = _q(condition.column), condition.op, condition.value
         kind = self._kind(condition.column)
+        if op in ("=", "!=", "in"):
+            matched = [self._sales_values(condition.column, v) for v in (value if isinstance(value, list) else [value])]
+            if matched and all(m is not None for m in matched):
+                target = matched[0][0]
+                items = sorted({item for _, values in matched for item in values})
+                sql = f"{_q(target)} {'NOT ' if op == '!=' else ''}IN ({', '.join('?' for _ in items)})"
+                return (f"NOT ({sql})" if condition.negate else sql), items
         if op == "contains":
             sql, params = f"strip_accents(lower(CAST({column} AS VARCHAR))) LIKE ?", [f"%{fold(str(value))}%"]
         elif op == "in":
             items = value if isinstance(value, list) else [value]
             if kind == "text":
-                items = [self._resolve_text(condition.column, v) for v in items]
+                items = [name for v in items for name in self._resolve_text(condition.column, v)]
             sql, params = f"{column} IN ({', '.join('?' for _ in items)})", list(items)
         elif kind == "bool":
             truth = value if isinstance(value, bool) else fold(str(value)) in ("true", "co", "1", "yes")
             sql, params = (f"{column}" if truth else f"NOT {column}"), []
             sql = sql if op == "=" else f"NOT ({sql})"
         elif kind == "text" and op in ("=", "!="):
-            sql, params = f"{column} {op} ?", [self._resolve_text(condition.column, value)]
+            names = self._resolve_text(condition.column, value)
+            sql, params = f"{column} {'NOT ' if op == '!=' else ''}IN ({', '.join('?' for _ in names)})", names
         elif kind == "date":
             day = resolve_period(self.engine, str(value), self.as_of_date).start if not str(value)[:4].isdigit() else str(value)[:10]
             sql, params = f"{column} {op} ?", [day]

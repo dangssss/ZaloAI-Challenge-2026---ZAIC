@@ -170,7 +170,9 @@ class PlanExecutor:
             mask &= filter_mask(self.context, item)
         return mask
 
-    def value(self, measure: str, period: Period, filters: list[Any], plan: QueryPlan) -> Optional[float]:
+    def value(self, measure: str, period: Optional[Period], filters: list[Any], plan: QueryPlan) -> Optional[float]:
+        if period is None:
+            raise PlanError("period_missing")
         check_coverage(self.context, period)
         if measure in PURCHASE_MEASURES:
             rows = _purchase_rows(self.context, period, filters, plan)
@@ -257,6 +259,8 @@ def _debt_answer(executor: PlanExecutor, plan: QueryPlan) -> tuple[str, Any]:
     if customer_filters:
         keys = set(context.lines.loc[filter_mask(context, customer_filters[0]), "customer_key"].dropna())
     def one(measure: str) -> float:
+        if measure in ("debt_added", "debt_repaid") and not plan.periods:
+            raise PlanError("period_missing")
         period = executor.period(plan.periods[0]) if measure in ("debt_added", "debt_repaid") else None
         value = debt_value(context, measure, period, day, keys)
         return _round_half_up(value) if measure != "debtor_count" else value

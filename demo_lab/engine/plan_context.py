@@ -311,6 +311,23 @@ def _match_codes(value: Any, column: pd.Series, words: dict[str, str]) -> set[st
     return hits
 
 
+def coded_values(context: SalesContext, field_name: str, value: Any) -> set[str]:
+    """Stored payment-method or channel values a question phrase refers to ("điện thoại" → the shop's code).
+
+    Shared by the pandas filters and the SQL engine, so both read a phrase the same way.
+    """
+    column = "payment" if field_name in ("payment_method", "payment") else "channel"
+    codes = _match_codes(value, context.lines[column], PAYMENT_WORDS if column == "payment" else CHANNEL_WORDS)
+    if not codes:
+        raise PlanError(f"{field_name}_unresolved")
+    return codes
+
+
+def item_key(context: SalesContext, value: Any) -> str:
+    """The product key of the item a question names; every spelling and line of that item shares it (§8)."""
+    return product_key(resolve_name(value, list(context.product_names.values()), "product"))
+
+
 def resolve_name(value: Any, names: list[str], label: str) -> str:
     """Name in the shop's data that a question phrase refers to: exact (ignoring marks/case) first."""
     wanted = product_key(value)
@@ -344,8 +361,7 @@ def filter_mask(context: SalesContext, item: Any) -> pd.Series:
         column = RECORDED_COLUMNS[field_name]
         require_recorded(lines[column] if column in lines else pd.Series(dtype=object))
     if field_name == "product":
-        name = resolve_name(value, list(context.product_names.values()), "product")
-        mask = lines["product_key"] == product_key(name)
+        mask = lines["product_key"] == item_key(context, value)
     elif field_name in ("category", "customer_group"):
         name = resolve_name(value, [n for n in lines[field_name].unique() if n], field_name)
         mask = lines[field_name].map(product_key) == product_key(name)
@@ -373,10 +389,7 @@ def filter_mask(context: SalesContext, item: Any) -> pd.Series:
             raise PlanError("staff_unresolved")
     elif field_name in ("payment_method", "channel"):
         column = "payment" if field_name == "payment_method" else "channel"
-        codes = _match_codes(value, lines[column], PAYMENT_WORDS if column == "payment" else CHANNEL_WORDS)
-        if not codes:
-            raise PlanError(f"{field_name}_unresolved")
-        mask = lines[column].isin(codes)
+        mask = lines[column].isin(coded_values(context, field_name, value))
     elif field_name == "shift":
         # Hours may carry minutes (14.5 = 14:30): compare the range, not whole hours.
         words = fold(str(value)).split()
