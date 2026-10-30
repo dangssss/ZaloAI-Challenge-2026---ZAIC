@@ -81,6 +81,7 @@ def llm_summary(calls: list[dict[str, Any]]) -> dict[str, Any]:
     return {"calls": len(calls),
             "valid_spec_rate": round(sum(not c["errors"] for c in calls) / len(calls), 4),
             "retry_rate": round(sum(bool(c["retried"]) for c in calls) / len(calls), 4),
+            "revise_rate": round(sum(bool(c.get("revised")) for c in calls) / len(calls), 4),
             "seconds_p50": percentile(seconds, .5), "seconds_p95": percentile(seconds, .95),
             "tokens_per_second": round(output_tokens / sum(seconds), 2) if sum(seconds) else None}
 

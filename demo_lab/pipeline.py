@@ -110,10 +110,14 @@ class Pipeline:
 
     def _llm(self, question: dict[str, Any], normalized: str, ws: Any, trace: Trace) -> dict[str, Any]:
         try:
-            parsed = self.parser.parse(get_layer(ws), normalized, question["as_of_date"])
-            trace.llm = {k: parsed[k] for k in ("raw", "errors", "repairs", "retried", "latency_seconds",
-                                                 "input_tokens", "output_tokens")}
+            layer = get_layer(ws)
+            parsed = self.parser.parse(layer, normalized, question["as_of_date"])
+            trace.llm = llm_record(parsed)
             prediction, status = execute_spec(question, parsed["spec"], ws, self.engine)
+            revised = self.parser.revise(layer, parsed, status) if prediction.get("type") == "abstain" else None
+            if revised is not None:  # the engine could not run the spec: show the model why, run its rewrite
+                trace.llm = llm_record(revised)
+                prediction, status = execute_spec(question, revised["spec"], ws, self.engine)
         except Exception as error:  # a parser or engine bug is an abstain, counted in the trace, never a stop
             prediction, status = OutputFormatter.format(question["id"], "abstain", None), f"llm_error:{type(error).__name__}"
         trace.llm_status = status
@@ -155,6 +159,12 @@ class Pipeline:
                 final, trace.final_branch = p0, "p0_fallback"
         trace.seconds = round(time.perf_counter() - started, 3)
         return final, trace
+
+
+def llm_record(parsed: dict[str, Any]) -> dict[str, Any]:
+    """The part of a parse kept in the trace (the prompt itself is left out)."""
+    return {k: parsed.get(k) for k in ("raw", "errors", "repairs", "retried", "revised", "latency_seconds",
+                                       "input_tokens", "output_tokens")}
 
 
 def trace_row(question: dict[str, Any], final: dict[str, Any], trace: Trace) -> dict[str, Any]:

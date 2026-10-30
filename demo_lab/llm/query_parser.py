@@ -5,7 +5,9 @@ question (with the organiser's column descriptions and sample values) and the
 rulebook rules sharing the most words with the question. Examples are written
 on an invented shop, not taken from any data set. The output is repaired for
 slips with one reading, checked against the schema, and retried once with the
-errors shown.
+errors shown. When the engine then fails on the spec for a reason a rewrite can fix
+(a name or period that matches nothing, an unsupported shape), `revise` shows the
+model that failure and asks once more.
 """
 
 from __future__ import annotations
@@ -305,6 +307,50 @@ def _same_column_series(spec: dict[str, Any], notes: list[str]) -> None:
     notes.append("same-column filters->series")
 
 
+# Engine failures the model can fix by rewriting the spec, and what to tell it. Failures that
+# describe the data (not recorded, no value, outside the data, ...) are not here: a rewrite
+# cannot change the data, it could only turn a safe abstain into a wrong answer.
+_RESOLVE_HINT = ("không khớp giá trị nào trong dữ liệu shop. Chép đúng cụm từ trong câu hỏi "
+                 "(đừng thêm, bớt hay dịch chữ), hoặc bỏ bộ lọc này nếu câu hỏi không yêu cầu.")
+_SHAPE_HINT = "bộ máy không chạy được QuerySpec dạng này. Chọn chỉ số, phép tính hoặc bộ lọc khác vẫn đúng ý câu hỏi."
+_SHAPE_ERRORS = re.compile(r"(?:measure|metric|operation|filter|purchase_filter|lot_filter|lot|group|compare|debt)_\w+_"
+                           r"(?:unsupported|needs_order_lines|not_in_sql)$")
+_FIXED_HINTS = {
+    "period_unresolved": "không đọc được kỳ thời gian. Chép nguyên cụm thời gian trong câu hỏi vào periods "
+                         "(ví dụ \"tháng 3/2025\", \"tuần trước\", \"từ 01/05/2026 đến hết 10/05/2026\").",
+    "period_missing": "phép tính này cần kỳ thời gian. Thêm periods, chép từ câu hỏi; câu không nói kỳ thì dùng \"hôm nay\".",
+    "not_enough_periods": "phép so sánh cần đủ hai kỳ trong periods: kỳ hỏi trước, kỳ so sánh sau.",
+    "no_date_column": "bảng đã chọn không có cột ngày cho kỳ hỏi. Chọn bảng có cột ngày, hoặc dùng view nghiệp vụ.",
+    "price_change_params_missing": "price_change_effect cần params {\"date\": {\"text\": ngày tăng giá}, \"window_days\": N}.",
+    "debt_age_needs_having": "debt_age_amount cần having với tuổi nợ, ví dụ trên 15 ngày.",
+    "other_measure_needs_metric": "measure cần một metric trong danh sách chỉ số.",
+    "having_other_measure_unsupported": "having chỉ dùng được với chính measure của câu hỏi.",
+    "stock_needs_one_product": "tồn kho cần đúng một mặt hàng trong filters.",
+}
+
+
+def failure_reason(status: str) -> str:
+    """The engine's reason inside an execute_spec status ("rulebook:product_unresolved" → "product_unresolved")."""
+    parts = status.split(":")
+    return parts[1] if parts[0] in ("rulebook", "dpc") and len(parts) > 1 else parts[0]
+
+
+def engine_feedback(status: str) -> Optional[str]:
+    """What to tell the model when the engine could not run its spec; None when a rewrite cannot help."""
+    reason = failure_reason(status)
+    if reason in _FIXED_HINTS:
+        hint = _FIXED_HINTS[reason]
+    elif reason.endswith(("_unresolved", "_ambiguous")):
+        field = reason.rsplit("_", 1)[0]
+        hint = f"giá trị lọc cột {field} " + (_RESOLVE_HINT if reason.endswith("_unresolved")
+                                              else "khớp nhiều tên. Chép đầy đủ tên như trong câu hỏi.")
+    elif _SHAPE_ERRORS.match(reason) or (reason.startswith("metric_") and reason.endswith("_filters_unsupported")):
+        hint = _SHAPE_HINT
+    else:
+        return None
+    return f"Chạy QuerySpec bị lỗi {reason}: {hint} Viết lại đúng một JSON QuerySpec."
+
+
 class QueryParser:
     """Wraps a loaded local model (local_model.LocalModel) with the schema-grounded prompt."""
 
@@ -313,22 +359,45 @@ class QueryParser:
         self.rules = rules
         self.system = system_prompt()
 
-    def parse(self, layer: SemanticLayer, question: str, as_of_date: str) -> dict[str, Any]:
-        tables = {**layer.views, **{t.name: [c.name for c in t.columns] for t in layer.profile.own_tables()}}
-        messages = [{"role": "system", "content": self.system},
-                    {"role": "user", "content": user_prompt(layer, question, as_of_date, self.rules)}]
+    def _ask(self, messages: list[dict[str, str]], tables: dict[str, list[str]]) -> dict[str, Any]:
         text, input_tokens, output_tokens, seconds = self.model.generate(messages)
         raw, repairs = repair_spec(extract_json(text))
         spec, errors = parse_spec(raw, tables) if raw is not None else (None, ["no JSON object"])
-        retried = spec is None
-        if retried:
-            messages += [{"role": "assistant", "content": text},
-                         {"role": "user", "content": "QuerySpec chưa hợp lệ: " + "; ".join(errors[:6])
-                          + ". Viết lại đúng một JSON QuerySpec, chỉ dùng bảng, cột và giá trị trong danh sách."}]
-            text, _, extra_tokens, extra_seconds = self.model.generate(messages)
-            raw, repairs = repair_spec(extract_json(text))
-            spec, errors = parse_spec(raw, tables) if raw is not None else (None, ["no JSON object"])
-            output_tokens, seconds = output_tokens + extra_tokens, seconds + extra_seconds
         return {"spec": spec, "raw": raw, "raw_text": text, "errors": errors, "repairs": repairs,
-                "retried": retried, "input_tokens": input_tokens, "output_tokens": output_tokens,
-                "latency_seconds": round(seconds, 4)}
+                "input_tokens": input_tokens, "output_tokens": output_tokens, "seconds": seconds}
+
+    def _follow_up(self, parsed: dict[str, Any], note: str, tables: dict[str, list[str]]) -> dict[str, Any]:
+        """Show the model its last answer and what went wrong; keep the totals of both calls."""
+        messages = parsed["messages"] + [{"role": "assistant", "content": parsed["raw_text"]},
+                                         {"role": "user", "content": note}]
+        answer = self._ask(messages, tables)
+        return {**parsed, **{k: answer[k] for k in ("spec", "raw", "raw_text", "errors", "repairs")},
+                "messages": messages, "output_tokens": parsed["output_tokens"] + answer["output_tokens"],
+                "latency_seconds": round(parsed["latency_seconds"] + answer["seconds"], 4)}
+
+    def parse(self, layer: SemanticLayer, question: str, as_of_date: str) -> dict[str, Any]:
+        tables = layer_tables(layer)
+        messages = [{"role": "system", "content": self.system},
+                    {"role": "user", "content": user_prompt(layer, question, as_of_date, self.rules)}]
+        answer = self._ask(messages, tables)
+        parsed = {**{k: answer[k] for k in ("spec", "raw", "raw_text", "errors", "repairs",
+                                             "input_tokens", "output_tokens")},
+                  "messages": messages, "latency_seconds": round(answer["seconds"], 4),
+                  "retried": answer["spec"] is None, "revised": None}
+        if parsed["retried"]:
+            parsed = self._follow_up(parsed, "QuerySpec chưa hợp lệ: " + "; ".join(parsed["errors"][:6])
+                                     + ". Viết lại đúng một JSON QuerySpec, chỉ dùng bảng, cột và giá trị trong danh sách.",
+                                     tables)
+        return parsed
+
+    def revise(self, layer: SemanticLayer, parsed: dict[str, Any], status: str) -> Optional[dict[str, Any]]:
+        """One more try after the engine failed on the spec; None when the failure is about the data."""
+        note = engine_feedback(status)
+        if note is None or parsed.get("spec") is None:
+            return None
+        return {**self._follow_up(parsed, note, layer_tables(layer)), "revised": failure_reason(status)}
+
+
+def layer_tables(layer: SemanticLayer) -> dict[str, list[str]]:
+    """Every table the spec may name: the business views and the shop's own tables."""
+    return {**layer.views, **{t.name: [c.name for c in t.columns] for t in layer.profile.own_tables()}}

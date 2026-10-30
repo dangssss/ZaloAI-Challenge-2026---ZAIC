@@ -92,6 +92,59 @@ class SpecRepairTests(unittest.TestCase):
         self.assertEqual(spec["measure"], {"agg": "count", "column": "ma_don"})
 
 
+class EngineFeedbackTests(unittest.TestCase):
+    SPEC = ('{"answer_type": "number", "operation": "value", "source": "order_lines", '
+            '"measure": {"metric": "revenue"}, "periods": [{"text": "tháng 3/2026"}]}')
+
+    def test_failures_a_rewrite_can_fix_get_a_note(self):
+        from demo_lab.llm.query_parser import engine_feedback
+        for status in ("product_unresolved", "customer_key_unresolved", "product_ambiguous", "period_unresolved",
+                       "period_missing", "metric_debt_outstanding_filters_unsupported", "measure_x_unsupported",
+                       "group_staff_revenue_unsupported", "no_date_column", "rulebook:product_unresolved"):
+            with self.subTest(status):
+                note = engine_feedback(status)
+                self.assertIsNotNone(note)
+                self.assertIn(status.split(":")[-1], note)
+
+    def test_failures_about_the_data_are_left_alone(self):
+        from demo_lab.llm.query_parser import engine_feedback
+        for status in ("not_recorded", "outside_data", "no_value", "share_of_zero", "change_from_zero",
+                       "lots_unsupported", "debt_payments_not_recorded", "dpc_divergence:pandas=1 sql=2",
+                       "unanswerable_spec", "invalid_spec", "llm_error:ValueError", "dpc:value:revenue",
+                       "rulebook:no_value", "rulebook:not_recorded"):
+            with self.subTest(status):
+                self.assertIsNone(engine_feedback(status))
+
+    def test_revise_shows_the_model_its_answer_and_the_error(self):
+        from types import SimpleNamespace
+
+        from demo_lab.llm.query_parser import QueryParser
+
+        class Model:
+            def __init__(self):
+                self.calls = []
+
+            def generate(self, messages):
+                self.calls.append(list(messages))
+                return EngineFeedbackTests.SPEC, 100, 10, 1.0
+
+        layer = SimpleNamespace(views={"order_lines": ["order_id", "order_date", "product", "amount"]},
+                                profile=SimpleNamespace(own_tables=lambda: []))
+        model = Model()
+        parser = QueryParser(model, ())
+        parsed = {"spec": object(), "raw_text": "first reply", "messages": [{"role": "user", "content": "q"}],
+                  "output_tokens": 10, "latency_seconds": 1.0, "retried": False, "revised": None}
+        self.assertIsNone(parser.revise(layer, parsed, "no_value"))
+        revised = parser.revise(layer, parsed, "product_unresolved")
+        self.assertEqual(len(model.calls), 1)
+        self.assertEqual([m["role"] for m in model.calls[0]], ["user", "assistant", "user"])
+        self.assertEqual(model.calls[0][1]["content"], "first reply")
+        self.assertIn("product_unresolved", model.calls[0][2]["content"])
+        self.assertIsNotNone(revised["spec"])
+        self.assertEqual((revised["revised"], revised["output_tokens"], revised["latency_seconds"]),
+                         ("product_unresolved", 20, 2.0))
+
+
 class AnswerGuardTests(unittest.TestCase):
     def test_wrong_type_for_the_question_abstains(self):
         prediction, verdict = check({"id": "q", "type": "number", "answer": 12}, "Ngày nào bán nhiều nhất?", None)
