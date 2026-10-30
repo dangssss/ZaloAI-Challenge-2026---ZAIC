@@ -40,6 +40,49 @@ class RouterTests(unittest.TestCase):
         self.assertEqual(route(p0, "staff revenue", trust, "outside data", True).branch, "unsupported")
 
 
+def _toy_planner(x):
+    answer_type = "abstain"
+    # A1. First branch ("một")
+    if answer_type == "abstain" and x == 1:
+        answer_type = "number"
+    # B2. Second branch (hai)
+    if answer_type == "abstain" and x == 2:
+        try:
+            answer_type, value = "percent", 1 / 0
+        except ZeroDivisionError:
+            pass
+    if answer_type == "abstain" and x == 2:
+        answer_type, value = "percent", 3
+    return answer_type
+
+
+class BranchNameTests(unittest.TestCase):
+    def _branch(self, x):
+        import sys
+
+        from demo_lab.p0.planner import AnsweringLine, answer_lines, planner_sections, section_at
+        tracer = AnsweringLine(_toy_planner.__code__, *answer_lines(_toy_planner))
+        sys.settrace(tracer)
+        try:
+            answer = _toy_planner(x)
+        finally:
+            sys.settrace(None)
+        return answer, section_at(planner_sections(_toy_planner), tracer.line)
+
+    def test_sections_are_read_from_the_comments(self):
+        from demo_lab.p0.planner import planner_sections
+        self.assertEqual([title for _, title in planner_sections(_toy_planner)], ["A1. First branch", "B2. Second branch"])
+
+    def test_the_branch_that_set_the_answer_is_named(self):
+        self.assertEqual(self._branch(1), ("number", "A1. First branch"))
+        self.assertEqual(self._branch(2), ("percent", "B2. Second branch"))  # the failed try is skipped
+        self.assertEqual(self._branch(3), ("abstain", None))
+
+    def test_each_branch_gets_its_own_signature(self):
+        self.assertNotEqual(signature("planner E0. Average Order Revenue", "number"),
+                            signature("planner E5. Total Revenue", "number"))
+
+
 class RulebookTests(unittest.TestCase):
     def test_rows_and_bullets_with_their_section(self):
         rules = parse_rulebook(RULEBOOK)

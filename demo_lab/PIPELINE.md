@@ -42,4 +42,4 @@ Dữ liệu dùng khi phát triển: chỉ `train/` (split train để xem lỗi
 
 Lệnh cài đặt, chạy một câu, tạo file nộp và đo: xem [README.md](README.md).
 
-Router chọn nhánh theo bảng tin cậy `resources/p0_trust.json` (độ chính xác của từng kiểu trả lời của P0, học trên split train). LLM nói "không trả lời được" chỉ được nhận khi P0 cũng nói vậy; câu nào bị verifier loại thì thành `abstain` (0 điểm), không bao giờ thành `unanswerable` (±1).
+Router chọn nhánh theo bảng tin cậy `resources/p0_trust.json` (độ chính xác của từng kiểu trả lời của P0, học trên split train). Kiểu trả lời lấy từ lý do P0 ghi kèm; nhánh nào của planner không ghi lý do thì `p0/planner.py` đặt lý do là mã mục của nhánh đó (vd. `planner E0. Average Order Revenue`), nên mỗi nhánh có độ tin cậy riêng. LLM nói "không trả lời được" chỉ được nhận khi P0 cũng nói vậy; câu nào bị verifier loại thì thành `abstain` (0 điểm), không bao giờ thành `unanswerable` (±1).
