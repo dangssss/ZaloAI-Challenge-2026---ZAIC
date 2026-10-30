@@ -1439,12 +1439,23 @@ class SemanticPlanner:
                     pass
 
             # E0. Average Order Revenue (Bình quân mỗi đơn)
-            if answer_type == "abstain" and any(k in q_clean for k in ["trung_binh_moi_don", "trung_binh_tren_mot_don", "binh_quan_moi_don", "binh_quan_1_don", "binh_quan_mot_don", "trung_binh_1_don", "binh_quan_mooix_don"]):
+            if answer_type == "abstain" and (
+                any(k in q_clean for k in ["trung_binh_moi_don", "trung_binh_tren_mot_don", "binh_quan_moi_don", "binh_quan_1_don", "binh_quan_mot_don", "trung_binh_1_don", "binh_quan_mooix_don"])
+                or ("trung_binh" in q_clean and any(k in q_clean for k in ["moi_don", "1_don", "mot_don"]))
+            ):
                 try:
+                    sales_cols = ws.tables["sales"].columns if "sales" in ws.tables else []
+                    extra_filter = ""
+                    if "_customer_group" in sales_cols:
+                        if any(k in q_clean for k in ["than_thiet", "nhom_than_thiet", "khach_than_thiet"]):
+                            extra_filter += " AND (LOWER(_customer_group) LIKE '%thân thiết%' OR LOWER(_customer_group) LIKE '%than thiet%')"
+                        elif any(k in q_clean for k in ["si", "nhom_si", "khach_si"]):
+                            extra_filter += " AND (LOWER(_customer_group) LIKE '%sỉ%' OR LOWER(_customer_group) LIKE '%si%')"
+                    
                     row = ws.duckdb_conn.execute(f"""
                         SELECT SUM(_amount), COUNT(DISTINCT _order_id)
                         FROM sales
-                        WHERE {date_filter} AND _is_valid_order = true
+                        WHERE {date_filter} AND _is_valid_order = true {extra_filter}
                     """).fetchone()
                     total_rev = row[0] or 0.0
                     order_cnt = row[1] or 0
@@ -1742,6 +1753,31 @@ class SemanticPlanner:
                               AND LOWER(_product) = LOWER('{matching_prod}')
                         """).fetchone()[0] or 0
                         answer_type, raw_val, confidence = "number", int(nhap_val - ban_val), 0.95
+                except Exception:
+                    pass
+
+            # E3.95 Customer Group Revenue Share (%)
+            if answer_type == "abstain" and is_percent_intent and any(k in q_clean for k in ["nhom_than_thiet", "than_thiet", "nhom_si", "khach_si"]):
+                try:
+                    sales_cols = ws.tables["sales"].columns if "sales" in ws.tables else []
+                    if "_customer_group" in sales_cols:
+                        cg_filter = ""
+                        if any(k in q_clean for k in ["than_thiet", "nhom_than_thiet"]):
+                            cg_filter = "(LOWER(_customer_group) LIKE '%thân thiết%' OR LOWER(_customer_group) LIKE '%than thiet%')"
+                        elif any(k in q_clean for k in ["si", "nhom_si", "khach_si"]):
+                            cg_filter = "(LOWER(_customer_group) LIKE '%sỉ%' OR LOWER(_customer_group) LIKE '%si%')"
+                        if cg_filter:
+                            cg_rev = ws.duckdb_conn.execute(f"""
+                                SELECT SUM(_amount) FROM sales
+                                WHERE {date_filter} AND _is_valid_order = true AND {cg_filter}
+                            """).fetchone()[0] or 0.0
+                            tot_rev = ws.duckdb_conn.execute(f"""
+                                SELECT SUM(_amount) FROM sales
+                                WHERE {date_filter} AND _is_valid_order = true
+                            """).fetchone()[0] or 0.0
+                            if tot_rev > 0:
+                                pct = round((cg_rev / tot_rev) * 100.0, 2)
+                                answer_type, raw_val, confidence = "percent", pct, 0.95
                 except Exception:
                     pass
 

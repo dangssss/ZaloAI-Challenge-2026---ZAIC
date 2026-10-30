@@ -386,7 +386,7 @@ class BusinessWorkspace:
         k_table = next((t for t in ["khach_hang", "danh_sach_khach_hang", "danhsachkhachhang", "banhang_khachhang"] if t in self.tables), None)
         k_id = pick(k_table, ["ma_khach_lesi", "ma_kh", "ma_khach", "makhachhang", "customer_id", "ma_khach_mua", "ma_khach_hang"]) if k_table else None
         k_name = pick(k_table, ["kh", "khach_lesi", "ten_khach", "ten_khach_hang", "tengoi", "khach_hang_ten", "ten_kh"]) if k_table else None
-        k_group = pick(k_table, ["nhom", "nhom_khach", "nhom_khach_hang", "loai_khach"]) if k_table else None
+        k_group = pick(k_table, ["nhom", "nhom_khach", "nhom_khach_hang", "loai_khach", "hang", "loai_hinh_khach", "hang_khach", "phan_loai"]) if k_table else None
 
         status_expr = f"LOWER(CAST(d.{qi(status)} AS VARCHAR))" if status else "''"
         cust_expr = f"CAST(d.{qi(customer)} AS VARCHAR)" if customer else "NULL"
@@ -503,8 +503,10 @@ class BusinessWorkspace:
         sp_name = pick(sp_table, ["ten_hang", "ten_sp", "san_pham", "mon", "ten_hang_hoa", "ten_san_pham"]) if sp_table else None
 
         k_table = next((t for t in ["danhsachkhachhang", "khach_hang", "danh_sach_khach_hang", "banhang_khachhang"] if t in self.tables), None)
-        k_id = pick(k_table, ["ma_khach_hang", "ma_kh", "ma_kh_mua", "ma_khach"]) if k_table else None
-        k_name = pick(k_table, ["ten_khach_hang", "ten_kh", "ten_khach", "khach_hang_ten"]) if k_table else None
+        k_id = pick(k_table, ["customer_id", "ma_khach_hang", "ma_kh", "ma_kh_mua", "ma_khach", "makhachhang"]) if k_table else None
+        k_name = pick(k_table, ["ten_khach_hang", "ten_kh", "ten_khach", "khach_hang_ten", "tengoi"]) if k_table else None
+        k_group = pick(k_table, ["hang", "nhom", "nhom_khach", "nhom_khach_hang", "loai_khach", "loai_hinh_khach", "hang_khach", "phan_loai"]) if k_table else None
+        hd_cust_id = pick(hd_table, ["ma_kh_mua", "ma_khach_hang", "ma_kh", "customer_id", "makhachhang", "ma_khach"])
 
         th_table = next((t for t in ["banhang_thuoc", "danhsachthuoc"] if t in self.tables), None)
         th_id = pick(th_table, ["ma_hh", "ma_sku", "ma_sp"]) if th_table else None
@@ -513,7 +515,12 @@ class BusinessWorkspace:
         status_expr = f"LOWER(CAST(hd.{qi(status)} AS VARCHAR))" if status else "''"
         cust_expr = f"CAST(hd.{qi(customer)} AS VARCHAR)" if customer else "NULL"
         join_product = f"LEFT JOIN {qi(sp_table)} sp ON CAST(ct.{qi(product_id)} AS VARCHAR)=CAST(sp.{qi(sp_id)} AS VARCHAR)" if sp_table and product_id and sp_id else ""
-        join_customer = f"LEFT JOIN {qi(k_table)} k ON CAST(hd.{qi(customer)} AS VARCHAR)=CAST(k.{qi(k_id)} AS VARCHAR)" if k_table and customer and k_id else ""
+        if k_table and hd_cust_id and k_id:
+            join_customer = f"LEFT JOIN {qi(k_table)} k ON CAST(hd.{qi(hd_cust_id)} AS VARCHAR)=CAST(k.{qi(k_id)} AS VARCHAR)"
+        elif k_table and customer and k_name:
+            join_customer = f"LEFT JOIN {qi(k_table)} k ON CAST(hd.{qi(customer)} AS VARCHAR)=CAST(k.{qi(k_name)} AS VARCHAR)"
+        else:
+            join_customer = ""
         join_thuoc = f"LEFT JOIN {qi(th_table)} th ON CAST(ct.{qi(product_id)} AS VARCHAR)=CAST(th.{qi(th_id)} AS VARCHAR)" if th_table and product_id and th_id else ""
 
         prod_expr = f"COALESCE(CAST(sp.{qi(sp_name)} AS VARCHAR), CAST(ct.{qi(prod_name)} AS VARCHAR), CAST(ct.{qi(product_id)} AS VARCHAR))" if join_product and sp_name and prod_name else (f"COALESCE(CAST(ct.{qi(prod_name)} AS VARCHAR), CAST(ct.{qi(product_id)} AS VARCHAR))" if prod_name else (f"CAST(sp.{qi(sp_name)} AS VARCHAR)" if join_product and sp_name else "'Sản phẩm'"))
@@ -560,6 +567,7 @@ class BusinessWorkspace:
           {f"CAST(hd.{qi(channel)} AS VARCHAR)" if channel else "''"} AS _channel,
           {f"CAST(hd.{qi(seller)} AS VARCHAR)" if seller else "''"} AS _seller,
           {cat_expr} AS _category,
+          {f"COALESCE(CAST(k.{qi(k_group)} AS VARCHAR), '')" if join_customer and k_group else "''"} AS _customer_group,
           {order_total_expr} AS _order_total,
           {paid_expr} AS _paid,
           {active_expr} AS _active_ingredient,
