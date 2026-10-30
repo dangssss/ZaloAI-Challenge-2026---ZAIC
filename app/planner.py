@@ -1254,15 +1254,27 @@ class SemanticPlanner:
                 "bao_nhieu_lon", "so_lon", "may_lon",
                 "bao_nhieu_hop", "so_hop", "may_hop",
                 "bao_nhieu_goi", "so_goi", "may_goi"
-            ]) and not any(k in q_clean for k in ["doanh_thu", "dthu", "tien", "gia_tri"]):
+            ]) and not any(k in q_clean for k in ["doanh_thu", "dthu", "tien", "gia_tri", "size_m", "size m", "size_l", "size l", "size_s", "size s"]):
                 try:
+                    prod_filter = ""
+                    prods = [p[0] for p in ws.duckdb_conn.execute("SELECT DISTINCT _product FROM sales WHERE _product IS NOT NULL").fetchall()]
+                    matched_p = None
+                    max_len = 0
+                    for p in prods:
+                        if len(p) >= 4:
+                            p_clean = strip_accents(p.lower())
+                            if p_clean in q_clean and len(p_clean) > max_len:
+                                matched_p = p
+                                max_len = len(p_clean)
+                    if matched_p:
+                        prod_filter = f" AND LOWER(_product) = LOWER('{matched_p}')"
                     tot_qty = ws.duckdb_conn.execute(f"""
                         SELECT SUM(_qty) FROM sales
-                        WHERE {date_filter} AND _is_valid_order = true
+                        WHERE {date_filter} AND _is_valid_order = true {prod_filter}
                     """).fetchone()[0]
                     if tot_qty is not None and tot_qty > 0:
                         answer_type, raw_val, confidence = "number", int(round(tot_qty)), 0.95
-                        reason = "Unit quantity sold"
+                        reason = f"Unit quantity sold for {matched_p}" if matched_p else "Unit quantity sold"
                 except Exception:
                     pass
 
@@ -1288,15 +1300,15 @@ class SemanticPlanner:
                     pass
 
             # E0.1d Drink Size Count ("tháng 6/2025 quán bán ra tổng cộng mấy ly size M")
-            if answer_type == "abstain" and "sales" in ws.tables and any(k in q_clean for k in ["size_m", "size m", "size_l", "size_s"]):
+            if answer_type == "abstain" and "sales" in ws.tables and any(k in q_clean for k in ["size_m", "size m", "size_l", "size l", "size_s", "size s"]):
                 try:
-                    sz_match = "m" if ("size_m" in q_clean or "size m" in q_clean) else "l" if "size_l" in q_clean else "s"
+                    sz_match = "m" if any(k in q_clean for k in ["size_m", "size m"]) else ("l" if any(k in q_clean for k in ["size_l", "size l"]) else "s")
                     sz_pattern = f"%size {sz_match}%"
                     sz_cnt = ws.duckdb_conn.execute(f"""
                         SELECT SUM(_qty)
                         FROM sales
                         WHERE {date_filter} AND _is_valid_order = true 
-                          AND (LOWER(_product) LIKE '{sz_pattern}' OR LOWER(_product) LIKE '%({sz_match})%' OR LOWER(_product) LIKE '%[{sz_match}]%')
+                          AND (LOWER(_product) LIKE '{sz_pattern}' OR LOWER(_product) LIKE '%({sz_match})%' OR LOWER(_product) LIKE '%[{sz_match}]%' OR LOWER(_product) LIKE '% {sz_match}')
                     """).fetchone()[0] or 0.0
                     answer_type, raw_val, confidence = "number", int(round(sz_cnt)), 0.95
                 except Exception:
@@ -1758,24 +1770,25 @@ class SemanticPlanner:
                 try:
                     extra_filter = ""
                     sales_cols = [col_info[1] for col_info in ws.duckdb_conn.execute("PRAGMA table_info(sales)").fetchall()]
+                    q_padded = f"_{q_clean}_"
                     if "_channel" in sales_cols:
-                        if any(k in q_clean for k in ["tai_quay", "ban_tai_quay", "tai_cua_hang"]):
+                        if any(f"_{k}_" in q_padded for k in ["tai_quay", "ban_tai_quay", "tai_cua_hang"]):
                             extra_filter += " AND (LOWER(_channel) IN ('store', 'tai quay', 'quay') OR LOWER(_channel) LIKE '%quay%')"
-                        elif any(k in q_clean for k in ["dien_thoai", "qua_dien_thoai"]):
+                        elif any(f"_{k}_" in q_padded for k in ["dien_thoai", "qua_dien_thoai"]):
                             extra_filter += " AND (LOWER(_channel) IN ('phone', 'dien thoai') OR LOWER(_channel) LIKE '%thoai%')"
-                        elif any(k in q_clean for k in ["zalo", "zalo_oa", "qua_zalo"]):
+                        elif any(f"_{k}_" in q_padded for k in ["zalo", "zalo_oa", "qua_zalo"]):
                             extra_filter += " AND (LOWER(_channel) IN ('zalo_oa', 'zalo') OR LOWER(_channel) LIKE '%zalo%')"
                     if "_payment_method" in sales_cols:
-                        if any(k in q_clean for k in ["cod", "thu_ho"]):
+                        if any(f"_{k}_" in q_padded for k in ["cod", "thu_ho"]):
                             extra_filter += " AND LOWER(_payment_method) LIKE '%cod%'"
-                        elif any(k in q_clean for k in ["tien_mat", "tm", "tien_tuoi"]):
+                        elif any(f"_{k}_" in q_padded for k in ["tien_mat", "tm", "tien_tuoi"]):
                             extra_filter += " AND (LOWER(_payment_method) LIKE '%tiền mặt%' OR LOWER(_payment_method) LIKE '%tien mat%' OR LOWER(_payment_method) IN ('cash', 'tm'))"
-                        elif any(k in q_clean for k in ["chuyen_khoan", "ck"]):
+                        elif any(f"_{k}_" in q_padded for k in ["chuyen_khoan", "ck"]):
                             extra_filter += " AND (LOWER(_payment_method) LIKE '%chuyển khoản%' OR LOWER(_payment_method) LIKE '%chuyen khoan%' OR LOWER(_payment_method) IN ('transfer', 'ck'))"
                     if "_customer_group" in sales_cols:
-                        if any(k in q_clean for k in ["nhom_than_thiet", "khach_than_thiet", "than_thiet"]):
+                        if any(f"_{k}_" in q_padded for k in ["nhom_than_thiet", "khach_than_thiet", "than_thiet"]):
                             extra_filter += " AND (LOWER(_customer_group) LIKE '%thân thiết%' OR LOWER(_customer_group) LIKE '%than thiet%')"
-                        elif any(k in q_clean for k in ["nhom_si", "khach_si", "khach_nhom_si", "nhom_buon"]):
+                        elif any(f"_{k}_" in q_padded for k in ["nhom_si", "khach_si", "khach_nhom_si", "nhom_buon"]):
                             extra_filter += " AND (LOWER(_customer_group) LIKE '%sỉ%' OR LOWER(_customer_group) LIKE '%si%')"
 
                     total_rev = ws.duckdb_conn.execute(f"""

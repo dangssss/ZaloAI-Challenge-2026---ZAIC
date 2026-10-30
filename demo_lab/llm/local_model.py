@@ -12,6 +12,8 @@ from typing import Any
 MODELS: dict[str, dict[str, str]] = {
     "Qwen3-4B": {"model_id": "Qwen/Qwen3-4B-Instruct-2507", "family": "qwen"},
     "Qwen2.5-1.5B": {"model_id": "Qwen/Qwen2.5-1.5B-Instruct", "family": "qwen"},
+    "Qwen2.5-7B": {"model_id": "Qwen/Qwen2.5-7B-Instruct", "family": "qwen"},
+    "Qwen2.5-14B": {"model_id": "Qwen/Qwen2.5-14B-Instruct", "family": "qwen"},
     "Phi-4-mini": {"model_id": "microsoft/Phi-4-mini-instruct", "family": "phi"},
     "Gemma-4-E2B": {"model_id": "google/gemma-4-E2B-it", "family": "gemma4"},
 }
@@ -38,7 +40,7 @@ class LocalModel:
             from transformers import Gemma4ForCausalLM
             model_class = Gemma4ForCausalLM
         dtype = torch.bfloat16 if torch.cuda.is_bf16_supported() else torch.float16
-        self.model = model_class.from_pretrained(self.model_id, dtype=dtype, device_map={"": 0},
+        self.model = model_class.from_pretrained(self.model_id, dtype=dtype, device_map="auto",
                                                  attn_implementation="sdpa", low_cpu_mem_usage=True,
                                                  trust_remote_code=False)
         self.model.eval()

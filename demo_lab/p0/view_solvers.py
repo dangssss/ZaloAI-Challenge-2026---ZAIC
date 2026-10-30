@@ -34,12 +34,12 @@ def family(question: str) -> Optional[str]:
     asks_total = (re.search(r"tong (gia tri|tien)[a-z ]*(phieu nhap|nhap hang|hang nhap)", q)
                   or (re.search(r"\bnhap\b", q) and re.search(r"\btien\b", q)
                       and re.search(r"bao nhieu|bao nhiu|bnhiu|\bbn\b|\bnhieu\b|\bnhiu\b|\btong\b", q)))
-    if asks_total and not re.search(r"nha cung cap|ncc|binh quan|trung binh|\bban\b|\btru\b|\blo\b|het han|gia von"
+    if asks_total and not re.search(r"nha cung cap|ncc|binh quan|trung binh|\bban\b|\btru\b|\blo hang\b|\bso lo\b|het han|gia von"
                                     r"|ton kho|trong kho|may cu|nhat\b|nhut\b|moi\b|\bmot\b", q):
         return "purchase_total"
     if (re.search(r"\bton\b|trong kho|con (may|bao nhieu|bnhiu|bn)\b", q)
             and re.search(r"cuoi ngay|hom nay|hnay|het ngay|den het", q)
-            and not re.search(r"gia von|tien hang|gia tri|het han|lo\b|\bno\b|tra no|khach", q)):
+            and not re.search(r"gia von|tien hang|gia tri|het han|\blo hang\b|\bso lo\b|\blo thuoc\b|\bno\b|tra no|khach", q)):
         return "stock_on_day"
     return None
 
@@ -122,6 +122,8 @@ def answer(kind: str, question: str, start: str, end: str, views: CanonicalViews
         spaced = f" {_q(question)} ".replace(f" {_q(product)} ", " ")
         units = [unit for (p, unit) in views.unit_factors if p == name_key(product)]
         large = max((u for u in units if f" {u.replace('_', ' ')} " in spaced), key=len, default=None)
+        if large is None and units and re.search(r"chan.*le|chan\b.*le\b|chan\b", spaced):
+            large = units[0]
         if large is not None and re.search(r"chan|\ble\b", spaced):
             factor = views.unit_factors[(name_key(product), large)]
             return ("list", [int(stock // factor), int(round(stock % factor))], CONFIDENCE,

@@ -18,7 +18,95 @@ def parse_currency_str(val: Any) -> float:
 
 class PharmacySolver:
     @staticmethod
+    def _solve_unified(q_clean: str, question: str, as_of: str, ws: BusinessWorkspace, thuoc_tbl: str) -> Optional[Tuple[str, Any, float, Optional[str]]]:
+        try:
+            sp_tbl = next((t for t in ['danhsachsanpham', 'san_pham'] if t in ws.tables), None)
+            if not sp_tbl:
+                return None
+            t_cols = ws.tables[thuoc_tbl].columns.tolist()
+            p_cols = ws.tables[sp_tbl].columns.tolist()
+            t_id = next((c for c in ['ma_hang', 'ma_sku', 'mahanghoa'] if c in t_cols), None)
+            p_id = next((c for c in ['ma_hang', 'ma_sku', 'mahanghoa'] if c in p_cols), None)
+            p_name = next((c for c in ['ten_hang', 'tengoi'] if c in p_cols), None)
+            if not t_id or not p_id or not p_name:
+                return None
+
+            from app.temporal import TemporalEngine
+            from decimal import Decimal, ROUND_HALF_UP
+            te = TemporalEngine()
+            scope = te.resolve(question, as_of)
+            start_date, end_date = str(scope.start_date), str(scope.end_date)
+            if start_date <= "1970-01-01":
+                return None
+
+            # 1. Active ingredient revenue
+            ing_col = next((c for c in ['hoat_chat', 'thanhphanchinh'] if c in t_cols), None)
+            if ing_col and any(k in q_clean for k in ["hoat_chat", "thanh_phan"]):
+                ings = ws.duckdb_conn.execute(f"SELECT DISTINCT {ing_col} FROM {thuoc_tbl} WHERE {ing_col} IS NOT NULL").fetchall()
+                matched_ing = None
+                max_len = 0
+                for (ing,) in ings:
+                    if ing and len(ing.strip()) >= 3:
+                        ing_clean = strip_accents(ing.lower())
+                        if ing_clean in q_clean and len(ing_clean) > max_len:
+                            matched_ing = ing.strip()
+                            max_len = len(ing_clean)
+                if matched_ing:
+                    sql = f"""
+                        SELECT SUM(s._amount)
+                        FROM sales s
+                        JOIN {sp_tbl} p ON LOWER(s._product) = LOWER(p.{p_name})
+                        JOIN {thuoc_tbl} t ON p.{p_id} = t.{t_id}
+                        WHERE s._order_date >= '{start_date}' AND s._order_date <= '{end_date}'
+                          AND s._is_valid_order = true
+                          AND LOWER(TRIM(t.{ing_col})) = LOWER('{matched_ing}')
+                    """
+                    val = ws.duckdb_conn.execute(sql).fetchone()[0] or 0.0
+                    int_val = int(Decimal(str(val)).quantize(Decimal("1"), rounding=ROUND_HALF_UP))
+                    return "number", int_val, 0.95, f"Doanh thu hoạt chất {matched_ing}"
+
+            # 2. Prescription vs non-prescription drug revenue / percentage
+            presc_col = next((c for c in ['thuoc_ke_don', 'bantheodon'] if c in t_cols), None)
+            if presc_col and any(k in q_clean for k in ["ke_don", "thuoc_ke_don"]):
+                tot_rev = ws.duckdb_conn.execute(f"""
+                    SELECT SUM(_amount) FROM sales
+                    WHERE _order_date >= '{start_date}' AND _order_date <= '{end_date}'
+                      AND _is_valid_order = true
+                """).fetchone()[0] or 0.0
+
+                presc_rev = ws.duckdb_conn.execute(f"""
+                    SELECT SUM(s._amount)
+                    FROM sales s
+                    JOIN {sp_tbl} p ON LOWER(s._product) = LOWER(p.{p_name})
+                    JOIN {thuoc_tbl} t ON p.{p_id} = t.{t_id}
+                    WHERE s._order_date >= '{start_date}' AND s._order_date <= '{end_date}'
+                      AND s._is_valid_order = true
+                      AND (t.{presc_col} = 1 OR t.{presc_col} = true OR LOWER(CAST(t.{presc_col} AS VARCHAR)) IN ('co', 'có', 'true', '1'))
+                """).fetchone()[0] or 0.0
+
+                if any(k in q_clean for k in ["phan_tram", "ti_le", "ty_le", "chiem", "%"]):
+                    pct = round(presc_rev / tot_rev * 100, 2) if tot_rev > 0 else 0.0
+                    return "percent", pct, 0.95, "Tỉ lệ doanh thu thuốc kê đơn"
+                elif any(k in q_clean for k in ["k_ke_don", "khong_ke_don", "hok_ke_don", "tru_thuoc_ke_don", "con_lai"]):
+                    val = tot_rev - presc_rev
+                    int_val = int(Decimal(str(val)).quantize(Decimal("1"), rounding=ROUND_HALF_UP))
+                    return "number", int_val, 0.95, "Doanh thu hàng không kê đơn"
+                else:
+                    int_val = int(Decimal(str(presc_rev)).quantize(Decimal("1"), rounding=ROUND_HALF_UP))
+                    return "number", int_val, 0.95, "Doanh thu thuốc kê đơn"
+        except Exception:
+            pass
+        return None
+
+    @staticmethod
     def solve(q_clean: str, question: str, as_of: str, ws: BusinessWorkspace) -> Optional[Tuple[str, Any, float, Optional[str]]]:
+        # Check DuckDB for unified pharmacy tables (danhsachthuoc / thong_tin_thuoc)
+        thuoc_tbl = next((t for t in ['danhsachthuoc', 'thong_tin_thuoc'] if t in ws.tables), None)
+        if thuoc_tbl and "sales" in ws.tables:
+            res = PharmacySolver._solve_unified(q_clean, question, as_of, ws, thuoc_tbl)
+            if res:
+                return res
+
         # Dev_006 pos.sqlite direct access
         db_path = ws.dir_path / "pos.sqlite"
         if not db_path.exists():

@@ -680,7 +680,7 @@ class BusinessWorkspace:
                 status_col = c
             elif (any(k in c for k in ["khach_hang_ten", "ten_khach", "khach_hang", "ma_khach", "doi_tac"]) or c in ["khach", "sdt"]) and not cust_col:
                 cust_col = c
-            elif any(k in c for k in ["hang_ban", "hang_hoa", "san_pham", "mat_hang", "ten_hang", "ten_sp", "noi_dung", "mon", "tengoi"]) and not prod_col:
+            elif (any(k in c for k in ["hang_ban", "hang_hoa", "san_pham", "mat_hang", "ten_hang", "ten_sp", "noi_dung", "mon", "tengoi", "ten_mon"]) or c in ["hang", "sp", "item", "product"]) and not prod_col:
                 prod_col = c
             elif (any(k in c for k in ["so_luong", "sl_ban", "sl_le", "sl_sp", "so_luong_le", "sluong", "soluong", "so_lg"]) or c in ["sl", "slg"]) and not qty_col:
                 qty_col = c
@@ -730,11 +730,16 @@ class BusinessWorkspace:
             if hidden_hour in df.columns:
                 missing = df["_order_hour"].isna()
                 df.loc[missing, "_order_hour"] = df.loc[missing, hidden_hour]
-            if time_col:
-                missing_hour = df["_order_hour"].isna()
-                if missing_hour.any():
-                    fallback_hours = [r[1] for r in df.loc[missing_hour, time_col].apply(lambda v: parse_date_str(v, default_year=2025))]
-                    df.loc[missing_hour, "_order_hour"] = pd.Series(fallback_hours, index=df[missing_hour].index, dtype="float64")
+            if time_col and time_col in df.columns:
+                def get_h(v):
+                    if pd.isna(v):
+                        return None
+                    if hasattr(v, 'hour'):
+                        return float(v.hour) + float(v.minute) / 60.0
+                    return parse_date_str(v, default_year=2025)[1]
+                t_hours = df[time_col].apply(get_h)
+                has_t = t_hours.notna() & ((t_hours > 0) | (df["_order_hour"].isna()) | (df["_order_hour"] == 0.0))
+                df.loc[has_t, "_order_hour"] = t_hours[has_t]
         else:
             df["_order_date"] = None
             df["_order_hour"] = None
