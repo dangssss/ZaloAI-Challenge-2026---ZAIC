@@ -1,4 +1,4 @@
-"""P(correct) of an LLM answer, for the tiered policy's last gate (hieple241's Tầng 4).
+"""P(correct) of an LLM answer, for the tiered policy's last gate (hieple241's Tầng 4, algorithm 18).
 
 There is no probability per question: the estimate is the precision, on a train
 llm_first run, of the LLM answers that ended with the same engine status
@@ -18,7 +18,10 @@ from demo_lab.evaluation.scoring import score_answer
 from demo_lab.paths import RESOURCES
 
 LLM_TRUST_PATH = RESOURCES / "llm_trust.json"
-LLM_GATE = 0.65
+# Bayes break-even (algorithm 18): +1 / -1 scoring makes an answer worth submitting when
+# p > 0.5. hieple241's diagram drew 0.65; a higher bar also drops answers that score
+# positive on average (6/10 and 5/8 right on train), so the break-even point is used.
+LLM_GATE = 0.5
 MIN_SUPPORT = 5
 
 

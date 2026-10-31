@@ -11,8 +11,9 @@ Policies (to compare on held-out data):
     router     P0 answers only when its solver is trusted (train-learned table), else LLM, P0 as fallback;
                where both answer and differ, the arbiter (train-learned) may keep P0's answer
     tiered     hieple241's flow: P0 answers alone only when its solver is >= 98% right on
-               train, else the LLM; an LLM answer is withheld (abstain) when answers with
-               its engine status were right <= 65% on train (guard/llm_trust.py); no P0 fallback
+               train, else the LLM; an LLM answer is withheld when answers with its engine
+               status were right <= 50% on train (guard/llm_trust.py); a withheld or empty LLM
+               answer falls back to P0's when P0's solver is right > 50% (algorithm 18)
     p0_first   P0 answers whenever it can, LLM only where P0 abstains
     llm_first  LLM answers whenever it can, P0 as fallback
     p0_only    no LLM
@@ -171,10 +172,10 @@ class Pipeline:
             final, trace.final_branch = p0, "p0"
         else:
             final, trace.final_branch = self._llm(question, trace.normalized, ws, trace), "llm"
-            if self.policy == "tiered":
-                if final.get("type") != "abstain" and not self.llm_trust.passes(trace.llm_status):
-                    final, trace.final_branch = OutputFormatter.format(question["id"], "abstain", None), "llm_gated"
-            elif final.get("type") == "abstain" and self._fallback_ok(p0, trace.p0_reason):
+            if self.policy == "tiered" and final.get("type") != "abstain" and not self.llm_trust.passes(trace.llm_status):
+                final, trace.final_branch = OutputFormatter.format(question["id"], "abstain", None), "llm_gated"
+            if final.get("type") == "abstain" and self._fallback_ok(p0, trace.p0_reason):
+                # Algorithm 18 applied to P0's answer: right more often than wrong is worth submitting.
                 final, trace.final_branch = p0, "p0_fallback"
             elif self.policy == "router" and self.arbiter.prefers_p0(p0, final, trace.p0_reason):
                 final, trace.final_branch = p0, "p0_arbiter"
