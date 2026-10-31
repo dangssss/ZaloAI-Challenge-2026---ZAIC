@@ -68,6 +68,7 @@ def run_split(pipeline: Pipeline, split: str = "train", limit: Optional[int] = N
             log.close()
     report = {"split": split, "policy": pipeline.policy,
               "model": pipeline.parser.model.model_id if pipeline.parser else None,
+              "lora": getattr(pipeline.parser.model, "lora_path", None) if pipeline.parser else None,
               "questions": len(pairs), "metrics": compute_pa_metrics(predictions, [t for _, t in pairs]),
               "branches": dict(branches), "status_by_branch": {b: dict(c) for b, c in by_branch.items()},
               "overruled_llm_status": dict(overruled),

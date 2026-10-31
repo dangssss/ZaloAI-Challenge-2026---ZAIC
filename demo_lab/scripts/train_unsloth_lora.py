@@ -1,147 +1,91 @@
-"""Fast QLoRA Fine-Tuning Script with Unsloth / Hugging Face for DataMate QuerySpec.
+"""QLoRA fine-tuning of the parser with Unsloth, on rejection_sample_rft.py's data.
 
-Features:
-- 4-bit Quantization (bitsandbytes / Unsloth) - fits in 8GB - 16GB VRAM.
-- Automatically trains on JSON QuerySpec completions generated from rejection sampling.
-- Optimized for Qwen2.5-14B, Qwen2.5-7B, or Qwen3-4B.
+Runs in its own environment (.cache/venv-train): Unsloth pins other transformers /
+huggingface-hub versions than the pipeline uses, so it is kept out of .venv.
 
-Usage:
-    python -m demo_lab.scripts.train_unsloth_lora --dataset data/rft_lora_train.jsonl --output checkpoints/qwen_lora
+    .cache/venv-train/Scripts/python.exe demo_lab/scripts/train_unsloth_lora.py --dataset <folder>/data.jsonl
+    python demo_lab/scripts/run_pipeline.py --split validation --lora demo_lab/checkpoints/<folder name>
+
+The adapter goes to demo_lab/checkpoints/ (git-ignored: tens of MB of weights); the
+data stays under .cache/ because it holds train questions.
+
+Each example is the pipeline's own chat (system + user prompt, ~5k tokens) and the
+spec as the assistant reply; the loss covers the reply only. The base model is
+trained in bf16, the same weights the pipeline serves, so the adapter learns against
+the model it will be merged into; --bits 4 (QLoRA) is the fallback for a smaller GPU.
 """
 
 from __future__ import annotations
 
 import argparse
 import json
+import os
+import time
 from pathlib import Path
-import sys
 
 ROOT = Path(__file__).resolve().parents[2]
-if str(ROOT) not in sys.path:
-    sys.path.insert(0, str(ROOT))
+BASE_MODEL = "Qwen/Qwen3-4B-Instruct-2507"
+CHECKPOINTS = Path(__file__).resolve().parents[1] / "checkpoints"
+TARGET_MODULES = ["q_proj", "k_proj", "v_proj", "o_proj", "gate_proj", "up_proj", "down_proj"]
+
+
+def read_examples(path: Path) -> list[dict]:
+    """prompt / completion pairs in chat form, as TRL trains them with completion-only loss."""
+    rows = [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines() if line.strip()]
+    return [{"prompt": row["messages"], "completion": [{"role": "assistant", "content": row["reply"]}]}
+            for row in rows]
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="Fine-tune Qwen LoRA on verified QuerySpec data")
-    parser.add_argument("--dataset", type=Path, default=ROOT / "data" / "rft_lora_train.jsonl")
-    parser.add_argument("--output", type=Path, default=ROOT / "checkpoints" / "qwen_lora")
-    parser.add_argument("--model-name", default="Qwen/Qwen2.5-14B-Instruct")
-    parser.add_argument("--max-seq-len", type=int, default=2048)
-    parser.add_argument("--epochs", type=int, default=3)
-    parser.add_argument("--batch-size", type=int, default=2)
-    parser.add_argument("--grad-accum", type=int, default=4)
-    parser.add_argument("--lr", type=float, default=2e-4)
+    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser.add_argument("--dataset", type=Path, required=True)
+    parser.add_argument("--output", type=Path, default=None,
+                        help="adapter folder (default: demo_lab/checkpoints/<dataset folder name>)")
+    parser.add_argument("--model-name", default=BASE_MODEL)
+    parser.add_argument("--max-seq-len", type=int, default=6400)
+    parser.add_argument("--epochs", type=float, default=2)
+    parser.add_argument("--batch-size", type=int, default=1)
+    parser.add_argument("--grad-accum", type=int, default=8)
+    parser.add_argument("--lr", type=float, default=1e-4)
+    parser.add_argument("--rank", type=int, default=16)
+    # 16: train on the same bf16 weights the pipeline serves; 4 (QLoRA) only if VRAM runs out.
+    parser.add_argument("--bits", type=int, default=16, choices=[4, 16])
     opts = parser.parse_args()
+    output = opts.output or CHECKPOINTS / opts.dataset.parent.name
 
-    print(f"Loading dataset from {opts.dataset}...")
-    if not opts.dataset.exists():
-        print(f"Error: dataset {opts.dataset} does not exist. Run rejection_sample_rft.py first!")
-        return
+    # Unsloth writes generated trainer code to ./unsloth_compiled_cache by default; keep it
+    # under .cache/ so a run from the repository root leaves nothing outside demo_lab.
+    os.environ.setdefault("UNSLOTH_COMPILE_LOCATION", str(ROOT / ".cache" / "unsloth_compiled_cache"))
+    from unsloth import FastLanguageModel  # must come before transformers / trl
 
-    # Check if Unsloth is available, otherwise use PEFT + TRL standard pipeline
-    try:
-        from unsloth import FastLanguageModel
-        use_unsloth = True
-        print("Using Unsloth (Ultra-fast QLoRA)...")
-    except ImportError:
-        use_unsloth = False
-        print("Unsloth not installed, falling back to HuggingFace TRL / PEFT...")
-
-    if use_unsloth:
-        model, tokenizer = FastLanguageModel.from_pretrained(
-            model_name=opts.model_name,
-            max_seq_length=opts.max_seq_len,
-            dtype=None,
-            load_in_4bit=True,
-        )
-
-        model = FastLanguageModel.get_peft_model(
-            model,
-            r=16,
-            target_modules=["q_proj", "k_proj", "v_proj", "o_proj", "gate_proj", "up_proj", "down_proj"],
-            lora_alpha=32,
-            lora_dropout=0,
-            bias="none",
-            use_gradient_checkpointing="unsloth",
-            random_state=3407,
-        )
-    else:
-        import torch
-        from transformers import AutoModelForCausalLM, AutoTokenizer, BitsAndBytesConfig
-        from peft import LoraConfig, get_peft_model, prepare_model_for_kbit_training
-
-        bnb_config = BitsAndBytesConfig(
-            load_in_4bit=True,
-            bnb_4bit_quant_type="nf4",
-            bnb_4bit_compute_dtype=torch.bfloat16,
-        )
-        tokenizer = AutoTokenizer.from_pretrained(opts.model_name)
-        model = AutoModelForCausalLM.from_pretrained(
-            opts.model_name,
-            quantization_config=bnb_config,
-            device_map="auto",
-        )
-        model = prepare_model_for_kbit_training(model)
-        peft_config = LoraConfig(
-            r=16,
-            lora_alpha=32,
-            target_modules=["q_proj", "k_proj", "v_proj", "o_proj", "gate_proj", "up_proj", "down_proj"],
-            lora_dropout=0.05,
-            bias="none",
-            task_type="CAUSAL_LM",
-        )
-        model = get_peft_model(model, peft_config)
-
-    # Format dataset
     from datasets import Dataset
-    data = []
-    with open(opts.dataset, "r", encoding="utf-8") as f:
-        for line in f:
-            if not line.strip():
-                continue
-            item = json.loads(line)
-            # Standard Alpaca / Instruct format
-            text = f"<|im_start|>user\n{item['prompt']}<|im_end|>\n<|im_start|>assistant\n{item['completion']}<|im_end|>"
-            data.append({"text": text})
+    from trl import SFTConfig, SFTTrainer
 
-    dataset = Dataset.from_list(data)
-    print(f"Loaded {len(dataset)} training examples.")
+    model, tokenizer = FastLanguageModel.from_pretrained(
+        model_name=opts.model_name, max_seq_length=opts.max_seq_len, dtype=None,
+        load_in_4bit=opts.bits == 4, use_exact_model_name=True)  # quantize the cached weights, no other repo
+    model = FastLanguageModel.get_peft_model(
+        model, r=opts.rank, lora_alpha=2 * opts.rank, lora_dropout=0, bias="none",
+        target_modules=TARGET_MODULES, use_gradient_checkpointing="unsloth", random_state=3407)
 
-    from transformers import TrainingArguments
-    from trl import SFTTrainer
-
-    training_args = TrainingArguments(
-        output_dir=str(opts.output),
-        per_device_train_batch_size=opts.batch_size,
-        gradient_accumulation_steps=opts.grad_accum,
-        warmup_steps=10,
-        num_train_epochs=opts.epochs,
-        learning_rate=opts.lr,
-        fp16=False,
-        bf16=True,
-        logging_steps=5,
-        optim="adamw_8bit",
-        weight_decay=0.01,
-        lr_scheduler_type="cosine",
-        seed=3407,
-    )
-
-    trainer = SFTTrainer(
-        model=model,
-        tokenizer=tokenizer,
-        train_dataset=dataset,
-        dataset_text_field="text",
-        max_seq_length=opts.max_seq_len,
-        args=training_args,
-    )
-
-    print("Starting LoRA fine-tuning...")
-    trainer.train()
-
-    print(f"Saving LoRA weights to {opts.output}...")
-    model.save_pretrained(str(opts.output))
-    tokenizer.save_pretrained(str(opts.output))
-    print("Done! You can now load this LoRA adapter directly in demo_lab/llm/local_model.py!")
+    dataset = Dataset.from_list(read_examples(opts.dataset))
+    print(f"{len(dataset)} examples from {opts.dataset}", flush=True)
+    config = SFTConfig(
+        output_dir=str(opts.dataset.parent / "trainer"),  # trainer scratch stays beside the data per_device_train_batch_size=opts.batch_size,
+        gradient_accumulation_steps=opts.grad_accum, num_train_epochs=opts.epochs, learning_rate=opts.lr,
+        lr_scheduler_type="cosine", warmup_ratio=0.05, weight_decay=0.0, optim="adamw_8bit", bf16=True,
+        logging_steps=5, save_strategy="no", report_to=[], seed=3407,
+        max_length=opts.max_seq_len, completion_only_loss=True)
+    trainer = SFTTrainer(model=model, processing_class=tokenizer, train_dataset=dataset, args=config)
+    started = time.perf_counter()
+    result = trainer.train()
+    model.save_pretrained(str(output))
+    tokenizer.save_pretrained(str(output))
+    summary = {"base_model": opts.model_name, "bits": opts.bits, "examples": len(dataset), "epochs": opts.epochs,
+               "lr": opts.lr, "rank": opts.rank, "grad_accum": opts.grad_accum, "train_loss": result.training_loss,
+               "seconds": round(time.perf_counter() - started, 1), "log": trainer.state.log_history}
+    (output / "training.json").write_text(json.dumps(summary, indent=1), encoding="utf-8")
+    print(json.dumps({k: v for k, v in summary.items() if k != "log"}), "->", output)
 
 
 if __name__ == "__main__":

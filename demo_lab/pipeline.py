@@ -188,9 +188,9 @@ def load_trust(path: Optional[Path] = None) -> TrustTable:
 
 # ---- building and running -------------------------------------------------------------------
 
-def load_model(name: str = DEFAULT_MODEL) -> LocalModel:
-    """Load a local model on the GPU once; pass it to build_pipeline to reuse it."""
-    model = LocalModel(**MODELS[name])
+def load_model(name: str = DEFAULT_MODEL, lora: Optional[Path] = None) -> LocalModel:
+    """Load a local model on the GPU once (with a LoRA adapter merged in, if given); pass it to build_pipeline."""
+    model = LocalModel(**MODELS[name], lora_path=str(lora) if lora else None)
     model.load()
     return model
 

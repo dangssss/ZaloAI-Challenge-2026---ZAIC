@@ -27,8 +27,9 @@ def main() -> None:
     args.add_argument("--limit", type=int, default=None)
     args.add_argument("--policy", default="router", choices=POLICIES)
     args.add_argument("--model", default=DEFAULT_MODEL, choices=sorted(MODELS))
+    args.add_argument("--lora", type=Path, default=None, help="LoRA adapter folder (scripts/finetune.py)")
     options = args.parse_args()
-    model = None if options.policy == "p0_only" else load_model(options.model)
+    model = None if options.policy == "p0_only" else load_model(options.model, options.lora)
     report, run_dir = run_split(build_pipeline(policy=options.policy, model=model), options.split, options.limit)
     metrics = report["metrics"]
     print(json.dumps({k: v for k, v in report.items() if k != "metrics"}, ensure_ascii=False))

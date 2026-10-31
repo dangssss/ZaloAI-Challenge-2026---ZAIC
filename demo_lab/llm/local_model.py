@@ -118,11 +118,12 @@ class LocalModel:
 
         self.model = model_class.from_pretrained(self.model_id, **model_kwargs)
         if self.lora_path:
-            try:
-                from peft import PeftModel
-                self.model = PeftModel.from_pretrained(self.model, self.lora_path)
-            except Exception as e:
-                print(f"Warning: Failed to load LoRA adapter from {self.lora_path}: {e}")
+            # A failed adapter load must stop the run: falling back to the base model
+            # silently would score the base model under the adapter's name.
+            from peft import PeftModel
+            self.model = PeftModel.from_pretrained(self.model, self.lora_path)
+            if not (self.load_in_4bit or self.load_in_8bit):
+                self.model = self.model.merge_and_unload()  # same speed as the base model
         self.model.eval()
 
         if self.assistant_model_id:
@@ -178,3 +179,17 @@ class LocalModel:
         output_ids = output[0][input_tokens:]
         text = self.tokenizer.decode(output_ids, skip_special_tokens=True)
         return text, input_tokens, int(output_ids.numel()), time.perf_counter() - started
+
+    def sample(self, messages: list[dict[str, str]], n: int, temperature: float = 0.8,
+               max_new_tokens: int = 256) -> list[str]:
+        """n sampled completions of one prompt, for rejection sampling (never used to answer)."""
+        if self.model is None:
+            raise RuntimeError(f"Model is not loaded: {self.model_id}")
+        inputs = self.tokenizer.apply_chat_template(messages, tokenize=True, add_generation_prompt=True,
+                                                    return_tensors="pt", return_dict=True)
+        inputs = {name: value.to(self.model.device) for name, value in inputs.items()}
+        input_tokens = int(inputs["input_ids"].shape[-1])
+        with torch.inference_mode():
+            output = self.model.generate(**inputs, do_sample=True, temperature=temperature, top_p=0.95,
+                                         num_return_sequences=n, max_new_tokens=max_new_tokens, use_cache=True)
+        return [self.tokenizer.decode(row[input_tokens:], skip_special_tokens=True) for row in output]

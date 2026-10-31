@@ -52,3 +52,17 @@ Hai bảng học từ một lần chạy train `llm_first` (cả hai nhánh tr�
 python demo_lab/scripts/spec_examples.py     # câu ví dụ cho LLM -> resources/spec_examples.jsonl (không commit: chứa câu hỏi train)
 python demo_lab/scripts/learn_arbiter.py     # bảng phân xử -> resources/arbiter.json
 ```
+
+Fine-tune LoRA cho LLM (`llm/finetune.py`), cũng chỉ từ lần chạy train `llm_first` đó, nên validation và internal_test vẫn chưa thấy:
+
+```
+python -m demo_lab.scripts.rejection_sample_rft --split train --candidates 12
+.cache/venv-train/Scripts/python.exe demo_lab/scripts/train_unsloth_lora.py --dataset .cache/datamate_lab/finetune-<time>/data.jsonl
+python demo_lab/scripts/run_pipeline.py --split validation --lora demo_lab/checkpoints/finetune-<time>
+```
+
+Adapter lưu ở `demo_lab/checkpoints/` (git bỏ qua vì nặng hàng chục MB); dữ liệu ở `.cache/` vì chứa câu hỏi train.
+
+Dữ liệu: spec LLM đã làm đúng, cộng spec lấy mẫu lại (rejection sampling) cho câu LLM làm sai, chỉ giữ spec cho đáp án đúng. Bỏ spec trúng ngẫu nhiên: đáp án có/không hoặc 0, hoặc chỉ số / phép tính trái với chữ trong câu ("nợ" mà không dùng chỉ số nợ, "nhất" mà không xếp hạng). Mỗi câu thêm tối đa một câu diễn đạt lại ("doanh thu" → "doanh số") với cùng spec. Mỗi mẫu là đúng prompt pipeline gửi (system, schema, luật, ví dụ); loss chỉ tính trên câu trả lời.
+
+Huấn luyện LoRA bằng Unsloth chạy trong môi trường riêng `.cache/venv-train` (Unsloth cần transformers / huggingface-hub khác bản pipeline dùng). Mặc định huấn luyện trên mô hình bf16, đúng trọng số pipeline dùng khi trả lời; `--bits 4` (QLoRA) chỉ dùng khi thiếu VRAM. Adapter được gộp vào mô hình bf16 khi nạp, nên tốc độ trả lời như mô hình gốc.

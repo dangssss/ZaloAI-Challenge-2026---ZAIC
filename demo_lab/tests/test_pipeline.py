@@ -31,7 +31,7 @@ class RouterTests(unittest.TestCase):
         self.assertEqual(signature("Top seller 'Cà phê sữa' tháng 3", "string"), "string:top seller thang #")
 
     def test_trusted_solver_keeps_p0_and_others_go_to_llm(self):
-        records = [_record("staff revenue", "number", "correct")] * 9 + [_record("staff revenue", "number", "incorrect")]
+        records = [_record("staff revenue", "number", "correct")] * 19 + [_record("staff revenue", "number", "incorrect")]
         records += [_record("customer rank", "string", "incorrect")] * 5 + [_record("customer rank", "string", "correct")] * 5
         trust = TrustTable.learn(records)
         p0 = {"type": "number", "answer": 5}
@@ -298,6 +298,67 @@ class SchemaGuardTests(unittest.TestCase):
         full = self._profile({"ten_kh": "tên khách", "gt": "giới tính", "dc": "địa chỉ"})
         self.assertIsNone(missing_information("Tháng 3 khách nữ mua bao nhiêu tiền?", full))
         self.assertIsNone(missing_information("Có mấy khách ở đường Lê Lợi?", full))
+
+
+class FinetuneTests(unittest.TestCase):
+    @staticmethod
+    def _row(qid, truth, prediction, raw=None, errors=None):
+        return {"id": qid, "truth": {"type": "number", "answer": truth},
+                "llm_prediction": {"type": prediction[0], "answer": prediction[1]},
+                "llm": {"raw": raw if raw is not None else {"operation": "value"}, "errors": errors or []}}
+
+    def test_verified_and_rescue_rows_split_by_the_llm_answer(self):
+        from demo_lab.llm.finetune import rescue_rows, verified_rows
+        rows = [self._row("right", 5, ("number", 5)), self._row("wrong", 5, ("number", 6)),
+                self._row("abstained", 7, ("abstain", None)), self._row("zero", 0, ("number", 3)),
+                self._row("dirty", 5, ("number", 5), errors=["bad column"]),
+                {**self._row("p0_only", 5, ("number", 6)), "llm": None}]
+        self.assertEqual([r["id"] for r in verified_rows(rows)], ["right"])
+        # a zero answer is matched by wrong specs too easily; a row the LLM never saw is not a rescue
+        self.assertEqual([r["id"] for r in rescue_rows(rows)], ["wrong", "abstained"])
+
+    def test_sampled_spec_must_fit_the_question_words(self):
+        from demo_lab.llm.finetune import fits_question
+        value = {"operation": "value", "measure": {"metric": "revenue"}}
+        self.assertFalse(fits_question("Mặt hàng nào bán chạy nhất tháng này?", value))
+        self.assertTrue(fits_question("Mặt hàng nào bán chạy nhất tháng này?", {**value, "operation": "argmax"}))
+        # "ít nhất 3 đơn" is a threshold, not a ranking
+        self.assertTrue(fits_question("Có bao nhiêu khách mua ít nhất 3 đơn?", {**value, "operation": "count_groups"}))
+        self.assertFalse(fits_question("Chị Lan còn nợ bao nhiêu?", value))
+        self.assertTrue(fits_question("Chị Lan còn nợ bao nhiêu?", {**value, "measure": {"metric": "debt_outstanding"}}))
+        self.assertTrue(fits_question("Doanh thu bán ghi nợ tháng này?", value))
+
+    def test_paraphrase_never_touches_words_the_spec_copies(self):
+        from demo_lab.llm.finetune import paraphrase
+        spec = {"operation": "value", "measure": {"metric": "revenue"}, "periods": [{"text": "tháng trước"}]}
+        self.assertEqual(paraphrase("Doanh thu tháng trước bao nhiêu?", spec), "Doanh số tháng trước bao nhiêu?")
+        self.assertIsNone(paraphrase("Tháng trước bán bao nhiêu?", spec))
+
+    def test_reply_drops_empty_keys_and_reason(self):
+        from demo_lab.llm.finetune import reply
+        self.assertEqual(reply({"operation": "value", "filters": [], "reason": "x", "measure": {"metric": "revenue"}}),
+                         '{"operation": "value", "measure": {"metric": "revenue"}}')
+
+    def test_training_set_keeps_every_rescue_and_is_repeatable(self):
+        from demo_lab.llm import finetune
+        verified = [{"id": f"v{i}"} for i in range(finetune.VERIFIED_KEPT + 50)]
+        rescued = [{"id": "r1"}, {"id": "r2"}]
+        first = finetune.training_set(verified, rescued)
+        self.assertEqual(len(first), finetune.VERIFIED_KEPT + 2)
+        self.assertTrue({"r1", "r2"} <= {e["id"] for e in first})
+        self.assertEqual(first, finetune.training_set(verified, rescued))
+
+    def test_training_examples_are_chat_prompt_and_reply(self):
+        import json
+        import tempfile
+        from pathlib import Path
+        from demo_lab.scripts.train_unsloth_lora import read_examples
+        row = {"messages": [{"role": "system", "content": "S"}, {"role": "user", "content": "Q"}], "reply": "{}"}
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "data.jsonl"
+            path.write_text(json.dumps(row) + "\n", encoding="utf-8")
+            self.assertEqual(read_examples(path), [{"prompt": row["messages"],
+                                                    "completion": [{"role": "assistant", "content": "{}"}]}])
 
 
 class SourceTests(unittest.TestCase):
