@@ -58,7 +58,7 @@ Fine-tune LoRA cho LLM (`llm/finetune.py`), cũng chỉ từ lần chạy train 
 ```
 python -m demo_lab.scripts.rejection_sample_rft --split train --candidates 12
 .cache/venv-train/Scripts/python.exe demo_lab/scripts/train_unsloth_lora.py --dataset .cache/datamate_lab/finetune-<time>/data.jsonl
-python demo_lab/scripts/run_pipeline.py --split validation --lora demo_lab/checkpoints/finetune-<time>
+python demo_lab/scripts/run_pipeline.py --split validation --lora-path demo_lab/checkpoints/finetune-<time>
 ```
 
 Adapter lưu ở `demo_lab/checkpoints/` (git bỏ qua vì nặng hàng chục MB); dữ liệu ở `.cache/` vì chứa câu hỏi train.

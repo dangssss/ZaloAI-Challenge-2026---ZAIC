@@ -4,7 +4,7 @@ Runs in its own environment (.cache/venv-train): Unsloth pins other transformers
 huggingface-hub versions than the pipeline uses, so it is kept out of .venv.
 
     .cache/venv-train/Scripts/python.exe demo_lab/scripts/train_unsloth_lora.py --dataset <folder>/data.jsonl
-    python demo_lab/scripts/run_pipeline.py --split validation --lora demo_lab/checkpoints/<folder name>
+    python demo_lab/scripts/run_pipeline.py --split validation --lora-path demo_lab/checkpoints/<folder name>
 
 The adapter goes to demo_lab/checkpoints/ (git-ignored: tens of MB of weights); the
 data stays under .cache/ because it holds train questions.

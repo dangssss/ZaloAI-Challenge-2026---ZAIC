@@ -2,6 +2,8 @@
 
     python demo_lab/scripts/run_pipeline.py --split train --limit 300 --policy llm_first
     python demo_lab/scripts/run_pipeline.py --split validation --policy router     # aggregates only
+    python demo_lab/scripts/run_pipeline.py --split validation --lora-path demo_lab/checkpoints/<name>
+    python demo_lab/scripts/run_pipeline.py --split validation --backend vllm_api --vllm-url http://localhost:8000/v1
 """
 
 from __future__ import annotations
@@ -17,19 +19,24 @@ if str(ROOT) not in sys.path:
 
 from demo_lab.evaluation.runner import run_split  # noqa: E402
 from demo_lab.evaluation.runs import SPLITS  # noqa: E402
-from demo_lab.llm.local_model import DEFAULT_MODEL, MODELS  # noqa: E402
+from demo_lab.llm.local_model import BACKENDS, DEFAULT_BACKEND, DEFAULT_MODEL, MODELS  # noqa: E402
 from demo_lab.pipeline import POLICIES, build_pipeline, load_model  # noqa: E402
 
 
 def main() -> None:
-    args = argparse.ArgumentParser()
+    args = argparse.ArgumentParser(description="Run evaluation pipeline on a data split")
     args.add_argument("--split", default="train", choices=["train", *SPLITS])
     args.add_argument("--limit", type=int, default=None)
     args.add_argument("--policy", default="router", choices=POLICIES)
     args.add_argument("--model", default=DEFAULT_MODEL, choices=sorted(MODELS))
-    args.add_argument("--lora", type=Path, default=None, help="LoRA adapter folder (scripts/finetune.py)")
+    args.add_argument("--lora-path", type=Path, default=None,
+                      help="LoRA adapter folder (demo_lab/checkpoints/<name>, from train_unsloth_lora.py)")
+    args.add_argument("--backend", default=DEFAULT_BACKEND, choices=BACKENDS,
+                      help="hf (default, what every measured score used), vllm, vllm_api or auto")
+    args.add_argument("--vllm-url", type=str, default=None, help="URL of a running vLLM API server")
     options = args.parse_args()
-    model = None if options.policy == "p0_only" else load_model(options.model, options.lora)
+    model = None if options.policy == "p0_only" else load_model(
+        options.model, lora_path=options.lora_path, backend=options.backend, vllm_url=options.vllm_url)
     report, run_dir = run_split(build_pipeline(policy=options.policy, model=model), options.split, options.limit)
     metrics = report["metrics"]
     print(json.dumps({k: v for k, v in report.items() if k != "metrics"}, ensure_ascii=False))

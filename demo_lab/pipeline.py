@@ -38,7 +38,7 @@ from demo_lab.guard.router import TRUST_PATH, Route, TrustTable, route, signatur
 from demo_lab.guard.schema_guard import missing_information
 from demo_lab.ingest.semantic_layer import get_layer
 from demo_lab.ingest.shop_profile import get_profile
-from demo_lab.llm.local_model import DEFAULT_MODEL, MODELS, LocalModel
+from demo_lab.llm.local_model import DEFAULT_BACKEND, DEFAULT_MODEL, MODELS, LocalModel
 from demo_lab.llm.examples import ExampleStore
 from demo_lab.llm.query_parser import QueryParser
 from demo_lab.llm.rulebook import load_rules
@@ -188,14 +188,18 @@ def load_trust(path: Optional[Path] = None) -> TrustTable:
 
 # ---- building and running -------------------------------------------------------------------
 
-def load_model(name: str = DEFAULT_MODEL, lora: Optional[Path] = None) -> LocalModel:
-    """Load a local model on the GPU once (with a LoRA adapter merged in, if given); pass it to build_pipeline."""
-    model = LocalModel(**MODELS[name], lora_path=str(lora) if lora else None)
+def load_model(name: str = DEFAULT_MODEL, lora_path: Optional[str] = None,
+               backend: str = DEFAULT_BACKEND, vllm_url: Optional[str] = None) -> LocalModel:
+    """Load the model once (a LoRA adapter merged in, if given); pass it to build_pipeline to reuse it."""
+    model = LocalModel(**MODELS[name], lora_path=str(lora_path) if lora_path else None,
+                       backend=backend, vllm_url=vllm_url)
     model.load()
     return model
 
 
-def build_pipeline(set_dir: Path = TRAIN_DIR, policy: str = "router", model: Optional[LocalModel] = None) -> Pipeline:
+def build_pipeline(set_dir: Path = TRAIN_DIR, policy: str = "router", model: Optional[LocalModel] = None,
+                   lora_path: Optional[str] = None, model_name: str = DEFAULT_MODEL,
+                   backend: str = DEFAULT_BACKEND, vllm_url: Optional[str] = None) -> Pipeline:
     """A pipeline for one question-set folder (rulebook.md, calendar.csv, data/<shop>/).
 
     The set's own rulebook and calendar are used, so a new set with new shops runs
@@ -204,7 +208,9 @@ def build_pipeline(set_dir: Path = TRAIN_DIR, policy: str = "router", model: Opt
     set_dir = Path(set_dir)
     parser = None
     if policy != "p0_only":
-        parser = QueryParser(model or load_model(), load_rules(str(set_dir / "rulebook.md")), ExampleStore.load())
+        if model is None:
+            model = load_model(model_name, lora_path=lora_path, backend=backend, vllm_url=vllm_url)
+        parser = QueryParser(model, load_rules(str(set_dir / "rulebook.md")), ExampleStore.load())
     return Pipeline(str(set_dir / "calendar.csv"), load_trust(), parser, policy, data_dir=set_dir / "data",
                     arbiter=Arbiter.load())
 

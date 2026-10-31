@@ -5,6 +5,11 @@ rulebook.md, calendar.csv and data/<shop>/. The set's own rulebook and calendar
 are used, so a private set with new shops and new industry rules runs the same way.
 
     python demo_lab/scripts/submit.py --set-dir public_test --out result/submission.jsonl
+    python demo_lab/scripts/submit.py --set-dir public_test --out result/submission.jsonl --lora-path demo_lab/checkpoints/<name>
+    python -m demo_lab.scripts.validate_submission --submission result/submission.jsonl --questions public_test/questions.jsonl
+
+The default policy is router: on train (one shop held out at a time) it scores 0.9425
+against 0.9010 for p0_first, which submits every P0 answer whatever its solver's record.
 
 Each line of the output: {"id", "type", "answer"} (or "reason" for unanswerable).
 A trace line per question goes to <out>.log.jsonl.
@@ -20,24 +25,32 @@ ROOT = Path(__file__).resolve().parents[2]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
-from demo_lab.llm.local_model import DEFAULT_MODEL, MODELS  # noqa: E402
+from demo_lab.llm.local_model import BACKENDS, DEFAULT_BACKEND, DEFAULT_MODEL, MODELS  # noqa: E402
 from demo_lab.pipeline import POLICIES, build_pipeline, load_model, read_questions, write_submission  # noqa: E402
 
 
 def main() -> None:
-    args = argparse.ArgumentParser()
+    args = argparse.ArgumentParser(description="Generate submission for evaluation/test set")
     args.add_argument("--set-dir", required=True, type=Path)
     args.add_argument("--out", required=True, type=Path)
     args.add_argument("--policy", default="router", choices=POLICIES)
     args.add_argument("--model", default=DEFAULT_MODEL, choices=sorted(MODELS))
+    args.add_argument("--lora-path", type=Path, default=None,
+                      help="LoRA adapter folder (demo_lab/checkpoints/<name>, from train_unsloth_lora.py)")
+    args.add_argument("--backend", default=DEFAULT_BACKEND, choices=BACKENDS,
+                      help="hf (default, what every measured score used), vllm, vllm_api or auto")
+    args.add_argument("--vllm-url", type=str, default=None, help="URL of a running vLLM API server")
     args.add_argument("--limit", type=int, default=None)
+    args.add_argument("--progress-every", type=int, default=25)
     options = args.parse_args()
     for name in ("questions.jsonl", "rulebook.md", "calendar.csv", "data"):
         if not (options.set_dir / name).exists():
             raise SystemExit(f"{options.set_dir} has no {name}")
     questions = read_questions(options.set_dir / "questions.jsonl")[:options.limit]
-    model = None if options.policy == "p0_only" else load_model(options.model)
-    write_submission(build_pipeline(options.set_dir, options.policy, model), questions, options.out)
+    model = None if options.policy == "p0_only" else load_model(
+        options.model, lora_path=options.lora_path, backend=options.backend, vllm_url=options.vllm_url
+    )
+    write_submission(build_pipeline(options.set_dir, options.policy, model), questions, options.out, progress_every=options.progress_every)
     print("WROTE", options.out, "and", options.out.with_suffix(".log.jsonl"))
 
 
