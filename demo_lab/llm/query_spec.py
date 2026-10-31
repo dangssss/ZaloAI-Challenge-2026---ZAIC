@@ -27,6 +27,7 @@ METRICS: dict[str, str] = {
     "avg_order_value": "giá trị trung bình một đơn, làm tròn về đồng (§3)",
     "quantity": "số lượng quy về đơn vị cơ bản, bỏ đơn huỷ, trả, bỏ phí phục vụ (§3)",
     "order_presence": "số đơn hợp lệ có mặt hàng (đếm đơn theo mặt hàng)",
+    "active_day_count": "số ngày có đơn hợp lệ của nhóm (khách trung thành nhất, nhân viên chăm chỉ nhất, §3)",
     "customer_count": "số khách có ít nhất một đơn hợp lệ (§1, §3)",
     "gross_profit": "lãi gộp: doanh thu trừ giá vốn ghi trên dòng bán (§5)",
     "unit_price_on_day": "giá bán một đơn vị cơ bản của mặt hàng ngày D, trước chiết khấu (§5); periods [ngày D], "

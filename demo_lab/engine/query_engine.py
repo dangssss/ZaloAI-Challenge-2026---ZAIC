@@ -61,6 +61,7 @@ SQL_METRICS: dict[str, tuple[str, list[str]]] = {
     "avg_order_value": ("SUM(amount) / NULLIF(COUNT(DISTINCT order_id), 0)", ["order_valid"]),
     "quantity": ("SUM(base_qty)", ["order_valid", "NOT is_service_fee"]),
     "order_presence": ("COUNT(DISTINCT order_id)", ["order_valid", "NOT is_service_fee"]),
+    "active_day_count": ("COUNT(DISTINCT day)", ["order_valid"]),
     "customer_count": ("COUNT(DISTINCT customer_key)", ["order_valid", "customer_key IS NOT NULL"]),
     "gross_profit": ("SUM(amount - qty * COALESCE(cost, 0))", ["order_valid"]),
 }

@@ -22,7 +22,7 @@ import pandas as pd
 from app.ingestion import strip_accents
 from demo_lab.ingest.canonical_views import CanonicalViews, get_canonical_views, name_key
 from demo_lab.question.entity_linker import link
-from demo_lab.question.normalizer import fold, fold_tokens
+from demo_lab.question.normalizer import fold, fold_tokens, telex_decode
 
 UNRESOLVED_START = "1970-01-01"
 WALK_IN_NAMES = {"", "khach le", "khach vang lai", "vang lai", "nan", "none", "khach", "le", "kl", "kh le"}
@@ -33,15 +33,20 @@ AFTERNOON_HOURS = range(14, 22)
 # pack sizes and discounts seen in shop data stay below 1 000.
 MISREAD_QTY_RATIO = 100_000
 # Words a question uses for payment methods and channels, mapped to stored codes.
+# Each entry is matched as whole words, so the phrases here have to be distinctive:
+# bare "vi" would also match "vỉ" (a blister) and "the" would match "thế".
 PAYMENT_WORDS = {
-    "tien mat": "cash", "chuyen khoan": "transfer", "ck": "transfer", "vi dien tu": "ewallet",
-    "vi": "ewallet", "momo": "ewallet", "cod": "cod", "thu ho": "cod", "ghi no": "debt",
-    "no": "debt", "mua chiu": "debt", "the": "card",
+    "tien mat": "cash", "tm": "cash", "chuyen khoan": "transfer", "ck": "transfer",
+    "vi dien tu": "ewallet", "momo": "ewallet", "cod": "cod", "thu ho": "cod",
+    "ghi no": "debt", "mua chiu": "debt",
+    "the tin dung": "card", "the atm": "card", "the visa": "card",
 }
 CHANNEL_WORDS = {
     "tai quay": "store", "tai cua hang": "store", "tai tiem": "store", "tai quan": "store",
-    "dien thoai": "phone", "goi dien": "phone", "zalo": "zalo", "san": "san", "tmdt": "san",
-    "online": "online", "grab": "grab", "shopee": "shopee",
+    "truc tiep": "store", "offline": "store", "dien thoai": "phone", "goi dien": "phone",
+    "hotline": "phone", "zalo oa": "zalo_oa", "zalo": "zalo_oa", "san tmdt": "san", "tmdt": "san",
+    "online": "online", "website": "online", "grab": "grab", "shopee": "shopee",
+    "facebook": "facebook", "fanpage": "facebook", "instagram": "facebook", "tiktok": "tiktok",
 }
 
 
@@ -170,6 +175,31 @@ def _product_names(sales: pd.DataFrame, views: Any, loaded: pd.Series) -> pd.Ser
     return pd.Series("", index=loaded.index)
 
 
+def _informative(column: pd.Series) -> bool:
+    """True when a line attribute actually distinguishes products.
+
+    Some exports repeat one generic label on every line ("Nhóm hàng: Hàng hóa",
+    "Loại: Sản phẩm") while the real grouping lives in the product list.  Such a
+    column carries no information: a category share computed from it is 100% for
+    whatever the question names, which is worse than not answering at all.
+    """
+    values = column.fillna("").astype(str).str.strip()
+    values = values[values != ""]
+    return values.nunique() > 1
+
+
+def _merged(loaded: pd.Series, mapped: pd.Series) -> pd.Series:
+    """The catalog's value, falling back to the loaded one where the catalog has none.
+
+    `loaded` is only replaced when it carries no information (see `_informative`),
+    so the catalog is the better source here; a line whose product is missing from
+    the catalog keeps whatever the export said.
+    """
+    loaded = loaded.fillna("").astype(str).str.strip()
+    mapped = mapped.fillna("").astype(str).str.strip()
+    return mapped.where(mapped != "", loaded)
+
+
 def build_sales_context(ws: Any) -> SalesContext:
     """Sales lines with order-level status, cached on the workspace."""
     cached = getattr(ws, "_sales_context", None)
@@ -223,11 +253,14 @@ def build_sales_context(ws: Any) -> SalesContext:
     catalog = views.views.get("catalog")
     if catalog is not None and "product" in catalog:
         keyed = catalog.assign(product_key=catalog["product"].map(product_key))
-        if (lines["category"] == "").all() and "category" in keyed:
-            lines["category"] = lines["product_key"].map(dict(zip(keyed["product_key"], keyed["category"]))).fillna("")
-        if (lines["active_ingredient"] == "").all() and "active_ingredient" in keyed:
-            lines["active_ingredient"] = lines["product_key"].map(
-                dict(zip(keyed["product_key"], keyed["active_ingredient"]))).fillna("")
+        # §3/§6: a column that repeats one label on every line ("Hàng hóa") is not a
+        # grouping, so the product list's own attribute replaces it; a shop that
+        # really records several values keeps them (its export is authoritative).
+        for attribute in ("category", "active_ingredient"):
+            if attribute in keyed and not _informative(lines[attribute]):
+                mapped = lines["product_key"].map(dict(zip(keyed["product_key"], keyed[attribute])))
+                if _informative(mapped):
+                    lines[attribute] = _merged(lines[attribute], mapped)
         if "is_prescription" in keyed:
             lines["prescription"] = lines["product_key"].map(dict(zip(keyed["product_key"], keyed["is_prescription"])))
     customers = views.views.get("customers")
@@ -286,19 +319,57 @@ def customer_display(context: SalesContext, key: Any) -> str:
     return max(counts.index, key=lambda n: (fold(n) != n.lower(), not n.isupper(), counts[n]))
 
 
+# Telex leftovers the questions are full of ("trc", "thang nayf", "ddown"). They are
+# repaired before the temporal engine reads the span, so "tuần trc" is a week and not
+# an unreadable phrase. Each entry carries the accented and the plain spelling: the
+# engine matches both, and a question may mix them ("tuần trc" beside "tuan trc").
+TELEX_REPAIRS: tuple[tuple[str, str, str], ...] = (
+    (r"\btrc\b", "trước", "truoc"), (r"\btruwoc\b", "trước", "truoc"),
+    (r"\bthangs\b", "tháng", "thang"), (r"\bngayf\b", "ngày", "ngay"),
+    (r"\bnayf\b", "này", "nay"), (r"\bhoom\b", "hôm", "hom"), (r"\bhomf\b", "hôm", "hom"),
+    (r"\bquys\b", "quý", "quy"), (r"\bmooix\b", "mỗi", "moi"), (r"\btrawm\b", "trăm", "tram"),
+    (r"\bneen\b", "nên", "nen"), (r"\bddown\b", "đơn", "don"), (r"\bddoanh\b", "doanh", "doanh"),
+    (r"\blenn\b", "lên", "len"), (r"\bgias\b", "giá", "gia"), (r"\bdzoi\b", "với", "voi"),
+)
+
+
+def repair_telex(text: str, accents: bool = True) -> str:
+    """Undo the common telex leftovers of a question, one whole word at a time.
+
+    `accents` picks the accented form ("trước") or the plain one ("truoc"), because a
+    reader that matches accented keywords ("tuần trước") and one that matches folded
+    keywords ("tuan truoc") need different spellings of the same repair.
+    """
+    repaired = text
+    for pattern, accented, plain in TELEX_REPAIRS:
+        repaired = re.sub(pattern, accented if accents else plain, repaired, flags=re.I)
+    return repaired
+
+
 def resolve_period(engine: Any, text: str, as_of_date: str) -> Period:
-    """Period of a span copied from the question; raises when it cannot be read."""
-    timed = re.sub(r"\b([Tt])h(?=\s+(?:này|nay|trước|truoc|ni)\b)", "tháng", text)
-    # "từ nay / từ hôm nay đến hết X" starts today.
-    today = date.fromisoformat(as_of_date).strftime("%d/%m/%Y")
-    timed = re.sub(r"\b(?:từ|tu)\s+(?:hôm nay|hom nay|nay|bây giờ|bay gio)\b", f"từ {today}", timed, flags=re.I)
+    """Period of a span copied from the question; raises when it cannot be read.
+
+    The question is read in two spellings, because the temporal engine matches whole
+    keywords: a repaired word is accented ("tuần trước") for a question that already
+    had marks, and plain ("tuan truoc") for one typed without them. Repairing only one
+    way leaves a mixed phrase ("tuan trước") that matches neither.
+    """
+    timed = _timed_text(repair_telex(text, accents=True), as_of_date)
     if re.search(r"(?:tu|từ)?\s*đầu tháng (?:này|nay|ni)|dau thang (?:nay|ni)", fold(timed) + " " + timed.lower()):
         return _month_to_date(as_of_date)
-    scope = engine.resolve(timed, as_of_date)
-    start, end = str(scope.start_date), str(scope.end_date)
-    if not scope.start_date or start <= UNRESOLVED_START:
-        raise PlanError("period_unresolved")
-    return Period(start, end, scope.prev_start_date, scope.prev_end_date)
+    for candidate in (timed, _timed_text(repair_telex(text, accents=False), as_of_date)):
+        scope = engine.resolve(candidate, as_of_date)
+        start = str(scope.start_date or "")
+        if start and start > UNRESOLVED_START:
+            return Period(start, str(scope.end_date), scope.prev_start_date, scope.prev_end_date)
+    raise PlanError("period_unresolved")
+
+
+def _timed_text(text: str, as_of_date: str) -> str:
+    """A question with its month shorthands and "từ hôm nay" written out."""
+    timed = re.sub(r"\b([Tt])h(?=\s+(?:này|nay|trước|truoc|ni)\b)", "tháng", text)
+    today = date.fromisoformat(as_of_date).strftime("%d/%m/%Y")
+    return re.sub(r"\b(?:từ|tu)\s+(?:hôm nay|hom nay|nay|bây giờ|bay gio)\b", f"từ {today}", timed, flags=re.I)
 
 
 def _shift_year(day: str, years: int) -> str:
@@ -332,13 +403,35 @@ def check_coverage(context: SalesContext, period: Period) -> None:
 
 
 def _match_codes(value: Any, column: pd.Series, words: dict[str, str]) -> set[str]:
-    """Stored values of a categorical column that a question phrase refers to."""
-    phrase = " ".join(fold_tokens(str(value)))
-    stored = {v for v in column.unique() if v}
-    folded = {v: " ".join(fold_tokens(v)) for v in stored}
-    wanted = {code for word, code in words.items() if re.search(rf"\b{re.escape(word)}\b", phrase)}
-    hits = {v for v, f in folded.items() if f and (f in phrase or phrase in f or any(code in f for code in wanted))}
+    """Stored values of a categorical column that a question phrase refers to.
+
+    Two ways to match. The stored value's own words are all in the question ("Chuyển
+    khoản", "zalo oa"), or the stored value is the code a question phrase maps to in
+    `words` ("ck" -> transfer). Matching is per word after telex repair, so "trà"
+    inside "trong" or "dthu" for "dt" is not a match, and "điện thoại" cannot be read
+    as the channel "store".
+    """
+    phrase = {telex_decode(t) for t in fold_tokens(str(value))}
+    aliases: dict[str, list[set[str]]] = {}
+    for word, code in words.items():
+        aliases.setdefault(_code_name(code), []).append({telex_decode(t) for t in fold_tokens(word)})
+    hits: set[str] = set()
+    for stored in (v for v in column.unique() if v):
+        tokens = {telex_decode(t) for t in fold_tokens(stored)}
+        if not tokens:
+            continue
+        if tokens <= phrase:
+            hits.add(stored)  # every word of the stored label is in the question
+            continue
+        name = _code_name(stored)
+        if any(alias <= phrase for alias in aliases.get(name, [])):
+            hits.add(stored)  # one code, two spellings of it
     return hits
+
+
+def _code_name(value: Any) -> str:
+    """Letters and digits of a code, so "zalo_oa" and "Zalo OA" are one channel."""
+    return re.sub(r"[^a-z0-9]", "", fold(str(value)))
 
 
 def coded_values(context: SalesContext, field_name: str, value: Any) -> set[str]:
@@ -422,9 +515,25 @@ def filter_mask(context: SalesContext, item: Any) -> pd.Series:
         mask = lines[column].isin(coded_values(context, field_name, value))
     elif field_name == "shift":
         # Hours may carry minutes (14.5 = 14:30): compare the range, not whole hours.
+        # A shop that records no order hour cannot be split into shifts at all (§2,
+        # §7): without this check every shift question would answer 0.
+        if lines["hour"].notna().sum() == 0:
+            raise PlanError("not_recorded")
         words = fold(str(value)).split()
         hours = MORNING_HOURS if {"morning", "sang"} & set(words) else AFTERNOON_HOURS
         mask = (lines["hour"] >= hours.start) & (lines["hour"] < hours.stop)
+    elif field_name == "weekday":
+        # §2 "trung bình mỗi ngày thứ X": thứ 2 = 2 ... thứ 7 = 7, chủ nhật = 8.
+        words = fold(str(value)).split()
+        if "cn" in words or {"chu", "nhat"} & set(words):
+            wanted = {8}
+        elif "cuoi" in words:
+            wanted = {7, 8}
+        else:
+            wanted = {int(word) for word in words if word.isdigit() and 2 <= int(word) <= 8}
+        if not wanted:
+            raise PlanError("weekday_unresolved")
+        mask = lines["weekday"].isin(sorted(wanted))
     elif field_name == "order_status":
         status = fold(str(value))
         mask = lines["order_cancelled"] if "cancel" in status or "huy" in status else (

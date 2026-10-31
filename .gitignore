@@ -56,3 +56,6 @@ scripts/archive/
 .DS_Store
 Thumbs.db
 app/training/*.jsonl
+
+# Scratch scripts
+scratch/

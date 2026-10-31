@@ -283,10 +283,19 @@ class SemanticPlanner:
         if any(k in q_clean for k in ["thu_7_va_chu_nhat", "thu_bay_va_chu_nhat", "cuoi_tuan", "t7_cn", "thu_7_chu_nhat", "thu_bay_chu_nhat"]):
             date_filter += " AND dayofweek(CAST(_order_date AS DATE)) IN (0, 6)"
 
-        if scope.shift == "morning":
-            date_filter += " AND _order_hour >= 6 AND _order_hour < 14"
-        elif scope.shift == "afternoon":
-            date_filter += " AND _order_hour >= 14 AND _order_hour < 22"
+        if scope.shift in ("morning", "afternoon"):
+            # Rulebook §2 defines a shift by "giờ tạo đơn". A shop that records no
+            # hour cannot answer a shift question at all (§7): filtering on a
+            # missing column would return 0 and a wrong answer costs a point.
+            hours = ws.duckdb_conn.execute(
+                "SELECT COUNT(DISTINCT CAST(_order_hour AS INT)) FROM sales WHERE _order_hour IS NOT NULL"
+            ).fetchone()[0] or 0
+            if hours <= 1:
+                return "unanswerable", None, 0.90, "Shop không ghi giờ tạo đơn nên không chia được ca"
+            if scope.shift == "morning":
+                date_filter += " AND _order_hour >= 6 AND _order_hour < 14"
+            else:
+                date_filter += " AND _order_hour >= 14 AND _order_hour < 22"
 
         # Result placeholders
         answer_type = "abstain"
@@ -1269,7 +1278,7 @@ class SemanticPlanner:
                     if matched_p:
                         prod_filter = f" AND LOWER(_product) = LOWER('{matched_p}')"
                     tot_qty = ws.duckdb_conn.execute(f"""
-                        SELECT SUM(_qty) FROM sales
+                        SELECT SUM(_base_qty) FROM sales
                         WHERE {date_filter} AND _is_valid_order = true {prod_filter}
                     """).fetchone()[0]
                     if tot_qty is not None and tot_qty > 0:
@@ -1924,27 +1933,7 @@ class SemanticPlanner:
             except Exception:
                 pass
 
-        if answer_type != "unanswerable" and answer_type != "abstain":
-            if expected_type == "date" and answer_type != "date":
-                return "abstain", None, 0.0, f"Type mismatch: expected date but got {answer_type}"
-            elif expected_type == "percent" and answer_type != "percent":
-                return "abstain", None, 0.0, f"Type mismatch: expected percent but got {answer_type}"
-            elif expected_type == "boolean" and answer_type != "boolean":
-                return "abstain", None, 0.0, f"Type mismatch: expected boolean but got {answer_type}"
-            elif expected_type == "table" and answer_type != "table":
-                return "abstain", None, 0.0, f"Type mismatch: expected table but got {answer_type}"
-            elif expected_type == "list":
-                if answer_type == "string" and raw_val is not None:
-                    answer_type = "list"
-                    raw_val = [raw_val]
-                elif answer_type != "list":
-                    return "abstain", None, 0.0, f"Type mismatch: expected list but got {answer_type}"
-
-        # DPC & Boundary Sanity Guard
-        from app.verifier import DPCVerifier
-        verifier = DPCVerifier(ws)
-        answer_type, raw_val, confidence, s_err = verifier.sanity_check(answer_type, raw_val, confidence, q_raw)
-        if s_err:
-            reason = f"{reason or ''} [{s_err}]".strip()
-
-        return answer_type, raw_val, confidence, reason
+        # The type guard and the DPC sanity check live in one place: this block
+        # duplicates them, and the copy had drifted (it could emit a bare
+        # "abstain" without the reason the trust table keys on).
+        return self._enforce_type_guard(answer_type, raw_val, confidence, reason, expected_type, ws, q_raw)

@@ -34,6 +34,7 @@ MEASURES: dict[str, str] = {
     "avg_order_value": "doanh thu / số đơn, làm tròn về đồng (§3)",
     "quantity": "số lượng quy về đơn vị cơ bản, đơn không huỷ, không trả (§3)",
     "order_presence": "số đơn (không huỷ, không trả) có mặt hàng (§3 ưa chuộng nhất)",
+    "active_day_count": "số ngày có phát sinh của nhóm: ngày có ít nhất một đơn hợp lệ (§3 trung thành nhất, chăm chỉ nhất)",
     "customer_count": "số khách có ít nhất một đơn trong kỳ (§1, §3 xác định khách)",
     "gross_profit": "doanh thu trừ giá vốn ghi trên dòng bán (§5)",
     "net_profit": "lãi gộp trừ mọi khoản trong sổ chi phí của tháng (§5)",
