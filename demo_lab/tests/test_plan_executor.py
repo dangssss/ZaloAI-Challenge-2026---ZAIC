@@ -219,5 +219,68 @@ class LotTests(unittest.TestCase):
         self.assertEqual(self.run_plan(plan)[0]["answer"], 1)
 
 
+def _shop(rows):
+    ws = SimpleNamespace(biz_id="demo", tables={"sales": pd.DataFrame(rows)}, dir_path=None)
+    views = CanonicalViews(shop_id="demo", readme=None)
+    views.meta = {"data_end_date": AS_OF}
+    names = sorted({row["_product"] for row in rows})
+    views.views["catalog"] = pd.DataFrame({"product_code": [f"SP{i}" for i in range(len(names))], "product": names})
+    ws._canonical_views = views
+    return ws, views
+
+
+class PriceAndStockTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.engine = TemporalEngine()
+
+    def answer(self, ws, plan):
+        return execute_plan({"id": "q", "as_of_date": AS_OF}, plan, ws, self.engine)
+
+    def test_unit_price_counts_cancelled_lines_of_the_day(self):
+        prediction, _ = self.answer(_workspace(), _plan("unit_price_on_day", periods=("ngày 02/03/2026",),
+                                                        filters=[{"field": "product", "value": "Cà phê sữa (M)"}]))
+        self.assertEqual(prediction["answer"], 30000)
+
+    def test_price_rise_found_from_the_new_price(self):
+        rows = [_line(f"A{d}", f"2026-02-{d:02d}", "Bánh mì", 10000) for d in range(1, 8)]
+        rows += [_line(f"B{d}", f"2026-02-{d:02d}", "Bánh mì", 24000, qty=2) for d in range(8, 15)]
+        rows.append(_line("C1", "2026-02-01", "Sữa đậu", 8000))  # one name only would read as a placeholder
+        ws, _ = _shop(rows)
+        plan = _plan("price_change_effect", answer_type="percent", periods=(),
+                     filters=[{"field": "product", "value": "Bánh mì"}], params={"new_price": "12.000đ", "window_days": 7})
+        prediction, _ = self.answer(ws, plan)
+        self.assertEqual(prediction["answer"], 100.0)
+        missing = {**plan, "params": {"new_price": 15000, "window_days": 7}}
+        self.assertEqual(self.answer(ws, missing)[0]["type"], "abstain")
+
+    def test_stock_value_at_catalog_cost_one_entry_per_item(self):
+        ws, views = _shop([_line("O1", "2026-03-02", "Cà phê sữa (M)", 30000)])
+        views.views["inventory"] = pd.DataFrame({"product": ["Sữa 500 ml", "Sữa 500ml", "Đường", "Muối"],
+                                                 "stock_base_qty": [3, 3, 2, 0]})
+        views.views["catalog"] = pd.DataFrame({"product": ["Sữa 500ml", "Đường", "Muối"], "cost": [1000, 500, 9]})
+        prediction, _ = self.answer(ws, _plan("stock_value", periods=(), as_of={"text": "hết ngày 31/03/2026"}))
+        self.assertEqual(prediction["answer"], 4000)
+
+
+class QuantityRepairTests(unittest.TestCase):
+    def test_a_misread_quantity_comes_from_amount_and_price(self):
+        from demo_lab.engine.plan_context import build_sales_context
+        row = {**_line("O1", "2026-03-02", "Cát", 600000, qty=2), "_qty": 2_000_000, "_base_qty": 2_000_000,
+               "_price": 300000}
+        ws, _ = _shop([row, _line("O2", "2026-03-02", "Đá", 380000)])
+        lines = build_sales_context(ws).lines.set_index("product")
+        self.assertEqual((lines.loc["Cát", "qty"], lines.loc["Cát", "base_qty"]), (2, 2))
+        self.assertEqual(lines.loc["Đá", "qty"], 1)
+
+    def test_a_shuffled_base_column_falls_back_to_the_sold_quantity(self):
+        from demo_lab.engine.plan_context import build_sales_context
+        qty, shuffled = [1, 2, 3, 4], [4, 3, 1, 2]
+        rows = [{**_line(f"O{i}", "2026-03-02", "Thuốc", 1000 * q, qty=q), "_base_qty": b}
+                for i, (q, b) in enumerate(zip(qty, shuffled))]
+        ws, _ = _shop(rows)
+        self.assertEqual(build_sales_context(ws).lines["base_qty"].tolist(), qty)
+
+
 if __name__ == "__main__":
     unittest.main()

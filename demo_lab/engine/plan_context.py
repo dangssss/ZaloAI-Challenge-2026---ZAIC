@@ -6,7 +6,8 @@ Everything here follows the rulebook rather than the P0 flags:
 * identical lines of one order are one line (§8);
 * "Phí phục vụ" lines count in revenue but are not products (§3);
 * a customer is the customer code when the shop has codes, else the name
-  ignoring case and accents; walk-in customers are no customer (§3).
+  ignoring case and accents; walk-in customers are no customer (§3);
+* quantities an export got wrong are rebuilt from the line itself (_repair_quantities).
 """
 
 from __future__ import annotations
@@ -28,6 +29,9 @@ WALK_IN_NAMES = {"", "khach le", "khach vang lai", "vang lai", "nan", "none", "k
 SERVICE_FEE_KEY = "phi phuc vu"
 MORNING_HOURS = range(6, 14)
 AFTERNOON_HOURS = range(14, 22)
+# qty x price this many times the line amount is a mis-read quantity (1.300.000 for 1,3), not a discount:
+# pack sizes and discounts seen in shop data stay below 1 000.
+MISREAD_QTY_RATIO = 100_000
 # Words a question uses for payment methods and channels, mapped to stored codes.
 PAYMENT_WORDS = {
     "tien mat": "cash", "chuyen khoan": "transfer", "ck": "transfer", "vi dien tu": "ewallet",
@@ -128,6 +132,30 @@ def _convert_to_base(lines: pd.DataFrame, views: Any) -> pd.Series:
     return (lines["qty"] * factor).where(factor.notna(), lines["base_qty"])
 
 
+def _repair_quantities(lines: pd.DataFrame) -> None:
+    """Fix, in place, two quantity faults of shop exports, from each line's own money columns.
+
+    * A quantity read with a broken decimal mark: qty x price is MISREAD_QTY_RATIO times the
+      line amount or more. The quantity is amount / price; the base quantity keeps its ratio.
+    * A base-quantity column out of step with its rows: most lines disagree with the
+      conversion of their own product and unit, while the column's total equals the sold
+      quantity's. The sold quantity is then already in base units.
+    """
+    price = lines["price"]
+    misread = (price > 0) & (lines["amount"] > 0) & (lines["qty"] * price >= MISREAD_QTY_RATIO * lines["amount"])
+    if misread.any():
+        fixed = (lines.loc[misread, "amount"] / price[misread]).round(3)
+        lines.loc[misread, "base_qty"] = lines.loc[misread, "base_qty"] / lines.loc[misread, "qty"] * fixed
+        lines.loc[misread, "qty"] = fixed
+    ratio = (lines["base_qty"] / lines["qty"]).where(lines["qty"] != 0)
+    usual = ratio.groupby([lines["product"], lines["unit"]]).transform(
+        lambda r: r.mode().iloc[0] if r.notna().any() else float("nan"))
+    off = ((ratio - usual).abs() > 1e-9) & ratio.notna()
+    total = lines["qty"].sum()
+    if off.mean() > 0.5 and total and abs(lines["base_qty"].sum() - total) <= 0.01 * abs(total):
+        lines["base_qty"] = lines["qty"]
+
+
 def _product_names(sales: pd.DataFrame, views: Any, loaded: pd.Series) -> pd.Series:
     """Item name of each line. When loading left one placeholder name for every line, the
     column the README describes as "tên hàng" is used; without one the shop records no item names."""
@@ -171,6 +199,7 @@ def build_sales_context(ws: Any) -> SalesContext:
         "qty": pd.to_numeric(sales["_qty"], errors="coerce").fillna(0.0),
         "base_qty": pd.to_numeric(sales["_base_qty"], errors="coerce").fillna(pd.to_numeric(sales["_qty"], errors="coerce")).fillna(0.0),
         "cost": pd.to_numeric(sales["_cost"], errors="coerce"),
+        "price": pd.to_numeric(sales["_price"], errors="coerce") if "_price" in sales else float("nan"),
         "product": _product_names(sales, views, text("_product")),
         "category": text("_category"),
         "customer_key": customer_key,
@@ -182,6 +211,7 @@ def build_sales_context(ws: Any) -> SalesContext:
         "active_ingredient": text("_active_ingredient"),
         "unit": text("_unit"),
     })
+    _repair_quantities(lines)
     lines["month"] = lines["day"].str[:7]
     lines["weekday"] = days.dt.day_of_week + 2  # Vietnamese numbering: thứ 2 = Monday ... 8 = Sunday
     lines["product_key"] = lines["product"].map(product_key)

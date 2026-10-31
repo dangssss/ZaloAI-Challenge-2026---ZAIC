@@ -8,7 +8,8 @@ Every submitted answer, P0 or LLM, passes the verifier (answer_guard.check);
 sales answers of the LLM branch are also recomputed on DuckDB (DPC check).
 
 Policies (to compare on held-out data):
-    router     P0 answers only when its solver is trusted (train-learned table), else LLM, P0 as fallback
+    router     P0 answers only when its solver is trusted (train-learned table), else LLM, P0 as fallback;
+               where both answer and differ, the arbiter (train-learned) may keep P0's answer
     p0_first   P0 answers whenever it can, LLM only where P0 abstains
     llm_first  LLM answers whenever it can, P0 as fallback
     p0_only    no LLM
@@ -27,6 +28,7 @@ from app.decision import DecisionController
 from app.output import OutputFormatter
 from app.temporal import TemporalEngine
 from demo_lab.guard.answer_guard import check
+from demo_lab.guard.arbiter import Arbiter
 from demo_lab.p0.planner import LabPlanner
 from demo_lab.ingest.workspace import get_lab_workspace, load_lab_workspace
 from demo_lab.engine.plan_context import PlanError, build_sales_context, resolve_period
@@ -37,6 +39,7 @@ from demo_lab.guard.schema_guard import missing_information
 from demo_lab.ingest.semantic_layer import get_layer
 from demo_lab.ingest.shop_profile import get_profile
 from demo_lab.llm.local_model import DEFAULT_MODEL, MODELS, LocalModel
+from demo_lab.llm.examples import ExampleStore
 from demo_lab.llm.query_parser import QueryParser
 from demo_lab.llm.rulebook import load_rules
 from demo_lab.paths import TRAIN_DIR
@@ -89,13 +92,14 @@ def resolve_time(question: str, as_of_date: str, engine: TemporalEngine, ws: Any
 
 class Pipeline:
     def __init__(self, calendar_path: str, trust: TrustTable, parser: Any = None, policy: str = "router",
-                 is_test: bool = False, data_dir: Optional[Path] = None):
+                 is_test: bool = False, data_dir: Optional[Path] = None, arbiter: Optional[Arbiter] = None):
         if policy not in POLICIES:
             raise ValueError(f"policy must be one of {POLICIES}")
         self.engine = TemporalEngine(calendar_path)
         self.p0 = LabPlanner(self.engine, use_view_solvers=True, normalize_questions=True)
         self.decision = DecisionController()
         self.trust, self.parser, self.policy = trust, parser, policy
+        self.arbiter = arbiter or Arbiter({})
         self.is_test, self.data_dir = is_test, data_dir
 
     def _p0(self, question: dict[str, Any], ws: Any) -> tuple[dict[str, Any], Optional[str]]:
@@ -157,6 +161,8 @@ class Pipeline:
             final, trace.final_branch = self._llm(question, trace.normalized, ws, trace), "llm"
             if final.get("type") == "abstain" and self._fallback_ok(p0, trace.p0_reason):
                 final, trace.final_branch = p0, "p0_fallback"
+            elif self.policy == "router" and self.arbiter.prefers_p0(p0, final, trace.p0_reason):
+                final, trace.final_branch = p0, "p0_arbiter"
         trace.seconds = round(time.perf_counter() - started, 3)
         return final, trace
 
@@ -198,8 +204,9 @@ def build_pipeline(set_dir: Path = TRAIN_DIR, policy: str = "router", model: Opt
     set_dir = Path(set_dir)
     parser = None
     if policy != "p0_only":
-        parser = QueryParser(model or load_model(), load_rules(str(set_dir / "rulebook.md")))
-    return Pipeline(str(set_dir / "calendar.csv"), load_trust(), parser, policy, data_dir=set_dir / "data")
+        parser = QueryParser(model or load_model(), load_rules(str(set_dir / "rulebook.md")), ExampleStore.load())
+    return Pipeline(str(set_dir / "calendar.csv"), load_trust(), parser, policy, data_dir=set_dir / "data",
+                    arbiter=Arbiter.load())
 
 
 def read_questions(path: Path) -> list[dict[str, Any]]:

@@ -49,8 +49,9 @@ LEGACY_GROUPS = {"order_date": "day", "hour": "hour", "month": "month", "weekday
 LEGACY_SOURCES = {"order_lines", "orders", "purchase_lines", "payments", "lots", "products"}
 # Metrics only the rulebook path computes (state over time, lots, purchases, debt).
 STATEFUL_METRICS = {"price_change_effect", "unsold_item_count", "purchase_amount", "purchase_receipt_count",
-                    "purchase_quantity", "avg_import_price", "stock_quantity", "expiring_stock_value",
-                    "nearest_expiry", "debt_outstanding", "debtor_count", "debt_added", "debt_repaid", "debt_age_amount"}
+                    "purchase_quantity", "avg_import_price", "stock_quantity", "stock_value", "expiring_stock_value",
+                    "nearest_expiry", "debt_outstanding", "debtor_count", "debt_added", "debt_repaid", "debt_age_amount",
+                    "unit_price_on_day"}
 # Sales metrics as SQL over order_lines: (expression, extra conditions).
 SQL_METRICS: dict[str, tuple[str, list[str]]] = {
     "revenue": ("SUM(amount)", ["order_valid"]),

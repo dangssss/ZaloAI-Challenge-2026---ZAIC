@@ -40,6 +40,7 @@ def run_split(pipeline: Pipeline, split: str = "train", limit: Optional[int] = N
     held_out = split in SPLITS
     predictions, statuses, branches, llm_statuses, llm_calls = [], [], Counter(), Counter(), []
     by_branch: dict[str, Counter] = {}
+    overruled = Counter()  # how the LLM's answer would have scored where the arbiter kept P0's
     log = None if held_out else (config.run_dir / "trace.jsonl").open("w", encoding="utf-8")
     try:
         for index, (question, truth) in enumerate(pairs, start=1):
@@ -49,6 +50,8 @@ def run_split(pipeline: Pipeline, split: str = "train", limit: Optional[int] = N
             statuses.append(status)
             branches[trace.final_branch] += 1
             by_branch.setdefault(trace.final_branch, Counter())[status] += 1
+            if trace.final_branch == "p0_arbiter":
+                overruled[score_answer(trace.extra["llm_prediction"], truth)[1]] += 1
             if trace.llm:
                 llm_calls.append(trace.llm)
             if trace.llm_status:
@@ -67,6 +70,7 @@ def run_split(pipeline: Pipeline, split: str = "train", limit: Optional[int] = N
               "model": pipeline.parser.model.model_id if pipeline.parser else None,
               "questions": len(pairs), "metrics": compute_pa_metrics(predictions, [t for _, t in pairs]),
               "branches": dict(branches), "status_by_branch": {b: dict(c) for b, c in by_branch.items()},
+              "overruled_llm_status": dict(overruled),
               "llm_status_counts": dict(llm_statuses.most_common(30)), "llm": llm_summary(llm_calls)}
     write_json(config.run_dir / "report.json", report)
     return report, config.run_dir

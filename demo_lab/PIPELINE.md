@@ -19,8 +19,8 @@ dữ liệu shop ─► A Hồ sơ shop (README + file) ─► B Tầng nghiệp
 | 2 | `pipeline.py` (`resolve_time`) | Kỳ hỏi, mốc "đến hết ngày", kỳ nằm ngoài dữ liệu. |
 | 3 | `guard/schema_guard.py`, `guard/router.py` | Schema guard (§7), luôn bật: kỳ hỏi nằm hoàn toàn ngoài dữ liệu; câu hỏi cần loại thông tin (giới tính, địa chỉ khách, lý do huỷ, đánh giá nhân viên, liều dùng) mà không cột nào của shop ghi → `unanswerable`. Lọc theo một trường bán hàng mà shop để trống toàn bộ (kênh, thanh toán, nhóm khách, nhân viên…) cũng là `unanswerable`. Rồi chọn nhánh: P0 chỉ khi solver P0 trả lời thuộc nhóm đã đo là đáng tin trên train; còn lại cho LLM. |
 | 4a | `p0/planner.py` | P0: solver của `app/planner.py` + view solver của lab. |
-| 4b | `llm/query_parser.py` | LLM đọc câu + catalog của shop + vài dòng rulebook liên quan → `QuerySpec` (JSON); sửa lỗi hiển nhiên, kiểm tra theo catalog, thử lại một lần. Khi bộ máy chạy spec bị lỗi sửa được (tên/kỳ không khớp dữ liệu, dạng phép tính không hỗ trợ) thì gửi lỗi đó cho LLM viết lại thêm một lần (`engine_feedback`); lỗi về dữ liệu (không ghi, không có giá trị) thì không hỏi lại. |
-| 5 | `engine/query_engine.py` | `QuerySpec` → SQL trên DuckDB; phép toán chung (giá trị, tỉ trọng, % thay đổi, chênh lệch, lớn nhất/nhỏ nhất, top k, đếm nhóm, liệt kê, bảng); metric theo rulebook (nợ, tồn, lô, hiệu ứng tăng giá…). |
+| 4b | `llm/query_parser.py`, `llm/examples.py` | LLM đọc câu + catalog của shop + vài dòng rulebook liên quan + 4 câu train giống nhất (của shop khác, mỗi câu một dạng spec) mà spec đã cho đáp án đúng → `QuerySpec` (JSON); sửa lỗi hiển nhiên, kiểm tra theo catalog, thử lại một lần. Khi bộ máy chạy spec bị lỗi sửa được (tên/kỳ không khớp dữ liệu, dạng phép tính không hỗ trợ) thì gửi lỗi đó cho LLM viết lại thêm một lần (`engine_feedback`); lỗi về dữ liệu (không ghi, không có giá trị) thì không hỏi lại. |
+| 5 | `engine/query_engine.py` | `QuerySpec` → SQL trên DuckDB; phép toán chung (giá trị, tỉ trọng, % thay đổi, chênh lệch, lớn nhất/nhỏ nhất, top k, đếm nhóm, liệt kê, bảng); metric theo rulebook (nợ, tồn, giá trị tồn theo giá vốn, giá bán ngày D, lô, hiệu ứng tăng giá — câu chỉ nói giá mới thì ngày tăng giá là ngày đầu bán theo giá đó…). Dòng bán có số lượng đọc sai (số lượng × đơn giá gấp ≥ 100 000 lần thành tiền) lấy lại số lượng = thành tiền / đơn giá; cột quy đổi lệch dòng (đa số dòng trái hệ số của chính mặt hàng, tổng vẫn bằng số lượng bán) thì dùng số lượng bán (`engine/plan_context.py`). |
 | 6 | `engine/query_engine.py` (`cross_check`), `engine/state_sql.py` | DPC: câu đi đường rulebook (Pandas) về bán hàng, nợ, tồn được tính lại bằng SQL trên view DuckDB; hai bên khác nhau thì `abstain`. |
 | 6–7 | `guard/answer_guard.py` | Áp cho mọi đáp án, cả P0 lẫn LLM: kiểu đáp án mong đợi, `DPCVerifier.sanity_check` của app, format §9; quyết định trả lời / `unanswerable` (±1) / `abstain` (0). Đáp án P0 bị loại thì câu chuyển sang LLM. |
 | — | `pipeline.py` | Ghép các bước. Chạy: notebook `DataMate_Lab.ipynb`, hoặc `scripts/ask.py` (một câu), `scripts/run_pipeline.py` (một split), `scripts/submit.py` (file nộp). |
@@ -43,3 +43,12 @@ Dữ liệu dùng khi phát triển: chỉ `train/` (split train để xem lỗi
 Lệnh cài đặt, chạy một câu, tạo file nộp và đo: xem [README.md](README.md).
 
 Router chọn nhánh theo bảng tin cậy `resources/p0_trust.json` (độ chính xác của từng kiểu trả lời của P0, học trên split train). Kiểu trả lời lấy từ lý do P0 ghi kèm; nhánh nào của planner không ghi lý do thì `p0/planner.py` đặt lý do là mã mục của nhánh đó (vd. `planner E0. Average Order Revenue`), nên mỗi nhánh có độ tin cậy riêng. LLM nói "không trả lời được" chỉ được nhận khi P0 cũng nói vậy; câu nào bị verifier loại thì thành `abstain` (0 điểm), không bao giờ thành `unanswerable` (±1).
+
+Khi cả P0 và LLM cùng trả lời mà khác nhau, `guard/arbiter.py` giữ đáp án P0 chỉ với kiểu trả lời của P0 mà trên train P0 đúng nhiều hơn LLM trong ít nhất 5 câu bất đồng (`resources/arbiter.json`); còn lại giữ đáp án LLM. Nhánh đó ghi là `p0_arbiter`.
+
+Hai bảng học từ một lần chạy train `llm_first` (cả hai nhánh trả lời mọi câu):
+
+```
+python demo_lab/scripts/spec_examples.py     # câu ví dụ cho LLM -> resources/spec_examples.jsonl (không commit: chứa câu hỏi train)
+python demo_lab/scripts/learn_arbiter.py     # bảng phân xử -> resources/arbiter.json
+```

@@ -29,14 +29,18 @@ METRICS: dict[str, str] = {
     "order_presence": "số đơn hợp lệ có mặt hàng (đếm đơn theo mặt hàng)",
     "customer_count": "số khách có ít nhất một đơn hợp lệ (§1, §3)",
     "gross_profit": "lãi gộp: doanh thu trừ giá vốn ghi trên dòng bán (§5)",
+    "unit_price_on_day": "giá bán một đơn vị cơ bản của mặt hàng ngày D, trước chiết khấu (§5); periods [ngày D], "
+                         "filters product",
     "price_change_effect": "% thay đổi số lượng N ngày từ ngày tăng giá so với N ngày trước (§5); "
-                           "params {\"date\": {\"text\": ngày tăng giá}, \"window_days\": N}, periods []",
+                           "params {\"date\": {\"text\": ngày tăng giá}, \"window_days\": N}, periods []; "
+                           "câu chỉ nói giá mới mà không nói ngày: params {\"new_price\": giá mới (số), \"window_days\": N}",
     "unsold_item_count": "số mặt hàng ế: từng bán trước kỳ, trong kỳ không bán (§5)",
     "purchase_amount": "tiền nhập hàng của các phiếu trong kỳ, bỏ phiếu huỷ (§5)",
     "purchase_receipt_count": "số phiếu nhập, bỏ phiếu huỷ (§5)",
     "purchase_quantity": "số lượng nhập quy về đơn vị cơ bản (§5)",
     "avg_import_price": "giá nhập bình quân theo số lượng nhập, theo đơn vị nhập (§5)",
     "stock_quantity": "tồn lúc hết ngày, đơn vị cơ bản (§2, §5)",
+    "stock_value": "giá trị hàng tồn kho hết ngày theo giá vốn trong danh mục, mọi mặt hàng còn tồn (§5); as_of",
     "expiring_stock_value": "tiền vốn phần còn tồn của lô hết hạn trong khoảng, theo giá nhập lô (§6 nhà thuốc); "
                             "params {\"expiry_between\": \"từ ... đến hết ...\"} hoặc {\"expiry_within_days\": N}",
     "nearest_expiry": "hạn dùng sớm nhất của lô còn tồn, chưa quá hạn (§6 nhà thuốc); filters product; answer_type date",

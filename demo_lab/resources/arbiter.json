@@ -1,0 +1,200 @@
+{
+ "min_disagreements": 5,
+ "columns": [
+  "p0_right",
+  "llm_right",
+  "neither"
+ ],
+ "signatures": {
+  "boolean:planner b# tang truong thay doi": [
+   0,
+   2,
+   0
+  ],
+  "list:dual payment method revenue comparison": [
+   0,
+   2,
+   0
+  ],
+  "list:planner d# customer ranking": [
+   2,
+   0,
+   0
+  ],
+  "list:planner d# product ranking": [
+   0,
+   10,
+   4
+  ],
+  "list:planner d# three consecutive months revenue": [
+   1,
+   0,
+   0
+  ],
+  "list:view": [
+   2,
+   0,
+   0
+  ],
+  "number:doanh thu hang khong ke don": [
+   3,
+   0,
+   0
+  ],
+  "number:doanh thu nhom si #": [
+   0,
+   1,
+   0
+  ],
+  "number:excel pos cashbook reconciliation debt sum": [
+   0,
+   2,
+   0
+  ],
+  "number:generic order level debt customer count": [
+   0,
+   1,
+   0
+  ],
+  "number:generic order level debt sum": [
+   0,
+   5,
+   1
+  ],
+  "number:lai gop toan tiem #": [
+   0,
+   3,
+   0
+  ],
+  "number:planner e# cancelled orders count": [
+   0,
+   2,
+   0
+  ],
+  "number:planner e# customer order threshold count": [
+   0,
+   1,
+   0
+  ],
+  "number:planner e# product unit price": [
+   9,
+   0,
+   1
+  ],
+  "number:planner e# specific product category revenue": [
+   1,
+   2,
+   2
+  ],
+  "number:planner e# total revenue": [
+   0,
+   42,
+   7
+  ],
+  "number:planner e# unsold products count": [
+   0,
+   2,
+   0
+  ],
+  "number:planner e#b general average order value": [
+   0,
+   3,
+   0
+  ],
+  "number:planner e#d drink size count": [
+   4,
+   0,
+   0
+  ],
+  "number:planner e#e specific product sold weight": [
+   0,
+   1,
+   0
+  ],
+  "number:planner e#h orders with revenue": [
+   0,
+   2,
+   1
+  ],
+  "number:purchase ledger sonhaphang thanh tien": [
+   0,
+   0,
+   1
+  ],
+  "number:so khach mua": [
+   0,
+   3,
+   0
+  ],
+  "number:sqlite pos reconciliation debt sum": [
+   0,
+   1,
+   0
+  ],
+  "number:unit quantity sold": [
+   0,
+   4,
+   0
+  ],
+  "number:unit quantity sold for bia tiger": [
+   0,
+   1,
+   0
+  ],
+  "number:unit quantity sold for salonpas cao": [
+   0,
+   0,
+   1
+  ],
+  "number:unit quantity sold for smecta hop": [
+   0,
+   0,
+   1
+  ],
+  "percent:category share": [
+   1,
+   0,
+   0
+  ],
+  "percent:channel share": [
+   0,
+   2,
+   0
+  ],
+  "percent:planner b# tang truong thay doi": [
+   0,
+   5,
+   3
+  ],
+  "percent:planner b# yoy same month comparison": [
+   1,
+   1,
+   0
+  ],
+  "percent:planner e# customer group revenue share": [
+   0,
+   1,
+   0
+  ],
+  "percent:ti trong doanh thu nhom si": [
+   0,
+   2,
+   0
+  ],
+  "string:planner d# customer ranking": [
+   1,
+   5,
+   0
+  ],
+  "string:planner d# product ranking": [
+   0,
+   8,
+   0
+  ],
+  "table:generic customer debt ranking": [
+   0,
+   4,
+   1
+  ]
+ }
+}

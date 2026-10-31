@@ -2,8 +2,9 @@
 
 The prompt carries the business views, the raw tables that look relevant to the
 question (with the organiser's column descriptions and sample values) and the
-rulebook rules sharing the most words with the question. Examples are written
-on an invented shop, not taken from any data set. The output is repaired for
+rulebook rules sharing the most words with the question. The fixed examples are
+written on an invented shop; after them come the train questions most like this one
+whose spec gave the right answer, taken from other shops (llm/examples.py). The output is repaired for
 slips with one reading, checked against the schema, and retried once with the
 errors shown. When the engine then fails on the spec for a reason a rewrite can fix
 (a name or period that matches nothing, an unsupported shape), `revise` shows the
@@ -17,6 +18,7 @@ import re
 from typing import Any, Optional
 
 from demo_lab.engine.query_plan import COMPARE_KINDS, OPERATION_TYPES, OPERATIONS
+from demo_lab.llm.examples import ExampleStore, render
 from demo_lab.llm.query_spec import AGGREGATIONS, FILTER_OPS, METRICS, QuerySpec, parse_spec
 from demo_lab.question.normalizer import fold, fold_tokens
 from demo_lab.llm.rulebook import Rule, relevant_rules
@@ -81,6 +83,17 @@ EXAMPLES: tuple[tuple[str, dict[str, Any]], ...] = (
     ("Đến hết ngày 15/04/2026 có bao nhiêu khách còn nợ?",
      {"answer_type": "number", "operation": "value", "source": "order_lines", "measure": {"metric": "debtor_count"},
       "as_of": {"text": "đến hết ngày 15/04/2026"}}),
+    ("Hamberger bò tăng giá lên 45.000đ: so 7 ngày kể từ ngày tăng với 7 ngày ngay trước, số cái bán ra tăng giảm bao nhiêu %?",
+     {"answer_type": "percent", "operation": "value", "source": "order_lines", "measure": {"metric": "price_change_effect"},
+      "periods": [], "filters": [{"column": "product", "value": "Hamberger bò"}],
+      "params": {"new_price": 45000, "window_days": 7}}),
+    ("Tháng 3/2026 khách Trần Văn Bình nợ thêm bao nhiêu, trả được bao nhiêu?",
+     {"answer_type": "list", "operation": "list_values", "source": "order_lines",
+      "measures": [{"metric": "debt_added"}, {"metric": "debt_repaid"}], "periods": [{"text": "Tháng 3/2026"}],
+      "filters": [{"column": "customer_name", "value": "Trần Văn Bình"}]}),
+    ("Hết ngày 30/04/2026 hàng trong kho đáng bao nhiêu tiền theo giá vốn?",
+     {"answer_type": "number", "operation": "value", "source": "order_lines", "measure": {"metric": "stock_value"},
+      "as_of": {"text": "hết ngày 30/04/2026"}}),
     ("Cửa hàng ở quận nào?",
      {"answerable": False, "answer_type": "unanswerable", "reason": "dữ liệu không ghi địa chỉ"}),
 )
@@ -115,7 +128,10 @@ def system_prompt() -> str:
         "Bán được bao nhiêu <đơn vị> cộng mọi mặt hàng: metric quantity, filter base_unit = <đơn vị>. Size M/L: filter size.",
         "So với 'cùng kỳ tháng trước' khi kỳ là 'từ đầu tháng này': compare same_days_previous_month; 'tháng trước', "
         "'kỳ trước': previous_period; 'cùng kỳ năm trước', 'tháng X năm trước': same_period_last_year.",
-        "Câu hỏi về hiệu ứng tăng giá (N ngày kể từ ngày tăng giá so với N ngày trước): metric price_change_effect.",
+        "Câu hỏi về hiệu ứng tăng giá (N ngày kể từ ngày tăng giá so với N ngày trước): metric price_change_effect; "
+        "câu không nói ngày tăng giá thì ghi giá mới vào params new_price, không tự đặt ngày.",
+        "Câu hỏi hai số trong một câu (nợ thêm và trả được bao nhiêu): operation list_values, measures theo đúng thứ tự hỏi.",
+        "Giá trị hàng tồn kho theo giá vốn: metric stock_value (expiring_stock_value chỉ cho lô sắp hết hạn).",
         "So Tết năm nay với Tết năm trước (hoặc hai dịp có ngày khác nhau): compare explicit_period với period text "
         "chép từ câu ('Tết năm trước'), không dùng same_period_last_year.",
         "Chỉ trả unanswerable khi lược đồ không có bảng, cột hay metric nào chứa thông tin cần; có thì phải dùng.",
@@ -158,12 +174,15 @@ def schema_text(layer: SemanticLayer, question: str) -> str:
     return "\n".join(lines)
 
 
-def user_prompt(layer: SemanticLayer, question: str, as_of_date: str, rules: tuple[Rule, ...]) -> str:
+def user_prompt(layer: SemanticLayer, question: str, as_of_date: str, rules: tuple[Rule, ...],
+                examples: Optional[ExampleStore] = None) -> str:
     picked = relevant_rules(question, rules, RULES_SHOWN)
     parts = [f"Lược đồ của shop (dữ liệu từ {layer.profile.data_start} đến {layer.profile.data_end}):",
              schema_text(layer, question)]
     if picked:
         parts += ["Luật liên quan trong rulebook:", *[r.render() for r in picked]]
+    if examples is not None:
+        parts += render(examples.similar(question, layer.profile.shop_id))
     parts += [f"Hôm nay: {as_of_date}", f"Câu hỏi: {question}", "QuerySpec:"]
     return "\n".join(parts)
 
@@ -217,6 +236,10 @@ def repair_spec(raw: Any) -> tuple[Any, list[str]]:
         spec["periods"] = [{"text": p} if isinstance(p, str) else p for p in spec["periods"]]
         notes.append("periods->spans")
     _shift_from_period(spec, notes)
+    measures = spec.get("measures")
+    if "measure" not in spec and isinstance(measures, list) and measures and isinstance(measures[0], dict):
+        spec["measure"] = measures[0]  # a list of measures leads with its first
+        notes.append("measures->measure")
     if "filter" in spec and "filters" not in spec:
         single = spec.pop("filter")
         spec["filters"] = single if isinstance(single, list) else [single]
@@ -321,7 +344,8 @@ _FIXED_HINTS = {
     "period_missing": "phép tính này cần kỳ thời gian. Thêm periods, chép từ câu hỏi; câu không nói kỳ thì dùng \"hôm nay\".",
     "not_enough_periods": "phép so sánh cần đủ hai kỳ trong periods: kỳ hỏi trước, kỳ so sánh sau.",
     "no_date_column": "bảng đã chọn không có cột ngày cho kỳ hỏi. Chọn bảng có cột ngày, hoặc dùng view nghiệp vụ.",
-    "price_change_params_missing": "price_change_effect cần params {\"date\": {\"text\": ngày tăng giá}, \"window_days\": N}.",
+    "price_change_params_missing": "price_change_effect cần params {\"date\": {\"text\": ngày tăng giá}, \"window_days\": N}, "
+                                   "hoặc {\"new_price\": giá mới, \"window_days\": N} khi câu chỉ nói giá mới; filters product.",
     "debt_age_needs_having": "debt_age_amount cần having với tuổi nợ, ví dụ trên 15 ngày.",
     "other_measure_needs_metric": "measure cần một metric trong danh sách chỉ số.",
     "having_other_measure_unsupported": "having chỉ dùng được với chính measure của câu hỏi.",
@@ -354,9 +378,10 @@ def engine_feedback(status: str) -> Optional[str]:
 class QueryParser:
     """Wraps a loaded local model (local_model.LocalModel) with the schema-grounded prompt."""
 
-    def __init__(self, model: Any, rules: tuple[Rule, ...]):
+    def __init__(self, model: Any, rules: tuple[Rule, ...], examples: Optional[ExampleStore] = None):
         self.model = model
         self.rules = rules
+        self.examples = examples
         self.system = system_prompt()
 
     def _ask(self, messages: list[dict[str, str]], tables: dict[str, list[str]]) -> dict[str, Any]:
@@ -378,7 +403,7 @@ class QueryParser:
     def parse(self, layer: SemanticLayer, question: str, as_of_date: str) -> dict[str, Any]:
         tables = layer_tables(layer)
         messages = [{"role": "system", "content": self.system},
-                    {"role": "user", "content": user_prompt(layer, question, as_of_date, self.rules)}]
+                    {"role": "user", "content": user_prompt(layer, question, as_of_date, self.rules, self.examples)}]
         answer = self._ask(messages, tables)
         parsed = {**{k: answer[k] for k in ("spec", "raw", "raw_text", "errors", "repairs",
                                              "input_tokens", "output_tokens")},

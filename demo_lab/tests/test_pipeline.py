@@ -188,6 +188,84 @@ class EngineFeedbackTests(unittest.TestCase):
                          ("product_unresolved", 20, 2.0))
 
 
+def _row(shop, question, spec, status="correct", branch="llm", errors=()):
+    return {"business_id": shop, "question": question, "status": status, "final_branch": branch,
+            "llm": {"raw": spec, "errors": list(errors)}}
+
+
+REVENUE = {"answer_type": "number", "operation": "value", "source": "order_lines", "measure": {"metric": "revenue"},
+           "periods": [{"text": "tháng 3/2026"}], "filters": [], "reason": None}
+CANCELLED = {"answer_type": "number", "operation": "value", "source": "order_lines",
+             "measure": {"metric": "cancelled_order_count"}, "periods": [{"text": "tháng 2/2026"}]}
+
+
+class ExampleTests(unittest.TestCase):
+    def _store(self):
+        from demo_lab.llm.examples import ExampleStore, verified_examples
+        rows = [_row("a", "Tháng 3/2026 doanh thu bao nhiêu?", REVENUE),
+                _row("b", "Doanh thu tháng 4/2026 là bao nhiêu?", {**REVENUE, "periods": [{"text": "tháng 4/2026"}]}),
+                _row("c", "Tháng 5/2026 doanh thu được bao nhiêu?", REVENUE),
+                _row("b", "Tháng 2/2026 bị huỷ mấy đơn?", CANCELLED),
+                _row("c", "Tháng 1/2026 huỷ bao nhiêu đơn?", CANCELLED),
+                _row("d", "Tháng 6/2026 có mấy đơn bị huỷ?", CANCELLED),
+                _row("a", "Sai rồi doanh thu bao nhiêu?", REVENUE, status="incorrect"),
+                _row("a", "Hỏi bảng gốc doanh thu?", {**REVENUE, "source": "raw_giao"}),
+                _row("a", "Không trả lời được doanh thu?", {"answerable": False, "answer_type": "unanswerable"}),
+                _row("a", "P0 trả lời doanh thu?", REVENUE, branch="p0_fallback")]
+        return ExampleStore(verified_examples(rows))
+
+    def test_only_right_llm_specs_on_business_views_are_kept(self):
+        store = self._store()
+        self.assertEqual(len(store.examples), 6)
+        self.assertNotIn("reason", store.examples[0]["spec"])
+        self.assertNotIn("filters", store.examples[0]["spec"])
+
+    def test_numbers_are_masked(self):
+        from demo_lab.llm.examples import terms
+        self.assertEqual(terms("Tháng 3/2026 doanh thu")[:4], ["thang", "#", "#", "doanh"])
+
+    def test_similar_examples_come_from_other_shops_one_per_shape(self):
+        picked = self._store().similar("Tháng 7/2026 doanh thu bao nhiêu?", shop="a")
+        self.assertTrue(picked)
+        self.assertNotIn("a", [e["business_id"] for e in picked])
+        self.assertEqual(picked[0]["spec"]["measure"], {"metric": "revenue"})
+        self.assertEqual(len(picked), 2)  # one revenue shape and one cancelled-order shape
+
+    def test_examples_reach_the_prompt(self):
+        from types import SimpleNamespace
+
+        from demo_lab.llm.query_parser import user_prompt
+        layer = SimpleNamespace(views={}, profile=SimpleNamespace(own_tables=lambda: [], shop_id="a",
+                                                                  data_start="2026-01-01", data_end="2026-06-30"))
+        prompt = user_prompt(layer, "Tháng 7/2026 doanh thu bao nhiêu?", "2026-07-31", (), self._store())
+        self.assertIn("shop khác", prompt)
+        self.assertLess(prompt.index("shop khác"), prompt.index("Hôm nay"))
+
+
+def _both(p0, llm, truth, reason="planner E5. Total Revenue"):
+    number = lambda x: {"type": "number", "answer": x}  # noqa: E731
+    return {"p0": number(p0), "llm_prediction": number(llm), "truth": number(truth), "p0_reason": reason}
+
+
+class ArbiterTests(unittest.TestCase):
+    def test_p0_kept_only_where_it_won_most_disagreements(self):
+        from demo_lab.guard.arbiter import Arbiter
+        rows = [_both(1, 2, 1)] * 4 + [_both(1, 2, 2)] + [_both(1, 2, 3)] + [_both(5, 5, 5)] * 10
+        rows += [_both(1, 2, 2, "planner E0. Average")] * 6
+        arbiter = Arbiter.learn(rows)
+        p0, llm = {"type": "number", "answer": 7}, {"type": "number", "answer": 8}
+        self.assertTrue(arbiter.prefers_p0(p0, llm, "planner E5. Total Revenue"))
+        self.assertFalse(arbiter.prefers_p0(p0, llm, "planner E0. Average"))
+        self.assertFalse(arbiter.prefers_p0(p0, dict(p0), "planner E5. Total Revenue"))  # they agree
+        self.assertFalse(arbiter.prefers_p0(p0, {"type": "abstain"}, "planner E5. Total Revenue"))
+
+    def test_too_few_disagreements_leave_the_llm_answer(self):
+        from demo_lab.guard.arbiter import Arbiter
+        arbiter = Arbiter.learn([_both(1, 2, 1)] * 4)
+        self.assertFalse(arbiter.prefers_p0({"type": "number", "answer": 7}, {"type": "number", "answer": 8},
+                                            "planner E5. Total Revenue"))
+
+
 class AnswerGuardTests(unittest.TestCase):
     def test_wrong_type_for_the_question_abstains(self):
         prediction, verdict = check({"id": "q", "type": "number", "answer": 12}, "Ngày nào bán nhiều nhất?", None)

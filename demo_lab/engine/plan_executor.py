@@ -211,12 +211,46 @@ class PlanExecutor:
         return sorted(series.index, key=lambda k: ((-series[k] if descending else series[k]), code(k)))
 
 
-def _price_change_effect(executor: PlanExecutor, plan: QueryPlan) -> float:
-    """§5: % change of base-unit quantity, N days from the price change vs N days before."""
-    day_span, window = plan.params.get("date"), plan.params.get("window_days")
-    if not isinstance(day_span, dict) or not isinstance(window, int) or window <= 0:
+def _money(value: Any) -> Optional[float]:
+    """A price written as a number or as text ("3.200đ", "97.500 đồng")."""
+    if isinstance(value, (int, float)) and not isinstance(value, bool):
+        return float(value)
+    digits = "".join(ch for ch in str(value or "") if ch.isdigit())
+    return float(digits) if digits else None
+
+
+def _price_rise_day(executor: PlanExecutor, plan: QueryPlan, new_price: float) -> date:
+    """§5: the first day the item sells at `new_price` after selling lower: that day's lines
+    price it so, per base unit or per unit sold, and the day before with sales priced it lower."""
+    if not plan.filters:
         raise PlanError("price_change_params_missing")
-    change_day = date.fromisoformat(resolve_day(executor.engine, day_span["text"], executor.as_of_date))
+    lines = executor.context.lines
+    rows = lines[executor.mask(plan.filters) & (lines["qty"] != 0) & (lines["base_qty"] != 0) & (lines["price"] > 0)]
+    if rows.empty:
+        raise PlanError("no_value")
+    for price in (rows["price"] / (rows["base_qty"] / rows["qty"]), rows["price"]):
+        daily = price.groupby(rows["day"]).median().sort_index()
+        before = daily.shift(1)
+        rises = daily.index[((daily - new_price).abs() < 0.5) & (before < new_price - 0.5)]
+        if len(rises):
+            return date.fromisoformat(rises[0])
+    raise PlanError("price_rise_not_found")
+
+
+def _price_change_effect(executor: PlanExecutor, plan: QueryPlan) -> float:
+    """§5: % change of base-unit quantity, N days from the price change vs N days before.
+
+    The change day is the one the question names, or, when it names only the new price,
+    the first day the item sold at that price after selling lower.
+    """
+    day_span, window = plan.params.get("date"), plan.params.get("window_days")
+    new_price = _money(plan.params.get("new_price"))
+    if not isinstance(window, int) or window <= 0 or (new_price is None and not isinstance(day_span, dict)):
+        raise PlanError("price_change_params_missing")
+    if new_price is not None:
+        change_day = _price_rise_day(executor, plan, new_price)
+    else:
+        change_day = date.fromisoformat(resolve_day(executor.engine, day_span["text"], executor.as_of_date))
     after = Period(change_day.isoformat(), (change_day + timedelta(days=window - 1)).isoformat())
     before = Period((change_day - timedelta(days=window)).isoformat(), (change_day - timedelta(days=1)).isoformat())
     sold_after = executor.value("quantity", after, plan.filters, plan)
@@ -342,6 +376,50 @@ def _stock_on_day(executor: PlanExecutor, plan: QueryPlan) -> int:
     return int(_round_half_up(stock))
 
 
+def _unit_price_on_day(executor: PlanExecutor, plan: QueryPlan) -> float:
+    """§5: the price of one base unit on the item's sales lines of day D, before line
+    discount, cancelled and returned orders included; the most common one if several."""
+    if not plan.periods or not any(f.field == "product" for f in plan.filters):
+        raise PlanError("unit_price_needs_day_and_product")
+    period = executor.period(plan.periods[0])
+    if period.start != period.end:
+        raise PlanError("unit_price_needs_one_day")
+    lines = executor.context.lines
+    rows = lines[executor.mask(plan.filters) & (lines["day"] == period.start)
+                 & (lines["qty"] != 0) & (lines["base_qty"] != 0) & (lines["price"] > 0)]
+    if rows.empty:
+        raise PlanError("no_value")
+    per_base = (rows["price"] / (rows["base_qty"] / rows["qty"])).round(2)
+    return _round_half_up(float(per_base.mode().min()))
+
+
+def _stock_value(executor: PlanExecutor, plan: QueryPlan) -> int:
+    """§5: stock at the end of the asked day of every item still in stock x its catalog cost
+    per base unit. Names that differ only in spacing or accents are one item."""
+    if plan.filters:
+        raise PlanError("stock_value_filters_unsupported")
+    views = executor.context.views
+    names, catalog = views.stock_products(), views.views.get("catalog")
+    if not names or catalog is None or "cost" not in catalog:
+        raise PlanError("not_recorded" if views.meta.get("readme_complete") else "stock_unsupported")
+    def key(name: Any) -> str:
+        return product_key(name).replace(" ", "")
+    costs = dict(zip(catalog["product"].map(key), pd.to_numeric(catalog["cost"], errors="coerce")))
+    day, total, seen = _as_of_day(executor, plan), 0.0, set()
+    for name in names:
+        if key(name) in seen:
+            continue
+        seen.add(key(name))
+        stock = views.stock_at(name, day)
+        if stock is None or stock <= 0:
+            continue
+        cost = costs.get(key(name))
+        if cost is None or pd.isna(cost):
+            raise PlanError("stock_cost_unknown")
+        total += stock * float(cost)
+    return int(_round_half_up(total))
+
+
 def _operate(executor: PlanExecutor, plan: QueryPlan) -> tuple[str, Any]:
     operation, measure = plan.operation, plan.measure
     if measure == "price_change_effect":
@@ -350,6 +428,10 @@ def _operate(executor: PlanExecutor, plan: QueryPlan) -> tuple[str, Any]:
         return _lot_answer(executor, plan)
     if measure == "stock_quantity" and operation == "value":
         return "number", _stock_on_day(executor, plan)
+    if measure == "stock_value" and operation == "value":
+        return "number", _stock_value(executor, plan)
+    if measure == "unit_price_on_day" and operation == "value":
+        return "number", _unit_price_on_day(executor, plan)
     if measure in DEBT_MEASURES:
         return _debt_answer(executor, plan)
     periods = [executor.period(span) for span in plan.periods]
