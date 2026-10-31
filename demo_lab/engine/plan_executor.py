@@ -8,6 +8,7 @@ not executed. Anything not implemented abstains instead of guessing.
 from __future__ import annotations
 
 from datetime import date, timedelta
+from dataclasses import replace
 from decimal import ROUND_HALF_UP, Decimal
 from typing import Any, Callable, Optional
 
@@ -29,7 +30,7 @@ from demo_lab.question.normalizer import fold, fold_tokens
 from demo_lab.engine.query_plan import Filter, QueryPlan, validate_plan
 
 SALES_MEASURES = {"revenue", "order_count", "cancelled_order_count", "cancel_rate", "avg_order_value",
-                  "quantity", "order_presence", "customer_count", "gross_profit"}
+                  "quantity", "order_presence", "customer_count", "gross_profit", "active_day_count"}
 PURCHASE_MEASURES = {"purchase_amount", "purchase_receipt_count", "purchase_quantity", "avg_import_price"}
 # Rulebook §7: these mean the data cannot answer, which is itself the answer.
 UNANSWERABLE_REASONS = {"outside_data": "Kỳ hỏi nằm ngoài dữ liệu của shop",
@@ -88,6 +89,10 @@ def _sales_by_group(measure: str, rows: pd.DataFrame, keys: pd.Series) -> pd.Ser
     if measure == "customer_count":
         mask = valid & rows["customer_key"].notna()
         return rows.loc[mask, "customer_key"].groupby(keys[mask]).nunique()
+    if measure == "active_day_count":
+        # §3 "nhiều ngày làm việc nhất" / "nhiều ngày có mua nhất": a day counts once
+        # however many lines or orders it holds, and a cancelled-only day is not a day.
+        return rows.loc[valid, "day"].groupby(keys[valid]).nunique()
     if measure == "gross_profit":
         if rows.loc[valid, "cost"].isna().all():
             raise PlanError("cost_not_recorded")
@@ -191,7 +196,12 @@ class PlanExecutor:
         column = GROUP_COLUMNS[plan.group_by]
         if plan.group_by == "product":
             rows = rows[~rows["is_service_fee"]]
-        keys = rows[column]
+        if plan.group_by == "hour":
+            # §3 "giờ cao điểm" is the start of the busiest whole-hour bucket
+            # (h to before h+1), so 14:35 falls in the 14 bucket.
+            keys = rows["hour"].floordiv(1)
+        else:
+            keys = rows[column]
         rows, keys = rows[keys.notna() & (keys.astype(str) != "")], keys[keys.notna() & (keys.astype(str) != "")]
         return _sales_by_group(plan.measure, rows, keys)
 
@@ -342,6 +352,45 @@ def _stock_on_day(executor: PlanExecutor, plan: QueryPlan) -> int:
     return int(_round_half_up(stock))
 
 
+def _period_days(period: Period) -> list[date]:
+    start, end = date.fromisoformat(period.start), date.fromisoformat(period.end)
+    return [start + timedelta(days=offset) for offset in range((end - start).days + 1)]
+
+
+def _weekday_numbers(filters: list[Any]) -> set[int]:
+    """Vietnamese weekday numbers in a plan filter; thứ 2 = 2 ... thứ 7 = 7, chủ nhật = 8."""
+    for item in filters:
+        if getattr(item, "field", None) == "weekday":
+            words = fold(str(item.value)).split()
+            if {"chu", "nhat"} & set(words) or "cn" in words:
+                return {8}
+            if "cuoi" in words or "tuan" in words and "cuoi" in words:
+                return {7, 8}
+            numbers = {int(word) for word in words if word.isdigit() and 2 <= int(word) <= 8}
+            if numbers:
+                return numbers
+    raise PlanError("weekday_missing")
+
+
+def _apply_having(executor: PlanExecutor, plan: QueryPlan, period: Period, series: pd.Series) -> pd.Series:
+    """Keep the groups whose *other* measure satisfies the threshold ("khách từ 3 đơn").
+
+    The threshold measure differs from the ranking measure ("Khách sộp nhất" ranks by
+    average order value among customers with >= 3 orders), so it is computed separately
+    over the same groups and aligned by key.
+    """
+    having = plan.having
+    if having.measure is None or having.measure == plan.measure:
+        counts = series
+    else:
+        counts = executor.by_group(replace(plan, measure=having.measure, having=None), period)
+    keep = counts.reindex(series.index).fillna(0.0).map(lambda v: COMPARISONS[having.op](float(v), having.value))
+    kept = series[keep]
+    if kept.empty:
+        raise PlanError("no_groups_after_having")
+    return kept
+
+
 def _operate(executor: PlanExecutor, plan: QueryPlan) -> tuple[str, Any]:
     operation, measure = plan.operation, plan.measure
     if measure == "price_change_effect":
@@ -387,8 +436,30 @@ def _operate(executor: PlanExecutor, plan: QueryPlan) -> tuple[str, Any]:
         if not other:
             raise PlanError("change_from_zero")
         return "percent", _round_half_up((current - other) / other * 100, 2)
+    if operation == "average_per_group":
+        # §2 "trung bình mỗi ngày thứ X của kỳ": divide by the number of that weekday
+        # in the period, including days with no order at all — so the divisor is the
+        # calendar, never the count of days that happen to have a sale.
+        if plan.group_by not in ("weekday", "day", "hour"):
+            raise PlanError(f"average_per_group_{plan.group_by}_unsupported")
+        total = executor.value(measure, main, plan.filters, plan) or 0.0
+        days = _period_days(main)
+        if plan.group_by == "weekday":
+            wanted = _weekday_numbers(plan.filters)
+            divisor = sum(1 for day in days if day.isoweekday() + 1 in wanted)
+        elif plan.group_by == "day":
+            divisor = len(days)
+        else:
+            divisor = 24 * len(days)
+        if not divisor:
+            raise PlanError("no_groups")
+        return plan.answer_type, _round_half_up(total / divisor, 0 if measure in MONEY_MEASURES else 2)
     if operation in ("argmax", "argmin", "top_k"):
         series = executor.by_group(plan, main)
+        if plan.having is not None:
+            # "Khách sộp nhất" only considers customers with at least 3 orders (§3),
+            # so the threshold removes groups before the ranking, not after it.
+            series = _apply_having(executor, plan, main, series)
         if plan.measure in MONEY_MEASURES:
             series = series.map(_round_half_up)
         if series.empty:

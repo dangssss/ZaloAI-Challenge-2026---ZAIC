@@ -58,6 +58,64 @@ def find_header_row(df_raw: pd.DataFrame, max_scan: int = 10) -> int:
             best_row = r
     return best_row
 
+def _is_quantity_column(column: Any) -> bool:
+    """True for a column holding how many were sold / received, not how much money."""
+    name = strip_accents(str(column))
+    if any(k in name for k in ("so_luong", "sl_", "sluong", "quy_doi", "quydoi", "sl_ban", "sl_nhap",
+                              "so_luong_le", "quantity", "qty")) or name in ("sl", "soluong"):
+        return True
+    # `gia_1_dv` / `don_gia` carry "dv" but a unit price is money, never a quantity.
+    return False
+
+
+def _numeric_prefix(s: str) -> float:
+    """The number a string starts with, read the Vietnamese way, or 0.0.
+
+    "25,000" and "1.500.000" are thousands separators; "1,5" and "2.75" are
+    decimals.  The rule is the length of the last group: three digits after the
+    separator means thousands, anything else means a decimal part.
+    """
+    match = re.match(r"^([+-]?[\d\s.,]*)", s)
+    if not match:
+        return 0.0
+    num = match.group(1).replace(" ", "")
+    if "," in num and "." in num:
+        num = num.replace(".", "").replace(",", ".") if num.rfind(",") > num.rfind(".") \
+            else num.replace(",", "")
+    elif "," in num:
+        head, _, tail = num.rpartition(",")
+        num = f"{head}.{tail}" if len(tail) != 3 else num.replace(",", "")
+    elif "." in num:
+        parts = num.split(".")
+        if len(parts) > 1 and all(len(part) == 3 for part in parts[1:]):
+            num = "".join(parts)
+    try:
+        return float(num)
+    except ValueError:
+        return 0.0
+
+
+def parse_qty(val: Any) -> float:
+    """Quantity of a sales line: "5 kg", "1 xe 4m3", "2 cuộn 4x50m", 2.5 -> 5, 1, 2, 2.5.
+
+    Money shorthand must NOT apply here.  `parse_numeric` reads a trailing "m"
+    as "triệu" (millions) and "k"/"tr" as thousands, which is right for a price
+    and catastrophic for a quantity: "3 m" of tôn would become 3 000 000 m and
+    poison every base-unit ranking (§3 bán chạy).  A quantity is just the number
+    written in front of its unit.
+    """
+    if val is None or pd.isna(val):
+        return 0.0
+    if isinstance(val, bool):
+        return 0.0
+    if isinstance(val, (int, float)):
+        return float(val)
+    s = str(val).strip().lower()
+    if not s or s in ("nan", "none", "null", "-"):
+        return 0.0
+    return _numeric_prefix(s)
+
+
 def parse_numeric(val: Any) -> float:
     if val is None or pd.isna(val):
         return 0.0
@@ -181,16 +239,178 @@ def canonical_status(status_str: Any) -> str:
     if status_str is None or pd.isna(status_str):
         return "hoàn thành"
     s = normalize_text(status_str).lower()
-    # Check completed first
-    if any(k in s for k in ["hoàn thành", "hoan thanh", "thành công", "thanh cong", "đã xong", "da xong", "đã lấy", "da lay", "đã giao", "da giao", "giao thành công", "giao thanh cong", "đã giao hàng", "đã thanh toán", "da thanh toan"]):
+    # Rulebook §1 recognises three states: cancelled, returned (whole order
+    # dropped) and everything else (counts, including "đang giao").  A shop
+    # that only writes the state in a note column still uses these words.
+    #
+    # The completion phrases are checked FIRST and by whole phrase: "đã hoàn
+    # thành" contains the prefix "đã hoàn", which is also how shops spell a
+    # refund, so a substring test on "đã hoàn" alone would read every finished
+    # order as returned and drop its entire revenue.
+    if any(k in s for k in ["hoàn thành", "hoan thanh", "hoàn tất", "hoan tat",
+                            "thành công", "thanh cong", "đã xong", "da xong",
+                            "giao thành công", "giao thanh cong", "đã giao", "da giao",
+                            "đã lấy hàng", "da lay hang", "đã thanh toán", "da thanh toan"]):
         return "hoàn thành"
-    if any(k in s for k in ["hủy", "huỷ", "cancel", "khách huỷ", "khach huy", "không giao được", "khong giao duoc", "thất bại", "that bai", "bom hàng", "bom hang", "chưa giao", "chua giao"]):
+    if any(k in s for k in ["hủy", "huỷ", "cancel", "khách huỷ", "khach huy", "không giao được", "khong giao duoc", "thất bại", "that bai", "bom hàng", "bom hang"]):
         return "huỷ"
-    if any(k in s for k in ["trả hàng", "tra hang", "hoàn hàng", "hoan hang", "đổi trả", "doi tra", "đã hoàn", "da hoan", "đã trả", "da tra", "khách trả", "hoàn trả", "hoan tra", "trả lại", "tra lai", "trả", "doi_tra"]):
-        return "trả hàng"
-    if any(k in s for k in ["đang giao", "dang giao", "chờ giao", "cho giao", "vận chuyển", "van chuyen", "đang gửi", "dang gui", "đang xử lý", "dang xu ly", "chờ xử lý"]):
+    if any(k in s for k in ["đang giao", "dang giao", "chờ giao", "cho giao", "vận chuyển", "van chuyen",
+                            "đang gửi", "dang gui", "đang xử lý", "dang xu ly", "chờ xử lý", "cho xu ly",
+                            "chưa giao", "chua giao"]):
+        # In delivery is NOT cancelled: §1 "Đơn đang giao vẫn tính".
         return "đang giao"
+    if any(k in s for k in ["trả hàng", "tra hang", "hoàn hàng", "hoan hang", "đổi trả", "doi tra",
+                            "hoàn tiền", "hoan tien", "khách trả", "hoàn trả", "hoan tra", "trả lại", "tra lai",
+                            "khách trả hàng", "returned", "return", "trả"]):
+        return "trả hàng"
     return "hoàn thành"
+
+_CLOCK_RE = re.compile(r"(\d{1,2}):(\d{2})")
+
+def _hour_of_value(value: Any) -> Optional[float]:
+    """Time of day of '14:35', '2025-03-01 14:35:00', a datetime or a time -> 14.583."""
+    if value is None or (isinstance(value, float) and pd.isna(value)):
+        return None
+    if hasattr(value, "hour") and hasattr(value, "minute"):
+        try:
+            return float(value.hour) + float(value.minute) / 60.0
+        except (TypeError, ValueError):
+            return None
+    match = _CLOCK_RE.search(str(value))
+    if not match:
+        return None
+    hour, minute = int(match.group(1)), int(match.group(2))
+    if hour > 23 or minute > 59:
+        return None
+    return hour + minute / 60.0
+
+def _name_key(value: Any) -> str:
+    return strip_accents(value)
+
+
+def _as_bool(value: Any) -> bool:
+    """Truth of a "thuốc kê đơn" flag written as 1 / true / x / có / True."""
+    if value is None or (isinstance(value, float) and pd.isna(value)):
+        return False
+    if isinstance(value, bool):
+        return value
+    if isinstance(value, (int, float)):
+        return float(value) != 0.0
+    return strip_accents(str(value)).strip() in ("1", "true", "co", "x", "yes", "y", "ke_don")
+
+def _pick_table(tables: Dict[str, pd.DataFrame], names: tuple) -> Optional[pd.DataFrame]:
+    """First loaded table whose name matches one of `names`, preferring exact."""
+    for name in names:
+        if name in tables:
+            return tables[name]
+    for name in names:
+        for table_name, frame in tables.items():
+            if table_name.startswith(name):
+                return frame
+    return None
+
+def _first_column(frame: pd.DataFrame, names: tuple) -> Optional[str]:
+    """First column of `frame` matching one of the accent-free `names`."""
+    by_key = {strip_accents(column): column for column in frame.columns}
+    for name in names:
+        if name in by_key:
+            return by_key[name]
+    return None
+
+def _catalog_lookups(sales: pd.DataFrame, catalog: pd.DataFrame, code_col: Optional[str], name_col: Optional[str]):
+    """Build product -> attribute lookups keyed by code (preferred) and by name."""
+    def build(attribute: str):
+        if attribute not in catalog.columns:
+            return None
+        by_code = {}
+        if code_col is not None:
+            for code, value in zip(catalog[code_col], catalog[attribute]):
+                if pd.notna(code) and pd.notna(value):
+                    by_code.setdefault(str(code).strip(), value)
+        by_name = {}
+        if name_col is not None:
+            for name, value in zip(catalog[name_col], catalog[attribute]):
+                if pd.notna(name) and pd.notna(value):
+                    by_name.setdefault(_name_key(name), value)
+        if not by_code and not by_name:
+            return None
+        return {"by_code": by_code, "by_name": by_name}
+    return build
+
+def _bridge_codes_to_names(catalog: Optional[pd.DataFrame], by_code: dict) -> dict:
+    """`{name key: attribute}` bridging a code-only drug list to the product names.
+
+    Institutions split the pharmacy list (code + "Thuốc kê đơn") from the product
+    list (code + name), and the sales lines repeat only the name.  Without this
+    bridge every prescription question is unanswerable.  The two lists do not have
+    to spell the code column the same way (`Mã hàng` vs `Mã SP`), so the catalog's
+    own code column is discovered here rather than passed in.
+    """
+    if catalog is None or not by_code:
+        return {}
+    name_col = _first_column(catalog, ("ten_hang_hoa", "ten_san_pham", "ten_sp", "ten_hang", "san_pham",
+                                       "hang_hoa", "tengoi", "ten_goi", "ten_mat_hang", "mon"))
+    if name_col is None:
+        return {}
+    code_col = _first_column(catalog, ("ma_hang_hoa", "ma_sku", "ma_sp", "sku", "ma_hang", "mahanghoa",
+                                       "ma_hh", "ma_san_pham", "ma_vach_ean"))
+    if code_col is None:
+        return {}
+    bridged: dict = {}
+    for code, name in zip(catalog[code_col], catalog[name_col]):
+        if pd.isna(code) or pd.isna(name):
+            continue
+        value = by_code.get(str(code).strip())
+        if value is not None:
+            bridged.setdefault(_name_key(name), value)
+    return bridged
+
+
+def _prescription_mapping(sales: pd.DataFrame, tables: Dict[str, pd.DataFrame],
+                          catalog: Optional[pd.DataFrame]) -> Optional[dict]:
+    """Product -> "kê đơn" flag, from whichever table of the package records it.
+
+    §6 Nhà thuốc: "Thuốc kê đơn = sản phẩm ghi kê đơn trong danh mục thuốc; mọi sản
+    phẩm còn lại là hàng không kê đơn".  The flag lives in the drug list, never on
+    the sales line, and the drug list is named differently in every package
+    (`DanhSachThuoc`, `BanHang_Thuoc`, `ThongTinThuoc`, ...).  Rather than guess its
+    table name, every table that carries the flag column is considered.
+    """
+    for table in list(tables.values()):
+        if table is None or table is sales:
+            continue
+        flag = _first_column(table, ("thuoc_ke_don", "ke_don", "ban_theo_don", "banthuocdon", "bantheodon",
+                                     "thuoc_ke_toa", "is_prescription", "ke_toa"))
+        if flag is None:
+            continue
+        code_col = _first_column(table, ("ma_hang_hoa", "ma_sku", "ma_sp", "sku", "ma_hang",
+                                         "mahanghoa", "ma_san_pham", "ma_hh"))
+        name_col = _first_column(table, ("ten_hang_hoa", "ten_san_pham", "ten_sp", "ten_hang", "san_pham",
+                                         "hang_hoa", "tengoi", "ten_goi", "ten_mat_hang", "mon"))
+        if code_col is None and name_col is None:
+            continue
+        mapping = _catalog_lookups(sales, table, code_col, name_col)(flag)
+        if mapping is None:
+            continue
+        if not mapping["by_name"] and mapping["by_code"]:
+            # The drug list holds only codes while the sales lines hold only
+            # names: the product list of the same package is the bridge.
+            mapping["by_name"] = _bridge_codes_to_names(catalog, mapping["by_code"])
+        if mapping["by_code"] or mapping["by_name"]:
+            return mapping
+    return None
+
+
+
+def _map_product_attribute(sales: pd.DataFrame, lookup: dict) -> pd.Series:
+    """Attribute of each sales line, joined by product code then by product name."""
+    filled = pd.Series([None] * len(sales), index=sales.index, dtype=object)
+    if lookup["by_code"] and "_product_code" in sales.columns:
+        filled = sales["_product_code"].astype(str).str.strip().map(lookup["by_code"])
+    if lookup["by_name"]:
+        by_name = sales["_product"].map(_name_key).map(lookup["by_name"])
+        filled = filled.where(filled.notna(), by_name)
+    return filled
 
 class BusinessWorkspace:
     def __init__(self, biz_id: str, data_dir: Path):
@@ -203,6 +423,20 @@ class BusinessWorkspace:
         self._load()
 
     def _load(self):
+        """Load the shop, then repair the two columns ingestion cannot infer
+        locally: the order hour (rulebook §2/§3 "giờ tạo đơn") and the product /
+        customer attributes that live outside the sales lines."""
+        self._load_tables()
+        try:
+            self._apply_order_hours()
+        except Exception as exc:
+            self._hour_error = repr(exc)
+        try:
+            self._enrich_sales_columns()
+        except Exception as exc:
+            self._enrich_error = repr(exc)
+
+    def _load_tables(self):
         readme_path = self.dir_path / "README.md"
         if readme_path.exists():
             with open(readme_path, "r", encoding="utf-8", errors="ignore") as f:
@@ -358,22 +592,51 @@ class BusinessWorkspace:
         def clean_money(col_expr):
             return f"(CASE WHEN TRY_CAST({col_expr} AS DOUBLE) IS NOT NULL THEN TRY_CAST({col_expr} AS DOUBLE) ELSE TRY_CAST(REGEXP_REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(CAST({col_expr} AS VARCHAR), 'đ', ''), '₫', ''), '.', ''), ',', ''), '[^0-9-]', '', 'g') AS DOUBLE) END)"
         def clean_qty(col_expr):
-            return f"TRY_CAST(REPLACE(CAST({col_expr} AS VARCHAR), ',', '.') AS DOUBLE)"
+            # Quantity cells are written as "3 m", "2 cuộn 4x50m", "1 xe 4m3", "1,5".
+            # Only the leading number is the quantity; the rest names the unit, and
+            # its digits ("4x50") must not join the number.  The money cleaner is
+            # wrong here: it deletes separators, turning "1,5" into 15.
+            return (f"COALESCE(TRY_CAST({col_expr} AS DOUBLE), TRY_CAST(REGEXP_EXTRACT("
+                    f"REPLACE(CAST({col_expr} AS VARCHAR), ',', '.'), '[0-9]+(?:[.][0-9]+)?') AS DOUBLE))")
 
         oid = pick("don_hang", ["so_ct", "ma_chung_tu", "so_hd", "ma_hoa_don", "mahoadon", "so_phieu", "order_id", "ma_don"], True)
-        ddate = pick("don_hang", ["date", "ngayban", "ngay_lap", "ngaylap", "thoigianlap", "thoi_gian", "ngay", "ngay_ban", "ngay_dat_hang", "ngay_tao"], True)
+        ddate = pick("don_hang", ["thoigianlap", "thoi_gian_lap", "thoi_gian", "ngaylap", "ngay_lap",
+                                 "ngayban", "ngay_ban", "ngay_dat_hang", "ngay_tao", "date", "ngay"], True)
         status = pick("don_hang", ["xu_ly", "trang_thai", "tinh_trang", "tinhtrang", "status", "tinh_trang_don", "trang_thai_don_hang"])
         customer = pick("don_hang", ["ma_khach_mua", "ma_the", "so_kh", "ma_kh", "makhachhang", "khach_hang", "khach", "customer_id", "ten_kh"])
         debt = pick("don_hang", ["con_no", "con_lai", "cong_no", "conphaithu", "no_con", "du_no"])
         total = pick("don_hang", ["thanh_tien", "tong_bill", "tong_cong", "tongthanhtoan", "tong_thanh_toan", "tong_don", "phai_thu", "tong_tien"])
         paid = pick("don_hang", ["khach_tra", "khachdatra", "da_tra", "tien_da_tra", "thanh_toan", "da_thu"])
-        channel = pick("don_hang", ["loai_ban", "kenh_ban", "kenhbandon", "kenh", "loai_don", "nguon_don"])
+        # "ban_qua" is the channel the owner notebooks write ("bán qua" = sold through),
+        # so a shop with only that column still has channel revenue (§1).
+        channel = pick("don_hang", ["loai_ban", "ban_qua", "kenh_ban", "kenhbandon", "kenhbanhang", "kenh",
+                                    "loai_don", "nguon_don"])
         payment_method = pick("don_hang", ["tra_bang", "hinh_thuc_thanh_toan", "hinh_thuc_tt", "phuong_thuc_tt", "phuongthuctt", "phuong_thuc_thanh_toan", "pttt"])
+        # §3 "Nhân viên bán giỏi nhất" and "Nhân viên chăm chỉ nhất" need the
+        # seller written on the order header.
+        seller = pick("don_hang", ["ma_nhan_vien", "manhanvien", "nhan_vien_ban", "nhan_vien", "ma_nv_ban",
+                                   "ma_nv", "id_nv", "nguoi_ban", "nhanvien", "staff", "seller", "thu_ngan"])
 
         detail_oid = pick("chi_tiet_don", ["ma_bill", "ma_don", "ma_hoa_don", "mahoadon", "ma_chung_tu", "ma_don_hang", "so_ct", "ma_giao_dich"], True)
         product_id = pick("chi_tiet_don", ["ma_hang_ban", "ma_hhoa", "id_sp", "ma_hang", "mahanghoa", "ma_san_pham", "ma_mat_hang", "sku"])
-        qty = pick("chi_tiet_don", ["sl_quy_doi", "slquydoi", "so_luong_quy_doi", "sl", "so_luong", "soluong", "slg", "so_luong_san_pham"], True)
-        base_qty_col = pick("chi_tiet_don", ["quy_ra_dv_le", "so_luong_le", "sl_quy_doi", "slquydoi"])
+        # §10: `_qty` is how many of the unit actually sold, `_base_qty` the same
+        # amount converted to the base unit.  Reading the *converted* column into
+        # `_qty` makes every "bán được bao nhiêu hộp" wrong, so the sold unit wins.
+        qty = pick("chi_tiet_don", ["sl", "so_luong", "soluong", "slg", "so_luong_san_pham",
+                                    "sl_quy_doi", "slquydoi", "so_luong_quy_doi"], True)
+        unit_col = pick("chi_tiet_don", ["don_vi_tinh", "donvitinh", "dvi", "don_vi", "dvt"])
+        base_qty_col = pick("chi_tiet_don", ["quy_ra_dv_le", "so_luong_le", "sl_quy_doi", "slquydoi", "so_luong_quy_doi"])
+        # §2/§3: the clock that defines ca sáng / ca chiều and the peak hour lives
+        # on the order header, so it is read from the header's `__hour_*` column.
+        hour_cols = [c for c in self.tables.get("don_hang", pd.DataFrame()).columns
+                     if str(c).startswith("__hour_") and self.tables["don_hang"][c].notna().sum() > 0]
+        if hour_cols:
+            hd_df = self.tables["don_hang"]
+            varied = [c for c in hour_cols if hd_df[c].nunique() > 1]
+            preferred = [c for c in varied if str(c).endswith(f"_{ddate}")]
+            hour_col = (preferred or varied or hour_cols)[0]
+        else:
+            hour_col = None
         price = pick("chi_tiet_don", ["gia_1_dv", "don_gia_d", "giadonvi", "gia_don_vi", "don_gia", "gia_ban", "gia", "gia_niem_yet", "gia_san_pham"])
         amount = pick("chi_tiet_don", ["tien_ban", "cong", "ttien", "trigia", "thanh_tien", "tri_gia", "amount", "tong_tien"])
         cost = pick("chi_tiet_don", ["gia_von_luc_ban", "giavonlucban", "gia_von", "tien_von"])
@@ -400,13 +663,16 @@ class BusinessWorkspace:
         pm_expr = f"CAST(d.{qi(payment_method)} AS VARCHAR)" if payment_method else "''"
 
         amount_expr = clean_money(f"c.{qi(amount)}") if amount else (f"{clean_qty(f'c.{qi(qty)}')} * {clean_money(f'c.{qi(price)}')}" if price else "0.0")
-        qty_expr = clean_money(f"c.{qi(qty)}")
+        qty_expr = clean_qty(f"c.{qi(qty)}")
         price_expr = clean_money(f"c.{qi(price)}") if price else "0.0"
         cost_expr = clean_money(f"c.{qi(cost)}") if cost else "0.0"
         debt_expr = clean_money(f"d.{qi(debt)}") if debt else "0.0"
         order_total_expr = clean_money(f"d.{qi(total)}") if total else amount_expr
         paid_expr = clean_money(f"d.{qi(paid)}") if paid else "0.0"
-        base_qty_expr = clean_money(f"c.{qi(base_qty_col)}") if base_qty_col else qty_expr
+        base_qty_expr = clean_qty(f"c.{qi(base_qty_col)}") if base_qty_col else qty_expr
+        # No clock recorded stays NULL, never a fabricated noon (§2/§7).
+        hour_expr = f"TRY_CAST(d.{qi(hour_col)} AS DOUBLE)" if hour_col else "NULL"
+        unit_expr = f"CAST(c.{qi(unit_col)} AS VARCHAR)" if unit_col else "''"
 
         sql = f"""
         CREATE OR REPLACE VIEW sales AS
@@ -414,7 +680,7 @@ class BusinessWorkspace:
         SELECT
           CAST(d.{qi(oid)} AS VARCHAR) AS _order_id,
           CAST(d.{qi(ddate)} AS VARCHAR) AS _order_date,
-          12 AS _order_hour,
+          {hour_expr} AS _order_hour,
           CASE WHEN {status_expr} LIKE '%hủy%' OR {status_expr} LIKE '%huỷ%' OR {status_expr} LIKE '%cancel%' THEN 'huỷ'
                WHEN {status_expr} LIKE '%trả%' OR {status_expr} LIKE '%return%' THEN 'trả hàng' ELSE 'hoàn thành' END AS _status,
           NOT ({status_expr} LIKE '%hủy%' OR {status_expr} LIKE '%huỷ%' OR {status_expr} LIKE '%cancel%' OR {status_expr} LIKE '%trả%' OR {status_expr} LIKE '%return%') AS _is_valid_order,
@@ -427,10 +693,12 @@ class BusinessWorkspace:
           {debt_expr} AS _debt,
           {pm_expr} AS _payment_method,
           {channel_expr} AS _channel,
+          {f"CAST(d.{qi(seller)} AS VARCHAR)" if seller else "''"} AS _seller,
           {cat_expr} AS _category,
           {k_group_expr} AS _customer_group,
           {order_total_expr} AS _order_total,
-          {paid_expr} AS _paid
+          {paid_expr} AS _paid,
+          {unit_expr} AS _unit
         FROM don_hang d JOIN dedup_ct c ON CAST(d.{qi(oid)} AS VARCHAR)=CAST(c.{qi(detail_oid)} AS VARCHAR)
         {join_product} {join_customer}
         """
@@ -528,17 +796,26 @@ class BusinessWorkspace:
         def clean_money(col_expr):
             return f"(CASE WHEN TRY_CAST({col_expr} AS DOUBLE) IS NOT NULL THEN TRY_CAST({col_expr} AS DOUBLE) ELSE TRY_CAST(REGEXP_REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(CAST({col_expr} AS VARCHAR), 'đ', ''), '₫', ''), '.', ''), ',', ''), '[^0-9-]', '', 'g') AS DOUBLE) END)"
         def clean_qty(col_expr):
-            return f"TRY_CAST(REPLACE(CAST({col_expr} AS VARCHAR), ',', '.') AS DOUBLE)"
+            # Quantity cells are written as "3 m", "2 cuộn 4x50m", "1 xe 4m3", "1,5".
+            # Only the leading number is the quantity; the rest names the unit, and
+            # its digits ("4x50") must not join the number.  The money cleaner is
+            # wrong here: it deletes separators, turning "1,5" into 15.
+            return (f"COALESCE(TRY_CAST({col_expr} AS DOUBLE), TRY_CAST(REGEXP_EXTRACT("
+                    f"REPLACE(CAST({col_expr} AS VARCHAR), ',', '.'), '[0-9]+(?:[.][0-9]+)?') AS DOUBLE))")
 
         amount_expr = clean_money(f"ct.{qi(amount)}") if amount else (f"{clean_qty(f'ct.{qi(qty)}')} * {clean_money(f'ct.{qi(price)}')}" if price else "0.0")
-        qty_expr = clean_money(f"ct.{qi(qty)}")
+        qty_expr = clean_qty(f"ct.{qi(qty)}")
         price_expr = clean_money(f"ct.{qi(price)}") if price else "0.0"
         cost_expr = clean_money(f"ct.{qi(cost)}") if cost else "0.0"
         debt_expr = clean_money(f"hd.{qi(debt)}") if debt else "0.0"
         order_total_expr = clean_money(f"hd.{qi(total)}") if total else amount_expr
         paid_expr = clean_money(f"hd.{qi(paid)}") if paid else "0.0"
-        base_qty_expr = clean_money(f"ct.{qi(base_qty)}") if base_qty else qty_expr
-        hour_expr = f"TRY_CAST(hd.{qi(hour_col)} AS DOUBLE)" if hour_col else "12.0"
+        base_qty_expr = clean_qty(f"ct.{qi(base_qty)}") if base_qty else qty_expr
+        # No recorded clock stays NULL, never a fabricated noon: §2 defines the
+        # shifts by "giờ tạo đơn" and §7 makes a shop that records no hour
+        # unanswerable, whereas a constant noon would answer every shift question
+        # with a wrong number.
+        hour_expr = f"TRY_CAST(hd.{qi(hour_col)} AS DOUBLE)" if hour_col else "NULL"
         active_expr = f"CAST(th.{qi(th_act)} AS VARCHAR)" if join_thuoc and th_act else "NULL"
         unit_expr = f"CAST(ct.{qi(unit_col)} AS VARCHAR)" if unit_col else "''"
         sp_cat = pick(sp_table, ["nhom_hang3_cap", "nhom_hang_3_cap", "nhom_hang", "danh_muc", "nhom", "loai_hang", "danhmuc", "category", "phan_loai"]) if sp_table else None
@@ -598,6 +875,12 @@ class BusinessWorkspace:
 
         # Auto-parse currency and numeric strings into floats for analytical queries
         for col in df.columns:
+            # `__hour_*` holds the time-of-day lifted off a datetime column.  It
+            # must never be re-parsed as a date: on the second registration pass
+            # (a sheet filed under two table names) the value "6.0" has no date
+            # pattern, so re-parsing replaced the real hour with NULL.
+            if str(col).startswith("__hour_"):
+                continue
             if col in text_cols or any(k in col for k in ["ten_", "san_pham", "noi_dung", "mat_hang"]):
                 continue
             if any(k in col for k in ['don_gia', 'gia_ban', 'gia_von', 'gia_tri', 'tien', 'doanh_thu', 'chi_phi', 'cong_no', 'so_no', 'tien_no', 'so_luong', 'chiet_khau', 'tong', 'amount']) or col in ['gia', 'sl', 'sl_ban', 'sl_nhap', 'tong', 'amount']:
@@ -614,14 +897,24 @@ class BusinessWorkspace:
                                 break
                         if is_numeric_col:
                             try:
-                                df[col] = df[col].apply(parse_numeric)
+                                # A quantity column is never money shorthand: "3 m"
+                                # is three metres, not three million ("m" = triệu).
+                                parser = parse_qty if _is_quantity_column(col) else parse_numeric
+                                df[col] = df[col].apply(parser)
                             except Exception:
                                 pass
             elif (any(k in col for k in ['gio_tao_don', 'thoi_gian_tao', 'ngay_hd', 'ngay_dat', 'ngay_lap', 'ngay_ban', 'ngay_mua', 'ngay_tao', 'ngay_thang', 'ngay']) or ("ngay" in col and not any(x in col for x in ["sinh", "han", "hsd"])) or col in ["date", "thoi_gian"]):
                 try:
                     parsed = df.apply(lambda row: parse_date_str(row[col], default_year=self._infer_year(row.get("_source_year")) or self._infer_year(row.get("_sheet")) or 2025), axis=1)
                     # Preserve hour before the date-only canonicalization below.
-                    df[f"__hour_{col}"] = parsed.apply(lambda pair: pair[1])
+                    # One sheet can be registered under several table names; the
+                    # second pass sees the already date-only value, so the hour
+                    # found in the first pass must win over the NULL of the next.
+                    hours = parsed.apply(lambda pair: pair[1])
+                    hidden_hour = f"__hour_{col}"
+                    if hidden_hour in df.columns:
+                        hours = hours.where(hours.notna(), df[hidden_hour])
+                    df[hidden_hour] = hours
                     df[col] = parsed.apply(lambda pair: pair[0] if pair[0] else None)
                 except Exception:
                     pass
@@ -686,7 +979,8 @@ class BusinessWorkspace:
                 time_col = c
             elif any(k in c for k in ["trang_thai", "tinh_trang", "status", "tinh_trang_don", "ket_qua", "ghi_chu_tt", "ghi_chu_trang_thai", "trang_thai_don"]) and not status_col:
                 status_col = c
-            elif (any(k in c for k in ["khach_hang_ten", "ten_khach", "khach_hang", "ma_khach", "doi_tac"]) or c in ["khach", "sdt"]) and not cust_col:
+            elif (any(k in c for k in ["khach_hang_ten", "ten_khach", "ten_khach_hang", "khach_hang", "ma_khach",
+                                       "ten_kh", "tenkh", "tenkhach", "khachhang", "doi_tac"]) or c in ["khach", "sdt"]) and not cust_col:
                 cust_col = c
             elif (any(k in c for k in ["hang_ban", "hang_hoa", "san_pham", "mat_hang", "ten_hang", "ten_sp", "noi_dung", "mon", "tengoi", "ten_mon"]) or c in ["hang", "sp", "item", "product"]) and not prod_col:
                 prod_col = c
@@ -746,6 +1040,14 @@ class BusinessWorkspace:
                         return float(v.hour) + float(v.minute) / 60.0
                     return parse_date_str(v, default_year=2025)[1]
                 t_hours = df[time_col].apply(get_h)
+                # A datetime column ("Giờ tạo đơn" = '2025-03-01 06:02:07') is
+                # reduced to its date when the table is parsed, so by here the
+                # time of day only survives in `__hour_<column>`.  Using the
+                # reduced value would make every such shop look like it sells
+                # only at 00:00.
+                hidden_time = f"__hour_{time_col}"
+                if hidden_time in df.columns:
+                    t_hours = t_hours.where(t_hours.notna(), pd.to_numeric(df[hidden_time], errors="coerce"))
                 has_t = t_hours.notna() & ((t_hours > 0) | (df["_order_hour"].isna()) | (df["_order_hour"] == 0.0))
                 df.loc[has_t, "_order_hour"] = t_hours[has_t]
         else:
@@ -762,19 +1064,21 @@ class BusinessWorkspace:
         df["_seller"] = df[seller_col].astype(str) if seller_col else ""
 
         if id_col:
-            cancelled_orders = set(df[df["_status"].isin(["huỷ", "trả hàng", "đang giao"])][id_col].dropna().unique())
-            completed_orders = set(df[df["_status"] == "hoàn thành"][id_col].dropna().unique())
-            df["_is_valid_order"] = df[id_col].isin(completed_orders) & ~df[id_col].isin(cancelled_orders)
+            # Rulebook §1: an order counts unless it is cancelled or returned.
+            # Orders in delivery ("đang giao", "chờ giao") are NOT cancelled and
+            # do count, so they must not enter the drop set.
+            dropped_orders = set(df[df["_status"].isin(["huỷ", "trả hàng"])][id_col].dropna().unique())
+            df["_is_valid_order"] = ~df[id_col].isin(dropped_orders)
             df["_is_cancelled"] = df[id_col].isin(set(df[df["_status"] == "huỷ"][id_col].dropna().unique()))
             df["_is_returned"] = df[id_col].isin(set(df[df["_status"] == "trả hàng"][id_col].dropna().unique()))
             df["_order_id"] = df[id_col].astype(str)
         else:
-            df["_is_valid_order"] = (df["_status"] == "hoàn thành")
+            df["_is_valid_order"] = ~df["_status"].isin(["huỷ", "trả hàng"])
             df["_is_cancelled"] = (df["_status"] == "huỷ")
             df["_is_returned"] = (df["_status"] == "trả hàng")
             df["_order_id"] = [f"ORD_{i}" for i in range(len(df))]
 
-        df["_qty"] = df[qty_col].apply(parse_numeric) if qty_col else 1.0
+        df["_qty"] = df[qty_col].apply(parse_qty) if qty_col else 1.0
         df["_price"] = df[price_col].apply(parse_numeric) if price_col else 0.0
         if amount_col:
             df["_amount"] = df[amount_col].apply(parse_numeric)
@@ -786,13 +1090,13 @@ class BusinessWorkspace:
         df["_customer"] = df[cust_col].apply(normalize_text) if cust_col else "Khách lẻ"
         df["_unit"] = df["don_vi_tinh"].apply(normalize_text) if "don_vi_tinh" in df.columns else (df["donvi"].apply(normalize_text) if "donvi" in df.columns else "")
         if "sl_dv_co_ban" in df.columns:
-            df["_base_qty"] = df["sl_dv_co_ban"].apply(parse_numeric)
+            df["_base_qty"] = df["sl_dv_co_ban"].apply(parse_qty)
         elif "slquydoi" in df.columns:
-            df["_base_qty"] = df["slquydoi"].apply(parse_numeric)
+            df["_base_qty"] = df["slquydoi"].apply(parse_qty)
         elif "quy_ra_dv_le" in df.columns:
-            df["_base_qty"] = df["quy_ra_dv_le"].apply(parse_numeric)
+            df["_base_qty"] = df["quy_ra_dv_le"].apply(parse_qty)
         elif "quy_doi" in df.columns:
-            df["_base_qty"] = df["quy_doi"].apply(parse_numeric)
+            df["_base_qty"] = df["quy_doi"].apply(parse_qty)
         else:
             df["_base_qty"] = df["_qty"]
 
@@ -822,6 +1126,189 @@ class BusinessWorkspace:
         except Exception:
             pass
 
+    # ------------------------------------------------------------------ repairs
+    # Two columns cannot be derived from the sales lines alone, so the loaders
+    # above leave them wrong or absent.  Rulebook §2/§3 need them:
+    #
+    #  * `_order_hour` -- "giờ tạo đơn", the basis of ca sáng / ca chiều and of
+    #    Giờ cao điểm.  Some shops keep the time on the payment voucher instead
+    #    of the order header, some ship a datetime column that the loader turned
+    #    into a date, and the synthetic loaders hardcode noon.
+    #  * `_category`, `_customer_group`, `_channel`, `_payment_method`,
+    #    `_active_ingredient` -- attributes of the product / customer lists, not
+    #    of the sales line, so a shop whose sales file does not repeat them ends
+    #    up with no way to answer a group question at all.
+    ORDER_TIME_COLUMNS = (
+        "gio_tao_don", "thoi_gian_lap", "thoigianlap", "thoi_gian_tao", "gio_ban",
+        "gio_lap", "gio_hd", "gio_dat", "thoi_gian", "thoi_diem", "ngay_gio",
+    )
+    # Substrings that mean "this column holds a clock" once accents are removed.
+    ORDER_TIME_NAMES = (
+        "thoigian", "thoi_gian", "thoidiem", "thoi_diem", "ngaygio", "ngay_gio",
+        "gio", "ngay",
+    )
+    # A column naming the *creation* moment outranks payment / return stamps.
+    ORDER_TIME_PREFERRED = ("thoigianlap", "thoi_gian_lap", "ngaylap", "ngay_lap",
+                            "thoigiantao", "thoi_gian_tao", "giothanhtoan", "ngayban", "ngay_ban")
+    ORDER_ID_COLUMNS = (
+        "mahoadon", "ma_hoa_don", "mahoadon_", "ma_hd", "so_hd", "ma_don_hang",
+        "madonhang", "ma_don", "madon", "ma_bill", "ma_chung_tu", "ma_giao_dich",
+        "order_id", "ma_phieu_thu", "ma_phieu",
+    )
+
+    def _apply_order_hours(self):
+        """Recover `_order_hour` when ingestion could only leave one constant.
+
+        Three loaders produce `_order_hour`: the POS unifier (which hardcodes
+        noon), the header+detail unifier (which reads `__hour_<date column>`)
+        and the generic sales standardiser.  Whichever ran, a shop that records
+        its order time in a *separate* column keeps it on the order header, not
+        on the sales line.  Rulebook §2 defines ca sáng/ca chiều by "giờ tạo
+        đơn" and §3 asks for the peak hour, so a constant 12 makes every such
+        question either wrong or silently answerable as "cả ngày".
+        """
+        sales = self.tables.get("sales")
+        if sales is None or "_order_hour" not in sales.columns or "_order_id" not in sales.columns:
+            return
+        hours = pd.to_numeric(sales["_order_hour"], errors="coerce")
+        # Hour 0 is what a date-only column yields once pandas parses it as a
+        # timestamp: it is "no hour recorded", not a sale at midnight.  Leaving it
+        # as 0 would both hide a better source and drop the line from every shift.
+        hours = hours.where(hours > 0)
+        if hours.nunique(dropna=True) > 1:
+            return  # per-line hours already survived ingestion; trust them
+        recovered = self._order_hour_by_order()
+        keys = sales["_order_id"].astype(str).str.strip()
+        mapped = keys.map(recovered) if recovered is not None and not recovered.empty else pd.Series(dtype=float)
+        # No clock anywhere in the package: keep NULL, never a fabricated noon.
+        # Rulebook §7 makes "shop does not record the hour" unanswerable, and a
+        # constant makes ca sáng look like the whole month and ca chiều like zero.
+        self.tables["sales"]["_order_hour"] = mapped.where(mapped.notna(), hours) if mapped.notna().any() else hours
+        try:
+            self.duckdb_conn.register("sales", self.tables["sales"])
+        except Exception:
+            pass
+
+    def _order_hour_by_order(self) -> pd.Series:
+        """Earliest recorded clock of each order, taken from outside `sales`.
+
+        Priority: a column that names the moment the order was created, then the
+        hidden `__hour_*` values, then any other clock on the package (payment
+        and return stamps).  A payment stamp is not the creation hour, but it is
+        the same working day and a far better proxy than a hardcoded noon.
+        """
+        buckets: Dict[int, pd.Series] = {}
+        for table_name, frame in self.tables.items():
+            if table_name == "sales" or table_name.startswith("sales_"):
+                continue
+            lowered = {strip_accents(c): c for c in frame.columns}
+            id_col = next((lowered[k] for k in self.ORDER_ID_COLUMNS if k in lowered), None)
+            if id_col is None or id_col not in frame.columns:
+                continue
+            keys = frame[id_col].astype(str).str.strip()
+            usable_key = (keys != "") & (keys.str.lower() != "nan") & (keys.str.lower() != "none")
+            for column in frame.columns:
+                name = strip_accents(column)
+                if name == id_col:
+                    continue
+                if name.startswith("__hour_"):
+                    found = pd.to_numeric(frame[column], errors="coerce")
+                    found = found.where((found > 0) & (found < 24))
+                elif any(k in name for k in self.ORDER_TIME_NAMES):
+                    found = frame[column].map(_hour_of_value)
+                else:
+                    continue
+                real = found.dropna()
+                if real.empty or real.nunique() <= 1:
+                    continue
+                valid = found.notna() & usable_key
+                if not valid.any():
+                    continue
+                series = found[valid].groupby(keys[valid]).min()
+                rank = 0 if any(k in name for k in self.ORDER_TIME_PREFERRED) else 1
+                bucket = buckets.get(rank)
+                buckets[rank] = series if bucket is None else bucket.where(bucket.notna(), series)
+        if not buckets:
+            return pd.Series(dtype=float)
+        merged = buckets[min(buckets)]
+        for rank in sorted(buckets):
+            if rank != min(buckets):
+                merged = merged.where(merged.notna(), buckets[rank])
+        return merged
+
+    def _enrich_sales_columns(self):
+        """Copy product / customer attributes onto the sales lines when missing.
+
+        Rulebook §3 ranks by "nhóm hàng", §1 splits revenue by "nhóm khách",
+        "hình thức thanh toán" and "kênh bán", and §6 asks about "hoạt chất".
+        Shops whose sales export does not repeat the attribute still record it in
+        their product / customer list, so it is joined back by code or name.
+        """
+        sales = self.tables.get("sales")
+        if sales is None or "_product" not in sales.columns:
+            return
+        catalog = _pick_table(self.tables, ("danh_sach_hang_hoa", "danhsachsanpham", "banhang_hanghoa",
+                                            "san_pham", "danh_muc_hang", "danhmuchang", "danhmuc"))
+        if catalog is None:
+            return
+        code_col = _first_column(catalog, ("ma_hang_hoa", "ma_sku", "ma_sp", "sku", "ma_san_pham", "mahanghoa", "ma_hh", "ma_hang", "ma_vach_ean"))
+        name_col = _first_column(catalog, ("ten_hang_hoa", "ten_san_pham", "ten_sp", "mon", "ten_hang", "san_pham", "hang_hoa", "tengoi", "ten_goi", "ten_mat_hang"))
+        if name_col is None and code_col is None:
+            return
+        lookups = _catalog_lookups(sales, catalog, code_col, name_col)
+        for target, candidates in (
+            ("_category", ("nhom_hang_hoa", "nhom_hang", "loai_hang", "loai_hang_hoa", "loai_san_pham", "danhmuc", "nhom", "danh_muc", "phan_loai")),
+            ("_active_ingredient", ("hoat_chat", "thanhphanchinh", "thanh_phan_chinh")),
+        ):
+            current = sales[target] if target in sales.columns else None
+            if current is not None and (current.fillna("").astype(str).str.strip() != "").any():
+                continue  # the sales file already carries it
+            source = _first_column(catalog, candidates)
+            if source is None:
+                continue
+            mapping = lookups(source)
+            if mapping is None:
+                continue
+            filled = _map_product_attribute(sales, mapping)
+            if filled.notna().any():
+                sales[target] = filled.fillna("").astype(str).str.strip()
+        # §6 Nhà thuốc: "Thuốc kê đơn = sản phẩm ghi kê đơn trong danh mục thuốc;
+        # mọi sản phẩm còn lại là hàng không kê đơn".  The flag lives in the
+        # pharmacy list, never on the sales line, so the share questions can only
+        # be answered once it is joined back.
+        if "_is_prescription" not in sales.columns:
+            mapping = _prescription_mapping(sales, self.tables, catalog)
+            if mapping is not None:
+                filled = _map_product_attribute(sales, mapping)
+                if filled.notna().any():
+                    sales["_is_prescription"] = filled.map(_as_bool)
+        if "_customer_group" in sales.columns:
+            current = sales["_customer_group"]
+            if not (current.fillna("").astype(str).str.strip() != "").any():
+                customers = _pick_table(self.tables, ("danhsachkhachhang", "khach_hang", "danh_sach_khach_hang",
+                                                       "banhang_khachhang", "khachhang"))
+                if customers is not None:
+                    group_col = _first_column(customers, ("nhom_khach", "nhom_khach_hang", "loai_hinh_khach", "loai_khach",
+                                                          "hang_khach", "nhom", "phan_loai", "hang"))
+                    code_c = _first_column(customers, ("ma_khach_hang", "makhachhang", "ma_khach", "ma_kh", "customer_id"))
+                    name_c = _first_column(customers, ("ten_khach_hang", "khach_hang_ten", "ten_khach", "ten_kh", "tengoi", "khach_lesi"))
+                    if group_col is not None:
+                        by_code = {str(k).strip(): v for k, v in zip(customers[code_c], customers[group_col])} if code_c else {}
+                        by_name = {_name_key(k): v for k, v in zip(customers[name_c], customers[group_col])} if name_c else {}
+                        filled = pd.Series([None] * len(sales), index=sales.index, dtype=object)
+                        if by_code and "_customer_id" in sales.columns:
+                            filled = sales["_customer_id"].astype(str).str.strip().map(by_code)
+                        if by_name and "_customer" in sales.columns:
+                            by_name_filled = sales["_customer"].map(_name_key).map(by_name)
+                            filled = filled.where(filled.notna(), by_name_filled)
+                        if filled.notna().any():
+                            sales["_customer_group"] = filled.fillna("").astype(str).str.strip()
+        self.tables["sales"] = sales
+        try:
+            self.duckdb_conn.register("sales", sales)
+        except Exception:
+            pass
+
     def _load_sqlite(self, db_path: Path):
         import sqlite3
         conn = sqlite3.connect(db_path)
@@ -841,6 +1328,16 @@ class BusinessWorkspace:
         conn.close()
 
         if "don_hang" in self.tables and "chi_tiet_don" in self.tables:
+            # The generic POS unifier is the preferred path: it knows §10 unit
+            # conversion (`_base_qty`), the seller column and the "giờ tạo đơn"
+            # clock.  The hardcoded view below stays only as a fallback for a
+            # package whose header names the generic picker cannot resolve.
+            try:
+                self._unify_csv_pos()
+                self.tables["sales_canonical"] = self.tables["sales"]
+                return
+            except Exception as e:
+                self._join_error = repr(e)
             sql_unify = """
             CREATE OR REPLACE VIEW sales AS
             WITH dedup_ct AS (

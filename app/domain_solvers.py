@@ -493,7 +493,7 @@ class PharmacySolver:
                 return "table", {"columns": ["khach_hang", "so_tien_no"], "rows": sorted_debts}, 0.95, "Top khách nợ"
 
             # 12. Prescription medicine revenue / ratio
-            if any(k in q_clean for k in ["thuoc_ke_don", "ko_ke_don", "khong_ke_don"]):
+            if re.search(r"\bke (?:don|toa)\b", q_clean):
                 m_mth = re.search(r"(\d{1,2})[/.-](\d{2,4})", question) or re.search(r"tháng\s*(\d{1,2})\s*năm\s*(\d{4})", question.lower())
                 mth_str = as_of[:7]
                 if m_mth:
@@ -502,7 +502,14 @@ class PharmacySolver:
                     if y < 100: y += 2000
                     mth_str = f"{y:04d}-{m:02d}"
 
-                is_ke_don = not any(k in q_clean for k in ["ko_ke_don", "khong_ke_don"])
+                # §6: "mọi sản phẩm còn lại là hàng không kê đơn".  The question
+                # writes the negation with spaces once accents are stripped
+                # ("hàng không kê đơn" -> "hang khong ke don"), so every spelling
+                # has to be matched as words, not as the underscore-joined form.
+                non_rx = re.search(r"\b(?:khong|ko|k|hok|hong|chua|tru)\b[^.]{0,20}\bke don\b", q_clean) \
+                    or re.search(r"\bkhong ke (?:don|toa)\b|\bko ke don\b|\btru thuoc ke don\b", q_clean) \
+                    or "con lai" in q_clean
+                is_ke_don = not non_rx
                 val_kd = 1 if is_ke_don else 0
 
                 if "%" in question or any(k in q_clean for k in ["chiem_bao_nhieu", "ti_le", "ty_le", "phan_tram"]):
