@@ -57,8 +57,10 @@ LOYALTY = re.compile(r"(\d+)\s*don")
 LOYALTY_WHOLE = re.compile(r"so khach|khach da mua|khach co mua|so nguoi|khach hang da mua")
 PRESCRIPTION = re.compile(r"ke don")
 # The denominator has to be named: a share of *revenue*, not of anything else (§1/§3).
+# A bare "%" is not enough — a price-window question also asks "bao nhiêu %", and a
+# quantity change read as a category share is a wrong answer, not a missing one.
 WHOLE_WORDS = re.compile(r"doanh thu|dthu|doanh so|revenue|tong tien ban|tien ban|"
-                         r"\b(?:bang|chiem)\s+(?:bao nhieu|may|bn)\s*(?:phan tram|%)?")
+                         r"tong thu|thu nhap")
 
 DIMENSIONS = ("category", "active_ingredient", "channel", "payment", "customer_group")
 
@@ -73,8 +75,10 @@ def family(question: str) -> Optional[str]:
     q = _q(question)
     if not SHARE_WORDS.search(q):
         return None
-    if CHANGE_WORDS.search(q) or re.search(r"\bhuy\b|huyr|bij huy|don bi", q):
-        return None  # a change or a cancel rate, not a share
+    if CHANGE_WORDS.search(q) or PRICE_CHANGE.search(q):
+        return None  # a change or a price-window question, not a share
+    if re.search(r"\bhuy\b|huyr|bij huy|don bi", q):
+        return None  # a cancel rate, not a share
     if PRESCRIPTION.search(q):
         return "prescription"
     if LOYALTY.search(q) and LOYALTY_WHOLE.search(q):
@@ -122,9 +126,19 @@ def _exact_hits(question: str, values: list[str]) -> list[str]:
 
 
 def _folded_hits(question: str, values: list[str]) -> list[str]:
-    """Labels whose every word the question has, accent-folded (a question typed without marks)."""
-    words = frozenset(fold_tokens(repair_telex(question)))
-    hits = [v for v in values if _tokens(v) and _tokens(v) <= words]
+    """Labels the question writes as consecutive words, accent-folded.
+
+    The words have to be adjacent. Matching them anywhere in the sentence would read
+    "giá ... vỉ" (a price, a blister) as the category "gia vị", so a label counts only
+    where the question spells it in one run of words (§3: the group's exact name).
+    """
+    words = fold_tokens(repair_telex(question))
+    hits = []
+    for value in values:
+        tokens = fold_tokens(value)
+        span = len(tokens)
+        if span and any(words[i:i + span] == tokens for i in range(len(words) - span + 1)):
+            hits.append(value)
     return _most_specific(hits)
 
 

@@ -317,19 +317,29 @@ def repair_telex(text: str, accents: bool = True) -> str:
 
 
 def resolve_period(engine: Any, text: str, as_of_date: str) -> Period:
-    """Period of a span copied from the question; raises when it cannot be read."""
-    text = repair_telex(text)
-    timed = re.sub(r"\b([Tt])h(?=\s+(?:này|nay|trước|truoc|ni)\b)", "tháng", text)
-    # "từ nay / từ hôm nay đến hết X" starts today.
-    today = date.fromisoformat(as_of_date).strftime("%d/%m/%Y")
-    timed = re.sub(r"\b(?:từ|tu)\s+(?:hôm nay|hom nay|nay|bây giờ|bay gio)\b", f"từ {today}", timed, flags=re.I)
+    """Period of a span copied from the question; raises when it cannot be read.
+
+    The question is read in two spellings, because the temporal engine matches whole
+    keywords: a repaired word is accented ("tuần trước") for a question that already
+    had marks, and plain ("tuan truoc") for one typed without them. Repairing only one
+    way leaves a mixed phrase ("tuan trước") that matches neither.
+    """
+    timed = _timed_text(repair_telex(text, accents=True), as_of_date)
     if re.search(r"(?:tu|từ)?\s*đầu tháng (?:này|nay|ni)|dau thang (?:nay|ni)", fold(timed) + " " + timed.lower()):
         return _month_to_date(as_of_date)
-    scope = engine.resolve(timed, as_of_date)
-    start, end = str(scope.start_date), str(scope.end_date)
-    if not scope.start_date or start <= UNRESOLVED_START:
-        raise PlanError("period_unresolved")
-    return Period(start, end, scope.prev_start_date, scope.prev_end_date)
+    for candidate in (timed, _timed_text(repair_telex(text, accents=False), as_of_date)):
+        scope = engine.resolve(candidate, as_of_date)
+        start = str(scope.start_date or "")
+        if start and start > UNRESOLVED_START:
+            return Period(start, str(scope.end_date), scope.prev_start_date, scope.prev_end_date)
+    raise PlanError("period_unresolved")
+
+
+def _timed_text(text: str, as_of_date: str) -> str:
+    """A question with its month shorthands and "từ hôm nay" written out."""
+    timed = re.sub(r"\b([Tt])h(?=\s+(?:này|nay|trước|truoc|ni)\b)", "tháng", text)
+    today = date.fromisoformat(as_of_date).strftime("%d/%m/%Y")
+    return re.sub(r"\b(?:từ|tu)\s+(?:hôm nay|hom nay|nay|bây giờ|bay gio)\b", f"từ {today}", timed, flags=re.I)
 
 
 def _shift_year(day: str, years: int) -> str:

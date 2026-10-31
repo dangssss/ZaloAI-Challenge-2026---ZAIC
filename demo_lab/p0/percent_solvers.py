@@ -339,6 +339,29 @@ def _tet_comparison(question: str, period: Period, calendar: Optional[pd.DataFra
     return None
 
 
+def _tet_period(question: str, as_of_date: str, calendar: Optional[pd.DataFrame]) -> Optional[Period]:
+    """§2: the lunar "dịp Tết" window the question is about.
+
+    It cannot come from the question's dates alone: "Tết âm lịch 2026" carries a year,
+    but "dịp Tết năm nay" does not, and a phrase such as "17 ngày trước Tết" makes a
+    date reader take the 17 days rather than the holiday. The lunar window is read from
+    `calendar.csv`: 23 tháng Chạp of the previous lunar year to 10 tháng Giêng.
+    """
+    if calendar is None:
+        return None
+    q = _q(question)
+    explicit = re.search(r"\btet\b(?:\s+am lich)?\s*(?:nam\s*)?(\d{4})", q)
+    if explicit:
+        year = int(explicit.group(1))
+    elif re.search(r"\btet\b.*\bnam (?:ngoai|truoc|truoc do)\b|\btet\b.*\btruoc\b", q) \
+            and not re.search(r"\bnam nay\b", q):
+        year = int(as_of_date[:4]) - 1
+    else:
+        year = int(as_of_date[:4])
+    span = _tet_span(calendar, year)
+    return Period(span[0], span[1]) if span else None
+
+
 def _comparison(question: str, period: Period) -> Period:
     """The period a revenue change is measured against, as the question words it."""
     q = _q(question)
@@ -390,7 +413,13 @@ def solve(question: str, as_of_date: str, ws: Any, engine: Any) -> Optional[Resu
         context = build_sales_context(ws)
         if kind == "price_window":
             return _price_window_answer(question, context)
-        period = resolve_period(engine, question, as_of_date)
+        calendar = _calendar(engine)
+        if TET.search(_q(question)):
+            period = _tet_period(question, as_of_date, calendar)
+            if period is None:
+                return None
+        else:
+            period = resolve_period(engine, question, as_of_date)
         if period.start <= "1970-01-01":
             return None
         if kind == "shift_gap":
