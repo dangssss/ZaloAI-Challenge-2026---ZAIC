@@ -1,22 +1,18 @@
 {
- "prior": 0.8644617380025941,
+ "prior": 0.8774193548387097,
  "min_support": 5,
  "signatures": {
-  "boolean:": [
+  "boolean:planner b# tang truong thay doi": [
    10,
    8
-  ],
-  "date:": [
-   85,
-   83
   ],
   "date:lo gan het han nhat con": [
    3,
    2
   ],
-  "list:": [
-   77,
-   53
+  "date:planner unlabelled branch": [
+   85,
+   83
   ],
   "list:dual payment method revenue comparison": [
    4,
@@ -26,6 +22,18 @@
    3,
    2
   ],
+  "list:planner d# customer ranking": [
+   32,
+   32
+  ],
+  "list:planner d# product ranking": [
+   42,
+   23
+  ],
+  "list:planner d# three consecutive months revenue": [
+   3,
+   3
+  ],
   "list:sqlite pos reconciliation debt sum": [
    1,
    0
@@ -33,10 +41,6 @@
   "list:view": [
    6,
    6
-  ],
-  "number:": [
-   836,
-   743
   ],
   "number:day count with rev": [
    10,
@@ -109,6 +113,58 @@
   "number:order threshold": [
    7,
    7
+  ],
+  "number:planner e# cancelled orders count": [
+   33,
+   31
+  ],
+  "number:planner e# customer order threshold count": [
+   1,
+   0
+  ],
+  "number:planner e# order count": [
+   36,
+   36
+  ],
+  "number:planner e# product unit price": [
+   32,
+   29
+  ],
+  "number:planner e# specific product category revenue": [
+   114,
+   105
+  ],
+  "number:planner e# staff sales orders": [
+   1,
+   1
+  ],
+  "number:planner e# total revenue": [
+   381,
+   325
+  ],
+  "number:planner e# unsold products count": [
+   5,
+   3
+  ],
+  "number:planner e#b general average order value": [
+   90,
+   87
+  ],
+  "number:planner e#c order bill count": [
+   97,
+   95
+  ],
+  "number:planner e#d drink size count": [
+   19,
+   19
+  ],
+  "number:planner e#e specific product sold weight": [
+   24,
+   23
+  ],
+  "number:planner e#h orders with revenue": [
+   3,
+   0
   ],
   "number:purchase ledger sonhaphang thanh tien": [
    2,
@@ -214,16 +270,36 @@
    97,
    97
   ],
-  "percent:": [
-   160,
-   147
-  ],
   "percent:category share": [
    28,
    28
   ],
   "percent:channel share": [
    9,
+   7
+  ],
+  "percent:planner b# customer loyalty percent": [
+   5,
+   5
+  ],
+  "percent:planner b# mtd vs previous mtd": [
+   21,
+   21
+  ],
+  "percent:planner b# tang truong thay doi": [
+   43,
+   35
+  ],
+  "percent:planner b# ti le huy don": [
+   77,
+   75
+  ],
+  "percent:planner b# yoy same month comparison": [
+   14,
+   13
+  ],
+  "percent:planner e# customer group revenue share": [
+   8,
    7
   ],
   "percent:ti le doanh thu thuoc ke": [
@@ -238,9 +314,17 @@
    2,
    0
   ],
-  "string:": [
-   47,
-   27
+  "string:planner d# customer ranking": [
+   22,
+   17
+  ],
+  "string:planner d# product ranking": [
+   23,
+   10
+  ],
+  "string:planner d# supplier ranking": [
+   2,
+   2
   ],
   "string:purchase ledger danhsachnhaphang can tra ncc": [
    2,
