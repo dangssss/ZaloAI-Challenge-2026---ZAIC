@@ -46,11 +46,13 @@ Router chọn nhánh theo bảng tin cậy `resources/p0_trust.json` (độ chí
 
 Khi cả P0 và LLM cùng trả lời mà khác nhau, `guard/arbiter.py` giữ đáp án P0 chỉ với kiểu trả lời của P0 mà trên train P0 đúng nhiều hơn LLM trong ít nhất 5 câu bất đồng (`resources/arbiter.json`); còn lại giữ đáp án LLM. Nhánh đó ghi là `p0_arbiter`.
 
-Hai bảng học từ một lần chạy train `llm_first` (cả hai nhánh trả lời mọi câu):
+Chính sách `tiered` (`--policy tiered`) theo luồng của hieple241: bộ lọc đầu trả `unanswerable` như mọi chính sách; P0 trả lời một mình chỉ khi kiểu trả lời của nó đúng ≥ 98% trên train, còn lại hỏi LLM; đáp án LLM qua verifier rồi qua cổng P(correct): loại kết quả engine của nó (`dpc:value:revenue`…) đúng ≤ 65% trên train thì thành `abstain`, nhánh ghi là `llm_gated` (`guard/llm_trust.py`, `resources/llm_trust.json`). Không có P0 dự phòng và bộ phân xử. Trên train (bỏ ra một shop mỗi lần) `tiered` được 0.9287, `router` 0.9425: phần chênh chủ yếu do bỏ P0 dự phòng.
+
+Ba bảng học từ một lần chạy train `llm_first` (cả hai nhánh trả lời mọi câu):
 
 ```
 python demo_lab/scripts/spec_examples.py     # câu ví dụ cho LLM -> resources/spec_examples.jsonl (không commit: chứa câu hỏi train)
-python demo_lab/scripts/learn_arbiter.py     # bảng phân xử -> resources/arbiter.json
+python demo_lab/scripts/learn_arbiter.py     # bảng phân xử -> resources/arbiter.json, độ tin LLM -> resources/llm_trust.json
 ```
 
 Fine-tune LoRA cho LLM (`llm/finetune.py`), cũng chỉ từ lần chạy train `llm_first` đó, nên validation và internal_test vẫn chưa thấy:

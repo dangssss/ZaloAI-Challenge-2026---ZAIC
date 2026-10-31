@@ -10,9 +10,16 @@ sales answers of the LLM branch are also recomputed on DuckDB (DPC check).
 Policies (to compare on held-out data):
     router     P0 answers only when its solver is trusted (train-learned table), else LLM, P0 as fallback;
                where both answer and differ, the arbiter (train-learned) may keep P0's answer
+    tiered     hieple241's flow: P0 answers alone only when its solver is >= 98% right on
+               train, else the LLM; an LLM answer is withheld (abstain) when answers with
+               its engine status were right <= 65% on train (guard/llm_trust.py); no P0 fallback
     p0_first   P0 answers whenever it can, LLM only where P0 abstains
     llm_first  LLM answers whenever it can, P0 as fallback
     p0_only    no LLM
+
+Under every policy the schema guard answers `unanswerable` first (§7: the shop does not
+record what is asked, or the period is outside its data), and every answer, P0 or LLM,
+passes the verifier.
 """
 
 from __future__ import annotations
@@ -34,7 +41,8 @@ from demo_lab.ingest.workspace import get_lab_workspace, load_lab_workspace
 from demo_lab.engine.plan_context import PlanError, build_sales_context, resolve_period
 from demo_lab.engine.query_engine import execute_spec
 from demo_lab.question.normalizer import normalize_question, shop_vocabulary
-from demo_lab.guard.router import TRUST_PATH, Route, TrustTable, route, signature
+from demo_lab.guard.llm_trust import LLMTrust
+from demo_lab.guard.router import TIERED_TRUST_MIN, TRUST_MIN, TRUST_PATH, Route, TrustTable, route, signature
 from demo_lab.guard.schema_guard import missing_information
 from demo_lab.ingest.semantic_layer import get_layer
 from demo_lab.ingest.shop_profile import get_profile
@@ -44,7 +52,7 @@ from demo_lab.llm.query_parser import QueryParser
 from demo_lab.llm.rulebook import load_rules
 from demo_lab.paths import TRAIN_DIR
 
-POLICIES = ("router", "p0_first", "llm_first", "p0_only")
+POLICIES = ("router", "tiered", "p0_first", "llm_first", "p0_only")
 EVEN_ODDS = 0.5  # an answer is worth submitting only when right more often than wrong
 
 
@@ -92,7 +100,8 @@ def resolve_time(question: str, as_of_date: str, engine: TemporalEngine, ws: Any
 
 class Pipeline:
     def __init__(self, calendar_path: str, trust: TrustTable, parser: Any = None, policy: str = "router",
-                 is_test: bool = False, data_dir: Optional[Path] = None, arbiter: Optional[Arbiter] = None):
+                 is_test: bool = False, data_dir: Optional[Path] = None, arbiter: Optional[Arbiter] = None,
+                 llm_trust: Optional[LLMTrust] = None):
         if policy not in POLICIES:
             raise ValueError(f"policy must be one of {POLICIES}")
         self.engine = TemporalEngine(calendar_path)
@@ -100,6 +109,7 @@ class Pipeline:
         self.decision = DecisionController()
         self.trust, self.parser, self.policy = trust, parser, policy
         self.arbiter = arbiter or Arbiter({})
+        self.llm_trust = llm_trust or LLMTrust({})
         self.is_test, self.data_dir = is_test, data_dir
 
     def _p0(self, question: dict[str, Any], ws: Any) -> tuple[dict[str, Any], Optional[str]]:
@@ -150,16 +160,21 @@ class Pipeline:
         p0, trace.p0_reason = self._p0(question, ws)
         trace.p0 = p0
         llm_available = self.parser is not None and self.policy != "p0_only"
-        trace.route = route(p0, trace.p0_reason, self.trust, schema_guard(trace.normalized, trace.time, ws), llm_available)
+        trust_min = TIERED_TRUST_MIN if self.policy == "tiered" else TRUST_MIN
+        trace.route = route(p0, trace.p0_reason, self.trust, schema_guard(trace.normalized, trace.time, ws),
+                            llm_available, trust_min)
         if trace.route.branch == "unsupported":
             final, trace.final_branch = OutputFormatter.format(question["id"], "unanswerable", None, trace.route.reason), "guard"
         elif not llm_available or (self.policy == "p0_first" and p0.get("type") != "abstain"):
             final, trace.final_branch = p0, "p0"
-        elif self.policy == "router" and trace.route.branch == "p0":
+        elif self.policy in ("router", "tiered") and trace.route.branch == "p0":
             final, trace.final_branch = p0, "p0"
         else:
             final, trace.final_branch = self._llm(question, trace.normalized, ws, trace), "llm"
-            if final.get("type") == "abstain" and self._fallback_ok(p0, trace.p0_reason):
+            if self.policy == "tiered":
+                if final.get("type") != "abstain" and not self.llm_trust.passes(trace.llm_status):
+                    final, trace.final_branch = OutputFormatter.format(question["id"], "abstain", None), "llm_gated"
+            elif final.get("type") == "abstain" and self._fallback_ok(p0, trace.p0_reason):
                 final, trace.final_branch = p0, "p0_fallback"
             elif self.policy == "router" and self.arbiter.prefers_p0(p0, final, trace.p0_reason):
                 final, trace.final_branch = p0, "p0_arbiter"
@@ -212,7 +227,7 @@ def build_pipeline(set_dir: Path = TRAIN_DIR, policy: str = "router", model: Opt
             model = load_model(model_name, lora_path=lora_path, backend=backend, vllm_url=vllm_url)
         parser = QueryParser(model, load_rules(str(set_dir / "rulebook.md")), ExampleStore.load())
     return Pipeline(str(set_dir / "calendar.csv"), load_trust(), parser, policy, data_dir=set_dir / "data",
-                    arbiter=Arbiter.load())
+                    arbiter=Arbiter.load(), llm_trust=LLMTrust.load())
 
 
 def read_questions(path: Path) -> list[dict[str, Any]]:

@@ -27,6 +27,7 @@ TRUST_PATH = RESOURCES / "p0_trust.json"
 # Precision for P0 to answer without asking the LLM. Chosen on train, one shop held out
 # at a time: 0.95 beat 0.9 (fewer P0 answers, a third as many wrong) once P0 grew.
 TRUST_MIN = 0.95
+TIERED_TRUST_MIN = 0.98  # hieple241's tiered flow: P0 answers alone only at p >= 98%
 MIN_SUPPORT = 5      # answers seen on train before a signature's precision counts
 SIGNATURE_WORDS = 6
 
@@ -96,7 +97,7 @@ class Route:
 
 
 def route(p0_prediction: dict[str, Any], p0_reason: Optional[str], trust: TrustTable,
-          unsupported: Optional[str], llm_available: bool) -> Route:
+          unsupported: Optional[str], llm_available: bool, trust_min: float = TRUST_MIN) -> Route:
     """Which branch answers this question; `unsupported` is the schema guard's finding (§7)."""
     if unsupported:
         return Route("unsupported", unsupported)
@@ -104,7 +105,7 @@ def route(p0_prediction: dict[str, Any], p0_reason: Optional[str], trust: TrustT
         return Route("llm" if llm_available else "p0", "P0 has no answer")
     key = signature(p0_reason, p0_prediction.get("type"))
     precision = trust.precision(key)
-    if precision is not None and precision >= TRUST_MIN:
+    if precision is not None and precision >= trust_min:
         return Route("p0", f"trusted P0 solver {key} ({precision:.2f})", precision)
     if not llm_available:
         return Route("p0", f"no LLM; P0 solver {key}", precision)

@@ -1,0 +1,170 @@
+{
+ "gate": 0.65,
+ "min_support": 5,
+ "columns": [
+  "answered",
+  "correct"
+ ],
+ "statuses": {
+  "dpc:argmax:gross_profit": [
+   7,
+   7
+  ],
+  "dpc:argmax:order_count": [
+   5,
+   5
+  ],
+  "dpc:argmax:quantity": [
+   18,
+   18
+  ],
+  "dpc:argmax:revenue": [
+   101,
+   101
+  ],
+  "dpc:change_pct:order_count": [
+   4,
+   4
+  ],
+  "dpc:change_pct:revenue": [
+   114,
+   110
+  ],
+  "dpc:count_groups:order_count": [
+   13,
+   11
+  ],
+  "dpc:count_groups:revenue": [
+   18,
+   18
+  ],
+  "dpc:difference:quantity": [
+   1,
+   0
+  ],
+  "dpc:is_increasing:revenue": [
+   10,
+   10
+  ],
+  "dpc:list_values:revenue": [
+   19,
+   16
+  ],
+  "dpc:share:revenue": [
+   79,
+   79
+  ],
+  "dpc:share_of_groups:order_count": [
+   1,
+   1
+  ],
+  "dpc:top_k:quantity": [
+   33,
+   33
+  ],
+  "dpc:top_k:revenue": [
+   32,
+   32
+  ],
+  "dpc:value:avg_order_value": [
+   90,
+   90
+  ],
+  "dpc:value:cancel_rate": [
+   77,
+   75
+  ],
+  "dpc:value:cancelled_order_count": [
+   62,
+   62
+  ],
+  "dpc:value:debt_outstanding": [
+   10,
+   6
+  ],
+  "dpc:value:debt_repaid": [
+   20,
+   20
+  ],
+  "dpc:value:debtor_count": [
+   13,
+   13
+  ],
+  "dpc:value:gross_profit": [
+   8,
+   5
+  ],
+  "dpc:value:order_count": [
+   87,
+   87
+  ],
+  "dpc:value:quantity": [
+   83,
+   82
+  ],
+  "dpc:value:revenue": [
+   476,
+   468
+  ],
+  "dpc:value:stock_quantity": [
+   26,
+   26
+  ],
+  "rulebook:list_values:debt_added": [
+   15,
+   15
+  ],
+  "rulebook:list_values:stock_quantity": [
+   5,
+   0
+  ],
+  "rulebook:not_recorded": [
+   6,
+   4
+  ],
+  "rulebook:table:debt_outstanding": [
+   10,
+   8
+  ],
+  "rulebook:value:avg_import_price": [
+   44,
+   44
+  ],
+  "rulebook:value:expiring_stock_value": [
+   3,
+   0
+  ],
+  "rulebook:value:nearest_expiry": [
+   3,
+   3
+  ],
+  "rulebook:value:price_change_effect": [
+   38,
+   33
+  ],
+  "rulebook:value:purchase_amount": [
+   27,
+   27
+  ],
+  "rulebook:value:stock_value": [
+   4,
+   4
+  ],
+  "rulebook:value:unit_price_on_day": [
+   19,
+   18
+  ],
+  "rulebook:value:unsold_item_count": [
+   12,
+   12
+  ],
+  "sql:count_groups": [
+   4,
+   3
+  ],
+  "sql:value": [
+   48,
+   43
+  ]
+ }
+}

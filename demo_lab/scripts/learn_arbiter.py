@@ -1,6 +1,9 @@
-"""Learn the P0/LLM arbiter (resources/arbiter.json) from a train llm_first run.
+"""Learn the tables that judge the LLM's answers from a train llm_first run.
 
-Only a train run qualifies: held-out answers never teach the arbiter.
+* resources/arbiter.json: when P0 and the LLM disagree, which one to believe (router);
+* resources/llm_trust.json: precision of LLM answers per engine status (tiered gate).
+
+Only a train run qualifies: held-out answers never teach either table.
 
     python demo_lab/scripts/learn_arbiter.py                 # newest pipeline-train-llm_first run
     python demo_lab/scripts/learn_arbiter.py --run <run folder>
@@ -18,6 +21,7 @@ if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
 from demo_lab.guard.arbiter import ARBITER_PATH, MIN_DISAGREEMENTS, Arbiter  # noqa: E402
+from demo_lab.guard.llm_trust import LLM_GATE, LLM_TRUST_PATH, LLMTrust  # noqa: E402
 from demo_lab.paths import RUNS_DIR  # noqa: E402
 
 
@@ -40,6 +44,12 @@ def main() -> None:
           f"({run.name}) -> {ARBITER_PATH}")
     for key in kept:
         print("  ", key, arbiter.table[key])
+    trust = LLMTrust.learn(rows)
+    trust.save(LLM_TRUST_PATH)
+    gated = [s for s in trust.table if not trust.passes(s)]
+    print(f"{len(trust.table)} LLM statuses, {len(gated)} at or below the {LLM_GATE} gate -> {LLM_TRUST_PATH}")
+    for status in gated:
+        print("  ", status, trust.table[status])
 
 
 if __name__ == "__main__":

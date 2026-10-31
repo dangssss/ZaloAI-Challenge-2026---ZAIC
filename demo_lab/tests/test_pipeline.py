@@ -56,6 +56,29 @@ def _toy_planner(x):
     return answer_type
 
 
+class TieredTests(unittest.TestCase):
+    def test_tiered_needs_a_higher_p0_precision(self):
+        records = [_record("staff revenue", "number", "correct")] * 19 + [_record("staff revenue", "number", "incorrect")]
+        trust = TrustTable.learn(records)  # 95 % right
+        p0 = {"type": "number", "answer": 5}
+        self.assertEqual(route(p0, "staff revenue", trust, None, True).branch, "p0")
+        self.assertEqual(route(p0, "staff revenue", trust, None, True, trust_min=0.98).branch, "llm")
+
+    def test_llm_gate_holds_back_statuses_right_too_rarely(self):
+        from demo_lab.guard.llm_trust import LLMTrust
+        def row(status, answer, truth):
+            return {"llm": {}, "llm_status": status, "llm_prediction": {"type": "number", "answer": answer},
+                    "truth": {"type": "number", "answer": truth}}
+        rows = [row("dpc:value:revenue", 1, 1)] * 9 + [row("dpc:value:revenue", 2, 1)]
+        rows += [row("dpc:value:gross_profit", 1, 1)] * 3 + [row("dpc:value:gross_profit", 2, 1)] * 3
+        rows += [row("sql:value", 2, 1)] * 2  # too rare to judge
+        trust = LLMTrust.learn(rows)
+        self.assertTrue(trust.passes("dpc:value:revenue"))         # 0.9
+        self.assertFalse(trust.passes("dpc:value:gross_profit"))   # 0.5
+        self.assertTrue(trust.passes("sql:value"))
+        self.assertTrue(trust.passes("never seen"))
+
+
 class BranchNameTests(unittest.TestCase):
     def _branch(self, x):
         import sys
