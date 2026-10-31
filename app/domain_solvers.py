@@ -57,7 +57,7 @@ class PharmacySolver:
                         FROM sales s
                         JOIN {sp_tbl} p ON LOWER(s._product) = LOWER(p.{p_name})
                         JOIN {thuoc_tbl} t ON p.{p_id} = t.{t_id}
-                        WHERE s._order_date >= '{start_date}' AND s._order_date <= '{end_date}'
+                        WHERE s._order_date >= '{start_date}' AND s._order_date <= '{end_date} 23:59:59'
                           AND s._is_valid_order = true
                           AND LOWER(TRIM(t.{ing_col})) = LOWER('{matched_ing}')
                     """
@@ -70,7 +70,7 @@ class PharmacySolver:
             if presc_col and any(k in q_clean for k in ["ke_don", "thuoc_ke_don"]):
                 tot_rev = ws.duckdb_conn.execute(f"""
                     SELECT SUM(_amount) FROM sales
-                    WHERE _order_date >= '{start_date}' AND _order_date <= '{end_date}'
+                    WHERE _order_date >= '{start_date}' AND _order_date <= '{end_date} 23:59:59'
                       AND _is_valid_order = true
                 """).fetchone()[0] or 0.0
 
@@ -79,7 +79,7 @@ class PharmacySolver:
                     FROM sales s
                     JOIN {sp_tbl} p ON LOWER(s._product) = LOWER(p.{p_name})
                     JOIN {thuoc_tbl} t ON p.{p_id} = t.{t_id}
-                    WHERE s._order_date >= '{start_date}' AND s._order_date <= '{end_date}'
+                    WHERE s._order_date >= '{start_date}' AND s._order_date <= '{end_date} 23:59:59'
                       AND s._is_valid_order = true
                       AND (t.{presc_col} = 1 OR t.{presc_col} = true OR LOWER(CAST(t.{presc_col} AS VARCHAR)) IN ('co', 'có', 'true', '1'))
                 """).fetchone()[0] or 0.0
@@ -87,7 +87,7 @@ class PharmacySolver:
                 if any(k in q_clean for k in ["phan_tram", "ti_le", "ty_le", "chiem", "%"]):
                     pct = round(presc_rev / tot_rev * 100, 2) if tot_rev > 0 else 0.0
                     return "percent", pct, 0.95, "Tỉ lệ doanh thu thuốc kê đơn"
-                elif any(k in q_clean for k in ["k_ke_don", "khong_ke_don", "hok_ke_don", "tru_thuoc_ke_don", "con_lai"]):
+                elif any(k in q_clean for k in ["k_ke_don", "khong_ke_don", "hok_ke_don", "hong_ke_don", "ko_ke_don", "kh_ke_don", "tru_thuoc_ke_don", "con_lai"]):
                     val = tot_rev - presc_rev
                     int_val = int(Decimal(str(val)).quantize(Decimal("1"), rounding=ROUND_HALF_UP))
                     return "number", int_val, 0.95, "Doanh thu hàng không kê đơn"
@@ -1690,4 +1690,160 @@ class ConstructionSolver:
             if top_c:
                 return "string", top_c[0], 0.95, f"Khách mua nhiều đơn nhất {mth_str}"
 
+        return None
+
+
+class DebtSolver:
+    @staticmethod
+    def solve(q_clean: str, question: str, as_of: str, ws: BusinessWorkspace) -> Optional[Tuple[str, Any, float, Optional[str]]]:
+        if not any(k in q_clean for k in [
+            "cong_no", "con_no", "so_no", "con_phai_thu", "khach_con_no", "khach_no",
+            "tuoi_no", "chua_tra_het_no", "tra_bot_no", "tra_no_duoc", "tra_no_cho_cac_don",
+            "tien_khach_tra_no", "thu_hoi_duoc", "ghi_no_them", "mua_chiu", "so_tien_no", "con_thieu"
+        ]):
+            return None
+
+        try:
+            from demo_lab.engine.plan_context import build_sales_context, Period, product_key
+            from demo_lab.engine.debt import debt_value, aged_debt
+            from app.temporal import TemporalEngine
+            import operator
+
+            ctx = build_sales_context(ws)
+            if not getattr(ctx, "views", None) or "payments" not in ctx.views.views:
+                return None
+
+            te = TemporalEngine()
+            scope = te.resolve(question, as_of)
+            as_of_day = str(scope.end_date or as_of)
+
+            # 1. Aged debt 3 buckets: [0-7, 8-15, >15]
+            if any(k in q_clean for k in ["0_7", "8_15", "tuoi_no", "chia_theo_tuoi_no", "phan_tuoi_no", "3_nhom"]):
+                u7 = int(round(aged_debt(ctx, as_of_day, operator.le, 7)))
+                d8_15 = int(round(aged_debt(ctx, as_of_day, lambda a, b: 8 <= a <= 15, 15)))
+                o15 = int(round(aged_debt(ctx, as_of_day, operator.gt, 15)))
+                return "list", [u7, d8_15, o15], 0.95, f"Tuổi nợ khách đến hết ngày {as_of_day}"
+
+            # 2. Single aged debt bucket (> 15 days or > 7 days)
+            if any(k in q_clean for k in ["qua_15_ngay", "hon_15_ngay", "tren_15_ngay"]):
+                val = int(round(aged_debt(ctx, as_of_day, operator.gt, 15)))
+                return "number", val, 0.95, f"Nợ các đơn quá 15 ngày đến hết ngày {as_of_day}"
+            if any(k in q_clean for k in ["qua_7_ngay", "hon_7_ngay", "tren_7_ngay"]):
+                val = int(round(aged_debt(ctx, as_of_day, operator.gt, 7)))
+                return "number", val, 0.95, f"Nợ các đơn quá 7 ngày đến hết ngày {as_of_day}"
+
+            # 3. Customer added & repaid debt [added, repaid]
+            if any(k in q_clean for k in ["ghi_no_them", "mua_chiu_them", "no_them"]) and any(k in q_clean for k in ["tra_no", "tra_bot_no", "tra_duoc"]):
+                if scope.start_date and scope.end_date:
+                    period = Period(start=str(scope.start_date), end=str(scope.end_date))
+                    cust_frame = ctx.lines.groupby("customer_key")["customer_name"].first()
+                    matched_keys = set()
+                    q_pk = product_key(question)
+                    for c_key, c_name in cust_frame.items():
+                        c_pk = product_key(str(c_name))
+                        if len(c_pk) >= 4 and c_pk in q_pk:
+                            matched_keys.add(c_key)
+                    customer_keys = matched_keys if matched_keys else None
+                    added = int(round(debt_value(ctx, "debt_added", period, str(scope.end_date), customer_keys=customer_keys)))
+                    repaid = int(round(debt_value(ctx, "debt_repaid", period, str(scope.end_date), customer_keys=customer_keys)))
+                    return "list", [added, repaid], 0.95, f"Nợ thêm và trả được của khách trong kỳ {scope.start_date}..{scope.end_date}"
+
+            # 4. Debt repaid in period
+            if any(k in q_clean for k in ["tra_no", "tra_bot_no", "thu_hoi_duoc", "khach_tra"]) and any(k in q_clean for k in ["bao_nhieu", "bnhiu", "may", "tien", "so_tien"]):
+                if scope.start_date and scope.end_date:
+                    period = Period(start=str(scope.start_date), end=str(scope.end_date))
+                    val = int(round(debt_value(ctx, "debt_repaid", period, str(scope.end_date))))
+                    return "number", val, 0.95, f"Tiền khách trả nợ trong kỳ {scope.start_date}..{scope.end_date}"
+
+            # 5. Debtor count
+            if any(k in q_clean for k in ["bao_nhieu_khach", "may_khach", "so_khach", "so_luong_khach", "chua_tra_het_no"]):
+                val = int(debt_value(ctx, "debtor_count", None, as_of_day))
+                return "number", val, 0.95, f"Số khách còn nợ đến hết ngày {as_of_day}"
+
+            # 6. Outstanding debt sum
+            if any(k in q_clean for k in ["tong_so_tien", "tong_cong", "tong_cong_no", "tong", "bao_nhieu_tien", "bao_nhiu_tien", "bn_tien", "bao_nhieu", "bnhiu", "so_tien", "so_no", "tien_no", "con_thieu"]):
+                val = int(round(debt_value(ctx, "debt_outstanding", None, as_of_day)))
+                return "number", val, 0.95, f"Tổng số nợ khách còn thiếu đến hết ngày {as_of_day}"
+
+        except Exception:
+            pass
+        return None
+
+
+class LotsSolver:
+    @staticmethod
+    def solve(q_clean: str, question: str, as_of: str, ws: BusinessWorkspace) -> Optional[Tuple[str, Any, float, Optional[str]]]:
+        if not any(k in q_clean for k in [
+            "het_han", "can_date", "lo_ton", "lo_hang", "lo_thuoc", "hsd"
+        ]):
+            return None
+
+        try:
+            from demo_lab.engine.plan_context import build_sales_context
+            from demo_lab.engine.lots import lot_stock, in_window, expiring_value, items_by_expiry, of_product, nearest_expiry
+            from app.temporal import TemporalEngine
+
+            ctx = build_sales_context(ws)
+            if not getattr(ctx, "views", None) or "lots" not in ctx.views.views or "stock_moves" not in ctx.views.views:
+                return None
+
+            te = TemporalEngine()
+            scope = te.resolve(question, as_of)
+            as_of_day = str(as_of)
+            stock = lot_stock(ctx, as_of_day)
+
+            # Window extraction: e.g. "trong 120 ngày tới, từ 28/06/2026 đến hết 26/10/2026"
+            m_win = re.search(r'tu\s+(\d{1,2}[/-]\d{1,2}[/-]\d{4})\s+den\s+het\s+(\d{1,2}[/-]\d{1,2}[/-]\d{4})', question.lower())
+            start_w, end_w = None, None
+            if m_win:
+                s_part = m_win.group(1).replace('-', '/')
+                e_part = m_win.group(2).replace('-', '/')
+                try:
+                    start_w = datetime.strptime(s_part, "%d/%m/%Y").strftime("%Y-%m-%d")
+                    end_w = datetime.strptime(e_part, "%d/%m/%Y").strftime("%Y-%m-%d")
+                except Exception:
+                    pass
+            elif scope.start_date and scope.end_date:
+                start_w, end_w = str(scope.start_date), str(scope.end_date)
+            elif "90_ngay" in q_clean or "90 ngay" in question.lower():
+                start_w = as_of_day
+                end_w = (datetime.strptime(as_of_day, "%Y-%m-%d") + timedelta(days=90)).strftime("%Y-%m-%d")
+
+            # 1. Nearest expiry date of a specific product ("lô ... gần hết hạn nhất có hạn dùng ngày nào")
+            if any(k in q_clean for k in ["gan_het_han_nhat", "can_date_nhat", "can_date_nhut", "han_dung_ngay_nao", "co_han_dung"]):
+                prods = stock["product"].dropna().unique()
+                target_p = None
+                from demo_lab.engine.plan_context import product_key
+                q_pk = product_key(question)
+                for p in prods:
+                    p_pk = product_key(p)
+                    if len(p_pk) >= 4 and p_pk in q_pk:
+                        if not target_p or len(p_pk) > len(product_key(target_p)):
+                            target_p = p
+                if target_p:
+                    p_stock = of_product(stock, target_p)
+                    if not p_stock.empty:
+                        ne = nearest_expiry(p_stock, as_of_day)
+                        return "date", ne, 0.95, f"Lô {target_p} gần hết hạn nhất ({ne})"
+
+            if start_w and end_w:
+                win_stock = in_window(stock, start_w, end_w)
+
+                # 2. Capital/value in expiring lots ("tiền vốn đang nằm ở các lô còn tồn có hạn dùng từ...")
+                if any(k in q_clean for k in ["tien_von", "gia_tri", "tong_tien"]):
+                    val = int(round(expiring_value(win_stock)))
+                    return "number", val, 0.95, f"Tiền vốn các lô hết hạn từ {start_w} đến {end_w}"
+
+                # 3. Count of items with expiring lots ("có mấy mặt hàng còn lô tồn sắp hết hạn...")
+                if any(k in q_clean for k in ["may_mat_hang", "bao_nhieu_mat_hang", "may_mon", "bao_nhieu_mon", "may_san_pham", "bao_nhieu_san_pham"]):
+                    items = items_by_expiry(win_stock)
+                    return "number", len(items), 0.95, f"Số mặt hàng có lô hết hạn từ {start_w} đến {end_w}"
+
+                # 4. List of items expiring ("hàng nào hết hạn trong ... mà hiện vẫn còn tồn kho")
+                if any(k in q_clean for k in ["hang_nao", "mat_hang_nao", "mon_nao", "nhung_hang_nao", "danh_sach", "liet_ke"]):
+                    items = items_by_expiry(win_stock)
+                    return "list", items, 0.95, f"Danh sách hàng hết hạn từ {start_w} đến {end_w}"
+
+        except Exception:
+            pass
         return None

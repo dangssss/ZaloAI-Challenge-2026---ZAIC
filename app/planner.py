@@ -54,7 +54,7 @@ def detect_expected_type(question: str) -> str:
         return 'boolean'
     if re.search(r'\bco\s+phai\b', qc_words):
         return 'boolean'
-    if re.search(r'\bco\b.*\b(?:khong|k|chua|hong|ko)\b', qc_words) and not any(w in q_clean for w in ['bao_nhieu', 'bnhiu', 'may', 'may_mon', 'may_ngay', 'may_khach']):
+    if re.search(r'\bco\b.*\b(?:khong|k|chua|hong|ko)\b', qc_words) and not any(w in q_clean for w in ['bao_nhieu', 'bao_nhiu', 'bnhiu', 'nhiu', 'may', 'may_mon', 'may_ngay', 'may_khach', 'bao_nhieu_mat_hang', 'bao_nhiu_mat_hang', 'may_mat_hang']):
         return 'boolean'
 
     # 4. Date
@@ -117,14 +117,19 @@ def detect_expected_type(question: str) -> str:
         if any(k in q_clean for k in ['liet_ke', 'danh_sach', 'nhung_mat_hang', 'cac_mat_hang', 'nhung_mon', 'nhung_khach', 'nhung_ai', 'nhung_sp_nao']):
             return 'list'
 
-        # Singular entity -> String
-        if any(k in q_clean for k in [
-            'khach_nao', 'khach_hang_nao', 'ai_mua_nhieu_nhat', 'ai_chi_nhieu_tien_nhat', 
-            'hang_nao', 'mon_nao', 'san_pham_nao', 'mat_hang_nao', 'sp_nao', 'tho_nao', 'xe_nao',
-            'nhan_vien_nao', 'nguoi_ban_nao', 'ai_ban', 'ai_la_nguoi_ban', 'ban_gioi_nhat',
-            'ncc_nao', 'nha_cung_cap_nao', 'chay_nhat', 'ban_chay_nhat', 'la_gi', 'la_ai', 'ai_la'
-        ]) or re.search(r'\bai\s+(?:la|co|mua|ban|chi|tieu)\b', qc_words) or (any(k in q_clean for k in ['nhan_vien', 'nguoi_ban']) and any(k in q_clean for k in ['nao', 'ai', 'nhat'])):
+        # Singular entity -> String vs List
+        has_superlative = any(k in q_clean for k in ['nhat', 'nhut', 'dau_tien', 'cuoi_cung', 'lon_nhat', 'cao_nhat', 'thap_nhat', 'it_nhat', 'nhieu_nhat'])
+        if any(k in q_clean for k in ['ai_mua_nhieu_nhat', 'ai_chi_nhieu_tien_nhat', 'ban_gioi_nhat', 'chay_nhat', 'ban_chay_nhat', 'la_gi', 'la_ai', 'ai_la']):
             return 'string'
+        if any(k in q_clean for k in [
+            'khach_nao', 'khach_hang_nao', 
+            'hang_nao', 'mon_nao', 'san_pham_nao', 'mat_hang_nao', 'sp_nao', 'tho_nao', 'xe_nao',
+            'nhan_vien_nao', 'nguoi_ban_nao', 'ai_ban', 'ai_la_nguoi_ban',
+            'ncc_nao', 'nha_cung_cap_nao'
+        ]) or re.search(r'\bai\s+(?:la|co|mua|ban|chi|tieu)\b', qc_words) or (any(k in q_clean for k in ['nhan_vien', 'nguoi_ban']) and any(k in q_clean for k in ['nao', 'ai', 'nhat'])):
+            if has_superlative or any(k in q_clean for k in ['1', 'mot']):
+                return 'string'
+            return 'list'
 
     return 'number'
 
@@ -236,7 +241,7 @@ class SemanticPlanner:
                 return "unanswerable", None, 0.95, "Dữ liệu doanh nghiệp không có theo dõi công nợ"
 
         # Domain-specific specialized solvers (P0 Execution)
-        from app.domain_solvers import PharmacySolver, RepairShopSolver, PhoneStoreSolver, MomBabySolver, CafeSolver, ConstructionSolver
+        from app.domain_solvers import PharmacySolver, RepairShopSolver, PhoneStoreSolver, MomBabySolver, CafeSolver, ConstructionSolver, DebtSolver, LotsSolver
         
         is_asking_purchase = any(k in q_clean for k in ["gia_nhap", "nhap_binh_quan", "gia_mua", "nhap_vao_gia", "binh_quan_mot_thung", "binh_quan_mot_hop", "binh_quan_mot_cay", "binh_quan_mot_lon", "binh_quan_mot_chai", "binh_quan_mot_bo"])
         is_asking_staff = any(k in q_clean for k in ["nguoi_ban", "nhan_vien", "seller"]) or bool(re.search(r'\b(NV\d{3,4})\b', q_raw, re.I))
@@ -265,6 +270,14 @@ class SemanticPlanner:
         if res_cons:
             return self._enforce_type_guard(*res_cons, expected_type, ws, q_raw)
 
+        res_debt = DebtSolver.solve(q_clean, q_raw, as_of_date, ws)
+        if res_debt:
+            return self._enforce_type_guard(*res_debt, expected_type, ws, q_raw)
+
+        res_lots = LotsSolver.solve(q_clean, q_raw, as_of_date, ws)
+        if res_lots:
+            return self._enforce_type_guard(*res_lots, expected_type, ws, q_raw)
+
         # 2. Resolve time scope
         scope = self.temporal_engine.resolve(q_raw, as_of_date)
         
@@ -279,7 +292,8 @@ class SemanticPlanner:
             if scope.end_date < min_date or scope.start_date > max_date:
                 return "unanswerable", None, 0.90, "Thời gian nằm ngoài khoảng dữ liệu có trong hệ thống"
 
-        date_filter = f"_order_date >= '{scope.start_date}' AND _order_date <= '{scope.end_date}'" if scope.start_date else "1=1"
+        end_dt = f"{scope.end_date} 23:59:59" if (scope.end_date and len(str(scope.end_date)) == 10) else str(scope.end_date or "")
+        date_filter = f"_order_date >= '{scope.start_date}' AND _order_date <= '{end_dt}'" if scope.start_date else "1=1" 
         if any(k in q_clean for k in ["thu_7_va_chu_nhat", "thu_bay_va_chu_nhat", "cuoi_tuan", "t7_cn", "thu_7_chu_nhat", "thu_bay_chu_nhat"]):
             date_filter += " AND dayofweek(CAST(_order_date AS DATE)) IN (0, 6)"
 
@@ -803,22 +817,37 @@ class SemanticPlanner:
 
         # --- C. EXPECTED TYPE: BOOLEAN ---
         elif expected_type == "boolean":
-            if any(k in q_clean for k in ["tang_lien_tuc", "luon_cao_hon", "co_phai_thang"]):
-                months = re.findall(r'(?:thang|tháng|t)?\s*(\d{1,2})[/.-](\d{4})', q_raw.lower()) or re.findall(r'(?:thang|tháng|t)\s*(\d{1,2})', q_raw.lower())
-                if len(months) >= 2:
+            if any(k in q_clean for k in ["tang_lien_tuc", "luon_cao_hon", "luon_thap_hon", "tang_dan", "giam_dan", "co_phai_thang"]):
+                months_raw = re.findall(r'(?:thang|tháng|t)?\s*(\d{1,2})[/.-](\d{4})', q_raw.lower())
+                if len(months_raw) >= 2:
+                    m1, y1 = int(months_raw[0][0]), int(months_raw[0][1])
+                    m2, y2 = int(months_raw[-1][0]), int(months_raw[-1][1])
+                    all_m = []
+                    curr_y, curr_m = y1, m1
+                    while (curr_y < y2) or (curr_y == y2 and curr_m <= m2):
+                        all_m.append((curr_m, curr_y))
+                        curr_m += 1
+                        if curr_m > 12:
+                            curr_m = 1
+                            curr_y += 1
+                else:
+                    all_m = [(int(m[0]), int(m[1]) if m[1] else 2025) for m in months_raw]
+
+                if len(all_m) >= 2:
                     try:
                         revs = []
-                        for m_info in months:
-                            mth = int(m_info[0])
-                            yr = int(m_info[1]) if m_info[1] else 2025
+                        for mth, yr in all_m:
                             r = ws.duckdb_conn.execute(f"""
                                 SELECT SUM(_amount) FROM sales
                                 WHERE strftime('%Y-%m', CAST(_order_date AS DATE)) = '{yr:04d}-{mth:02d}'
                                   AND _is_valid_order = true
                             """).fetchone()[0] or 0.0
                             revs.append(r)
-                        is_increasing = all(revs[i] < revs[i+1] for i in range(len(revs)-1))
-                        answer_type, raw_val, confidence = "boolean", is_increasing, 0.90
+                        if any(k in q_clean for k in ["giam_dan", "luon_thap_hon", "giam_lien_tuc"]):
+                            is_trend = all(revs[i] > revs[i+1] for i in range(len(revs)-1))
+                        else:
+                            is_trend = all(revs[i] < revs[i+1] for i in range(len(revs)-1))
+                        answer_type, raw_val, confidence = "boolean", is_trend, 0.95
                     except Exception:
                         pass
 
@@ -827,6 +856,50 @@ class SemanticPlanner:
             k_limit = extract_top_k(q_clean)
             if expected_type == "string":
                 k_limit = 1
+
+            # D0. Multi-Channel or Multi-Payment method breakdown
+            if answer_type == "abstain":
+                try:
+                    sales_cols = [c[1] for c in ws.duckdb_conn.execute("PRAGMA table_info(sales)").fetchall()]
+                    if "_channel" in sales_cols and any(k in q_clean for k in ["dien_thoai", "tai_quay", "zalo_oa", "facebook"]) and any(k in q_clean for k in ["lan_luot", "moi_loai", "va"]):
+                        chan_specs = []
+                        if any(k in q_clean for k in ["dien_thoai", "qua_dien_thoai", "phone"]):
+                            chan_specs.append(("dien_thoai", "LOWER(_channel) IN ('phone', 'dien thoai', 'dien_thoai')"))
+                        if any(k in q_clean for k in ["tai_quay", "store", "quay"]):
+                            chan_specs.append(("tai_quay", "LOWER(_channel) IN ('store', 'tai quay', 'tai_quay', 'quay')"))
+                        if any(k in q_clean for k in ["zalo", "zalo_oa"]):
+                            chan_specs.append(("zalo", "LOWER(_channel) IN ('zalo_oa', 'zalo')"))
+                        if len(chan_specs) >= 2:
+                            vals = []
+                            for c_name, c_sql in chan_specs:
+                                v = ws.duckdb_conn.execute(f"""
+                                    SELECT SUM(_amount) FROM sales
+                                    WHERE {date_filter} AND _is_valid_order = true AND {c_sql}
+                                """).fetchone()[0] or 0.0
+                                vals.append(int(round(v)))
+                            answer_type, raw_val, confidence = "list", vals, 0.95
+
+                    if answer_type == "abstain" and "_payment_method" in sales_cols and any(k in q_clean for k in ["cod", "vi_dien_tu", "chuyen_khoan", "tien_mat"]) and any(k in q_clean for k in ["lan_luot", "moi_loai", "va"]):
+                        pm_specs = []
+                        if "cod" in q_clean:
+                            pm_specs.append(("cod", "LOWER(_payment_method) LIKE '%cod%'"))
+                        if any(k in q_clean for k in ["vi_dien_tu", "vi", "ewallet", "momo"]):
+                            pm_specs.append(("vi", "(LOWER(_payment_method) LIKE '%vi%' OR LOWER(_payment_method) LIKE '%wallet%' OR LOWER(_payment_method) LIKE '%momo%')"))
+                        if any(k in q_clean for k in ["chuyen_khoan", "bank", "transfer"]):
+                            pm_specs.append(("ck", "LOWER(_payment_method) LIKE '%transfer%' OR LOWER(_payment_method) LIKE '%khoan%'"))
+                        if any(k in q_clean for k in ["tien_mat", "cash"]):
+                            pm_specs.append(("tm", "LOWER(_payment_method) LIKE '%cash%' OR LOWER(_payment_method) LIKE '%tien mat%'"))
+                        if len(pm_specs) >= 2:
+                            vals = []
+                            for p_name, p_sql in pm_specs:
+                                v = ws.duckdb_conn.execute(f"""
+                                    SELECT SUM(_amount) FROM sales
+                                    WHERE {date_filter} AND _is_valid_order = true AND {p_sql}
+                                """).fetchone()[0] or 0.0
+                                vals.append(int(round(v)))
+                            answer_type, raw_val, confidence = "list", vals, 0.95
+                except Exception:
+                    pass
 
             # D0.00a Top Seller / Staff Ranking ("ai là người bán có doanh thu cao nhất", "nhân viên bán giỏi nhất là ai")
             if answer_type == "abstain" and (
@@ -1172,10 +1245,21 @@ class SemanticPlanner:
                 ]) or (any(k in q_clean for k in ["trung_binh", "binh_quan"]) and any(k in q_clean for k in ["moi_don", "mot_don", "moi_order", "mot_order"]))
             ):
                 try:
+                    # Check if customer group is specified in question
+                    grp_filter = ""
+                    sales_cols = [c[1] for c in ws.duckdb_conn.execute("PRAGMA table_info(sales)").fetchall()]
+                    if "_customer_group" in sales_cols:
+                        if any(k in q_clean for k in ["than_thiet", "khach_than_thiet", "nhom_than_thiet"]):
+                            grp_filter = "AND LOWER(_customer_group) LIKE '%thiet%'"
+                        elif any(k in q_clean for k in ["khach_si", "nhom_si", "ban_si"]):
+                            grp_filter = "AND LOWER(_customer_group) LIKE '%si%'"
+                        elif any(k in q_clean for k in ["khach_le", "nhom_le"]):
+                            grp_filter = "AND (LOWER(_customer_group) LIKE '%le%' OR _customer_group = 'lẻ')"
+
                     avg_row = ws.duckdb_conn.execute(f"""
                         SELECT SUM(_amount), COUNT(DISTINCT _order_id)
                         FROM sales
-                        WHERE {date_filter} AND _is_valid_order = true
+                        WHERE {date_filter} AND _is_valid_order = true {grp_filter}
                     """).fetchone()
                     tot_rev = avg_row[0] or 0.0
                     tot_ord = avg_row[1] or 0
@@ -1371,7 +1455,12 @@ class SemanticPlanner:
                             SELECT _customer, COUNT(DISTINCT _order_id) as n_orders
                             FROM sales
                             WHERE {date_filter} AND _is_valid_order = true
-                              AND LOWER(_customer) NOT IN ('khách lẻ', 'khach le', 'kl', 'vãng lai', 'vang lai')
+                              AND _customer IS NOT NULL AND TRIM(_customer) != ''
+                              AND LOWER(TRIM(_customer)) NOT IN ('khách lẻ', 'khach le', 'khach_le', 'lẻ', 'le', 'khách vãng lai', 'khach vang lai', 'khach_vang_lai', 'kl', 'vl', 'nan', 'none', '')
+                              AND LOWER(_customer) NOT LIKE '%khách lẻ%'
+                              AND LOWER(_customer) NOT LIKE '%khach le%'
+                              AND LOWER(_customer) NOT LIKE '%vãng lai%'
+                              AND LOWER(_customer) NOT LIKE '%vang lai%'
                             GROUP BY _customer
                             HAVING COUNT(DISTINCT _order_id) >= {thresh_val}
                         )
@@ -1506,9 +1595,14 @@ class SemanticPlanner:
                             u_match = re.search(r'\b(gói|goi|chai|lon|hop|hộp|vien|viên|cai|cái|chiec|chiếc|kg|ly|thung|thùng)\b', q_raw.lower())
                             req_u = u_match.group(1) if u_match else None
                             p_rows = ws.duckdb_conn.execute(f"""
-                                SELECT _product, _unit, _price FROM sales
+                                SELECT _product, _unit, 
+                                       CASE WHEN _price > 0 THEN _price 
+                                            WHEN _qty > 0 AND _amount > 0 THEN _amount / _qty 
+                                            ELSE 0.0 END as price
+                                FROM sales
                                 WHERE {date_filter} AND LOWER(_product) = LOWER('{p_name}')
                             """).fetchall()
+                            p_rows = [pr for pr in p_rows if pr[2] > 0]
                             if p_rows:
                                 best_p = None
                                 if req_u:
@@ -1617,18 +1711,29 @@ class SemanticPlanner:
                 except Exception:
                     pass
 
-            # E3.45 Unsold products count ("mấy mặt hàng ế, bán ko dc món nào")
-            if answer_type == "abstain" and any(k in q_clean for k in ["mat_hang_e", "hang_e", "mon_e", "ban_ko_dc_mon_nao", "khong_ban_duoc", "chua_ban_duoc"]) and any(k in q_clean for k in ["may", "bao_nhieu", "tong_cong"]):
+            # E3.45 Unsold products count / list / string ("mấy mặt hàng ế, bán ko dc món nào", "hàng nào chưa bán được")
+            if answer_type == "abstain" and any(k in q_clean for k in ["mat_hang_e", "hang_e", "mon_e", "ban_ko_dc_mon_nao", "khong_ban_duoc", "chua_ban_duoc", "khong_ban_dc", "khong_ban_ra_dc", "khong_ban_ra_duoc", "khong_ban_ra", "khong_ban_dc_cai_nao", "khong_ban_ra_dc_cai_nao"]):
                 try:
                     sold_prods = ws.duckdb_conn.execute(f"""
                         SELECT DISTINCT _product FROM sales
                         WHERE {date_filter} AND _is_valid_order = true
                     """).fetchall()
                     sold_set = {p[0] for p in sold_prods if p[0]}
-                    all_prods = ws.duckdb_conn.execute("SELECT DISTINCT _product FROM sales").fetchall()
-                    all_set = {p[0] for p in all_prods if p[0]}
-                    unsold_cnt = len(all_set - sold_set)
-                    answer_type, raw_val, confidence = "number", unsold_cnt, 0.95
+                    all_prods = set()
+                    for tname, tbl in ws.tables.items():
+                        if any(k in tname.lower() for k in ["danh_sach_hang_hoa", "danhsachsanpham", "danh_sach_san_pham", "san_pham", "hang_hoa"]):
+                            p_col = next((c for c in tbl.columns if any(k in c.lower() for k in ["ten_hang_hoa", "ten_hang", "ten_san_pham", "ten_sp", "ten", "product_name"])), None)
+                            if p_col:
+                                all_prods.update(tbl[p_col].dropna().unique())
+                    if not all_prods:
+                        all_prods = {p[0] for p in ws.duckdb_conn.execute("SELECT DISTINCT _product FROM sales").fetchall() if p[0]}
+                    unsold_items = sorted(list(all_prods - sold_set))
+                    if expected_type == "number" or any(k in q_clean for k in ["may", "bao_nhieu", "tong_cong"]):
+                        answer_type, raw_val, confidence = "number", len(unsold_items), 0.95
+                    elif expected_type == "list":
+                        answer_type, raw_val, confidence = "list", unsold_items, 0.95
+                    elif expected_type == "string" and unsold_items:
+                        answer_type, raw_val, confidence = "string", unsold_items[0], 0.95
                 except Exception:
                     pass
 
@@ -1645,7 +1750,12 @@ class SemanticPlanner:
                                 SELECT _customer
                                 FROM sales
                                 WHERE {date_filter} AND _is_valid_order = true
-                                  AND _customer NOT IN ('khách lẻ', 'khach le', 'Khách lẻ', 'Khách Lẻ', 'khach_le', 'kl', 'vl')
+                                  AND _customer IS NOT NULL AND TRIM(_customer) != ''
+                                  AND LOWER(TRIM(_customer)) NOT IN ('khách lẻ', 'khach le', 'khach_le', 'khách vãng lai', 'khach vang lai', 'khach_vang_lai', 'kl', 'vl', 'nan', 'none', 'null')
+                                  AND LOWER(_customer) NOT LIKE '%khách lẻ%'
+                                  AND LOWER(_customer) NOT LIKE '%khach le%'
+                                  AND LOWER(_customer) NOT LIKE '%vãng lai%'
+                                  AND LOWER(_customer) NOT LIKE '%vang lai%'
                                 GROUP BY _customer
                                 HAVING COUNT(DISTINCT _order_id) >= {k_val}
                             )

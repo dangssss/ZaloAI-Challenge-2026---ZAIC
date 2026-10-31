@@ -1,5 +1,5 @@
 {
- "prior": 0.7905009759271308,
+ "prior": 0.8964479229379891,
  "min_support": 5,
  "signatures": {
   "boolean:": [
@@ -7,16 +7,24 @@
    8
   ],
   "date:": [
-   85,
-   83
+   84,
+   82
   ],
   "date:lo gan het han nhat con": [
    3,
    2
   ],
   "list:": [
-   77,
-   48
+   38,
+   26
+  ],
+  "list:# top # ban chay nhat": [
+   29,
+   29
+  ],
+  "list:# top # khach mua nhieu": [
+   12,
+   12
   ],
   "list:dual payment method revenue comparison": [
    4,
@@ -31,28 +39,60 @@
    0
   ],
   "list:view": [
-   5,
-   5
+   6,
+   6
   ],
   "number:": [
-   852,
-   695
+   836,
+   749
   ],
   "number:day count with rev": [
    10,
    10
   ],
+  "number:doanh thu hang khong ke don": [
+   8,
+   7
+  ],
+  "number:doanh thu hoat chat cetirizin": [
+   3,
+   2
+  ],
+  "number:doanh thu hoat chat ibuprofen": [
+   4,
+   3
+  ],
+  "number:doanh thu hoat chat loratadin": [
+   3,
+   3
+  ],
+  "number:doanh thu hoat chat natri clorid": [
+   2,
+   2
+  ],
+  "number:doanh thu hoat chat paracetamol": [
+   2,
+   2
+  ],
+  "number:doanh thu hoat chat paracetamol phenylephrin": [
+   3,
+   3
+  ],
+  "number:doanh thu hoat chat povidon iod": [
+   2,
+   2
+  ],
+  "number:doanh thu hoat chat vitamin c": [
+   3,
+   1
+  ],
   "number:doanh thu nhom si #": [
    2,
    1
   ],
-  "number:doanh thu thuoc ke don #": [
-   1,
-   0
-  ],
-  "number:doanh thu thuoc khong ke don": [
-   1,
-   0
+  "number:doanh thu thuoc ke don": [
+   7,
+   4
   ],
   "number:excel pos cashbook reconciliation debt customer": [
    6,
@@ -76,7 +116,7 @@
   ],
   "number:order threshold": [
    7,
-   7
+   6
   ],
   "number:purchase ledger sonhaphang thanh tien": [
    2,
@@ -107,40 +147,148 @@
    1
   ],
   "number:unit quantity sold": [
-   46,
+   4,
    0
   ],
-  "number:view": [
-   96,
-   96
+  "number:unit quantity sold for bia tiger": [
+   1,
+   1
   ],
-  "percent:": [
-   160,
-   147
+  "number:unit quantity sold for ca phe": [
+   2,
+   2
   ],
-  "percent:category share": [
-   28,
-   28
+  "number:unit quantity sold for cappuccino": [
+   1,
+   1
   ],
-  "percent:channel share": [
-   9,
-   7
+  "number:unit quantity sold for cold brew": [
+   1,
+   1
   ],
-  "percent:ti le khach mua": [
+  "number:unit quantity sold for keo cha": [
+   1,
+   1
+  ],
+  "number:unit quantity sold for keo dan": [
+   1,
+   1
+  ],
+  "number:unit quantity sold for nuoc ep": [
+   1,
+   1
+  ],
+  "number:unit quantity sold for nurofen for": [
+   2,
+   2
+  ],
+  "number:unit quantity sold for otrivin #": [
+   1,
+   1
+  ],
+  "number:unit quantity sold for pharmaton essential": [
+   1,
+   1
+  ],
+  "number:unit quantity sold for salonpas cao": [
    1,
    0
   ],
-  "percent:ti le thuoc ke don #": [
-   3,
+  "number:unit quantity sold for sinh to": [
+   2,
+   2
+  ],
+  "number:unit quantity sold for siro ho": [
+   2,
+   2
+  ],
+  "number:unit quantity sold for siro tiffy": [
+   1,
+   1
+  ],
+  "number:unit quantity sold for smecta hop": [
+   1,
    0
   ],
-  "percent:ti trong doanh thu nhom si": [
-   2,
+  "number:unit quantity sold for tra dao": [
+   1,
+   1
+  ],
+  "number:unit quantity sold for tra sua": [
+   3,
+   3
+  ],
+  "number:view": [
+   97,
+   97
+  ],
+  "percent:": [
+   1,
+   1
+  ],
+  "percent:# # don huy # don": [
+   77,
+   77
+  ],
+  "percent:# ca chieu so voi ca": [
+   15,
+   15
+  ],
+  "percent:# doanh thu thuoc ke don": [
+   15,
+   15
+  ],
+  "percent:# so luong don vi co": [
+   38,
+   37
+  ],
+  "percent:# thay doi revenue # so": [
+   103,
+   103
+  ],
+  "percent:# ti le khach mua": [
+   6,
+   6
+  ],
+  "percent:# ti trong category": [
+   47,
+   47
+  ],
+  "percent:# ti trong channel": [
+   7,
+   7
+  ],
+  "percent:# ti trong customer group": [
+   11,
+   11
+  ],
+  "percent:# ti trong payment": [
+   1,
+   1
+  ],
+  "percent:channel share": [
+   1,
    0
   ],
   "string:": [
-   47,
-   27
+   22,
+   12
+  ],
+  "string:# ban chay nhat": [
+   17,
+   17
+  ],
+  "string:# ban gioi nhat": [
+   3,
+   3
+  ],
+  "string:# hang loi nhat": [
+   3,
+   3
+  ],
+  "string:# khach mua nhieu tien nhat": [
+   8,
+   8
   ],
   "string:purchase ledger danhsachnhaphang can tra ncc": [
    2,
@@ -151,15 +299,15 @@
    1
   ],
   "string:top seller": [
-   7,
-   7
+   4,
+   4
   ],
   "table:generic customer debt ranking": [
    10,
    5
   ],
   "unanswerable:du lieu doanh nghiep khong co": [
-   2,
+   1,
    1
   ],
   "unanswerable:du lieu khong co thong tin": [
