@@ -70,13 +70,15 @@ class LocalModel:
     """A causal LM loaded on CUDA; greedy decoding with early JSON stopping and 4-bit quantization support."""
 
     def __init__(self, model_id: str, family: str, load_in_4bit: bool = False, load_in_8bit: bool = False,
-                 max_new_tokens: int = MAX_NEW_TOKENS, assistant_model_id: Optional[str] = None):
+                 max_new_tokens: int = MAX_NEW_TOKENS, assistant_model_id: Optional[str] = None,
+                 lora_path: Optional[str] = None):
         self.model_id = model_id
         self.family = family
         self.load_in_4bit = load_in_4bit
         self.load_in_8bit = load_in_8bit
         self.max_new_tokens = max_new_tokens
         self.assistant_model_id = assistant_model_id
+        self.lora_path = lora_path
         self.model: Any = None
         self.tokenizer: Any = None
         self.assistant_model: Any = None
@@ -115,6 +117,12 @@ class LocalModel:
             model_kwargs["attn_implementation"] = "sdpa"
 
         self.model = model_class.from_pretrained(self.model_id, **model_kwargs)
+        if self.lora_path:
+            try:
+                from peft import PeftModel
+                self.model = PeftModel.from_pretrained(self.model, self.lora_path)
+            except Exception as e:
+                print(f"Warning: Failed to load LoRA adapter from {self.lora_path}: {e}")
         self.model.eval()
 
         if self.assistant_model_id:

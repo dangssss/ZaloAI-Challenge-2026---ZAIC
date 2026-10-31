@@ -644,7 +644,7 @@ class BusinessWorkspace:
         sp_table = next((t for t in ["san_pham", "danh_sach_hang_hoa", "danhsachsanpham", "banhang_hanghoa"] if t in self.tables), None)
         sp_id = pick(sp_table, ["ma_hh", "sku", "ma_hang_hoa", "mahanghoa", "ma_hang", "ma_san_pham_ban", "ma_vach_ean", "ma_hh_lien_quan", "ma_vach", "ma_barcode"]) if sp_table else None
         sp_name = pick(sp_table, ["ten_san_pham", "ten_hang", "ten_hang_hoa", "tengoi", "san_pham", "ten_sp", "mon"]) if sp_table else None
-        sp_cat = pick(sp_table, ["nhom_hang", "danh_muc", "nhom", "loai_hang", "danhmuc", "category"]) if sp_table else None
+        sp_cat = pick(sp_table, ["nhom_hang", "danh_muc", "nhom", "loai_san_pham", "loai_hang", "loai_hang_hoa", "danhmuc", "category"]) if sp_table else None
 
         k_table = next((t for t in ["khach_hang", "danh_sach_khach_hang", "danhsachkhachhang", "banhang_khachhang"] if t in self.tables), None)
         k_id = pick(k_table, ["ma_khach_lesi", "ma_kh", "ma_khach", "makhachhang", "customer_id", "ma_khach_mua", "ma_khach_hang"]) if k_table else None
@@ -818,7 +818,7 @@ class BusinessWorkspace:
         hour_expr = f"TRY_CAST(hd.{qi(hour_col)} AS DOUBLE)" if hour_col else "NULL"
         active_expr = f"CAST(th.{qi(th_act)} AS VARCHAR)" if join_thuoc and th_act else "NULL"
         unit_expr = f"CAST(ct.{qi(unit_col)} AS VARCHAR)" if unit_col else "''"
-        sp_cat = pick(sp_table, ["nhom_hang3_cap", "nhom_hang_3_cap", "nhom_hang", "danh_muc", "nhom", "loai_hang", "danhmuc", "category", "phan_loai"]) if sp_table else None
+        sp_cat = pick(sp_table, ["nhom_hang3_cap", "nhom_hang_3_cap", "nhom_hang", "danh_muc", "nhom", "loai_san_pham", "loai_hang", "loai_hang_hoa", "danhmuc", "category", "phan_loai"]) if sp_table else None
         if not sp_cat and sp_table and sp_table in self.tables:
             sp_cat = next((c for c in self.tables[sp_table].columns if any(k in c.lower() for k in ["nhom", "danh_muc", "category", "phan_loai"])), None)
         cat_expr = f"COALESCE(CAST(sp.{qi(sp_cat)} AS VARCHAR), '')" if sp_table and sp_cat else "''"
@@ -1255,9 +1255,18 @@ class BusinessWorkspace:
         name_col = _first_column(catalog, ("ten_hang_hoa", "ten_san_pham", "ten_sp", "mon", "ten_hang", "san_pham", "hang_hoa", "tengoi", "ten_goi", "ten_mat_hang"))
         if name_col is None and code_col is None:
             return
+        # Merge pharmacy active ingredient if present in a separate table (e.g. danhsachthuoc)
+        thuoc_tbl = _pick_table(self.tables, ("danhsachthuoc", "banhang_thuoc", "thuoc", "thong_tin_thuoc"))
+        if thuoc_tbl is not None and code_col and code_col in catalog.columns:
+            th_code = _first_column(thuoc_tbl, ("ma_sku", "ma_hh", "ma_hang", "ma_sp", "sku"))
+            th_act = _first_column(thuoc_tbl, ("hoat_chat", "thanhphanchinh", "thanh_phan_chinh"))
+            if th_code and th_act and th_act not in catalog.columns:
+                th_map = {str(k).strip(): v for k, v in zip(thuoc_tbl[th_code], thuoc_tbl[th_act]) if pd.notna(k)}
+                catalog = catalog.copy()
+                catalog[th_act] = catalog[code_col].astype(str).str.strip().map(th_map)
         lookups = _catalog_lookups(sales, catalog, code_col, name_col)
         for target, candidates in (
-            ("_category", ("nhom_hang_hoa", "nhom_hang", "loai_hang", "loai_hang_hoa", "loai_san_pham", "danhmuc", "nhom", "danh_muc", "phan_loai")),
+            ("_category", ("nhom_hang_hoa", "nhom_hang", "loai_san_pham", "loai_hang", "loai_hang_hoa", "danhmuc", "nhom", "danh_muc", "phan_loai")),
             ("_active_ingredient", ("hoat_chat", "thanhphanchinh", "thanh_phan_chinh")),
         ):
             current = sales[target] if target in sales.columns else None

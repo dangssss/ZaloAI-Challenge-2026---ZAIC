@@ -134,6 +134,11 @@ def split_by_shop(config: LabConfig) -> dict[str, Any]:
     """Split train questions by shop into train / validation / internal_test, real answers only."""
     preflight(config)
     if config.split_dir.exists():
+        manifest_path = config.split_dir / "manifest.json"
+        if manifest_path.exists():
+            with manifest_path.open(encoding="utf-8") as f:
+                import json
+                return json.load(f)
         raise FileExistsError(config.split_dir)
     questions = read_jsonl(config.root / "train/questions.jsonl")
     answers = {row["id"]: row for row in read_jsonl(config.root / "train/answers.jsonl")}
