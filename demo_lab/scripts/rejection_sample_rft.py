@@ -105,6 +105,8 @@ def run_rejection_sampling(
     model_name: str = "Qwen3-4B-4bit",
     candidates_per_q: int = 8,
     limit: Optional[int] = None,
+    backend: str = "auto",
+    vllm_url: Optional[str] = None,
 ) -> None:
     print(f"Loading questions from {split_dir}...")
     questions_file = split_dir / "questions.jsonl"
@@ -117,9 +119,12 @@ def run_rejection_sampling(
         questions = questions[:limit]
         
     print(f"Total questions to process: {len(questions)}")
-    print(f"Initializing model {model_name}...")
+    print(f"Initializing model {model_name} (backend={backend})...")
     
-    cfg = MODELS.get(model_name, MODELS[DEFAULT_MODEL])
+    cfg = dict(MODELS.get(model_name, MODELS[DEFAULT_MODEL]))
+    cfg["backend"] = backend
+    if vllm_url:
+        cfg["vllm_url"] = vllm_url
     model = LocalModel(**cfg)
     model.load()
     parser = QueryParser(model=model)
@@ -226,6 +231,9 @@ def main() -> None:
     args.add_argument("--model", default="Qwen3-4B-4bit", choices=sorted(MODELS), help="Model to generate candidate specs")
     args.add_argument("--candidates", type=int, default=8, help="Number of candidate specs per failed question")
     args.add_argument("--limit", type=int, default=None, help="Limit number of questions to process")
+    args.add_argument("--backend", default="auto", choices=["auto", "vllm", "vllm_api", "hf"],
+                      help="Inference engine backend: vllm, vllm_api, or hf")
+    args.add_argument("--vllm-url", type=str, default=None, help="URL of external vLLM API server")
     
     opts = args.parse_args()
     run_rejection_sampling(
@@ -234,6 +242,8 @@ def main() -> None:
         model_name=opts.model,
         candidates_per_q=opts.candidates,
         limit=opts.limit,
+        backend=opts.backend,
+        vllm_url=opts.vllm_url,
     )
 
 

@@ -1,7 +1,8 @@
 """Run the whole pipeline on a split of train/ and score it (see evaluation/runner.py).
 
     python demo_lab/scripts/run_pipeline.py --split train --limit 300 --policy p0_first
-    python demo_lab/scripts/run_pipeline.py --split train --policy p0_first --model Qwen3-4B-4bit --lora-path checkpoints/qwen_lora
+    python demo_lab/scripts/run_pipeline.py --split train --policy p0_first --model Qwen3-4B-4bit --backend vllm
+    python demo_lab/scripts/run_pipeline.py --split train --policy p0_first --backend vllm_api --vllm-url http://localhost:8000/v1
 """
 
 from __future__ import annotations
@@ -25,12 +26,17 @@ def main() -> None:
     args = argparse.ArgumentParser(description="Run evaluation pipeline on a data split")
     args.add_argument("--split", default="train", choices=["train", *SPLITS])
     args.add_argument("--limit", type=int, default=None)
-    args.add_argument("--policy", default="router", choices=POLICIES)
+    args.add_argument("--policy", default="p0_first", choices=POLICIES)
     args.add_argument("--model", default=DEFAULT_MODEL, choices=sorted(MODELS))
     args.add_argument("--lora-path", type=str, default=None, help="Path to fine-tuned LoRA weights adapter")
+    args.add_argument("--backend", default="auto", choices=["auto", "vllm", "vllm_api", "hf"],
+                      help="Inference engine: vLLM (in-process or API) or HuggingFace")
+    args.add_argument("--vllm-url", type=str, default=None, help="URL of external vLLM API server")
     options = args.parse_args()
 
-    model = None if options.policy == "p0_only" else load_model(options.model, lora_path=options.lora_path)
+    model = None if options.policy == "p0_only" else load_model(
+        options.model, lora_path=options.lora_path, backend=options.backend, vllm_url=options.vllm_url
+    )
     pipeline = build_pipeline(policy=options.policy, model=model)
     report, run_dir = run_split(pipeline, options.split, options.limit)
     metrics = report["metrics"]

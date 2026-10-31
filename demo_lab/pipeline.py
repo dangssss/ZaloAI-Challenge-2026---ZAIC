@@ -172,18 +172,23 @@ def load_trust(path: Optional[Path] = None) -> TrustTable:
 
 # ---- building and running -------------------------------------------------------------------
 
-def load_model(name: str = DEFAULT_MODEL, lora_path: Optional[str] = None) -> LocalModel:
-    """Load a local model on the GPU once; pass it to build_pipeline to reuse it."""
+def load_model(name: str = DEFAULT_MODEL, lora_path: Optional[str] = None,
+               backend: str = "auto", vllm_url: Optional[str] = None) -> LocalModel:
+    """Load a local or served model on GPU; pass to build_pipeline to reuse it."""
     cfg = dict(MODELS[name])
     if lora_path:
         cfg["lora_path"] = str(lora_path)
+    cfg["backend"] = backend
+    if vllm_url:
+        cfg["vllm_url"] = vllm_url
     model = LocalModel(**cfg)
     model.load()
     return model
 
 
 def build_pipeline(set_dir: Path = TRAIN_DIR, policy: str = "router", model: Optional[LocalModel] = None,
-                   lora_path: Optional[str] = None, model_name: str = DEFAULT_MODEL) -> Pipeline:
+                   lora_path: Optional[str] = None, model_name: str = DEFAULT_MODEL,
+                   backend: str = "auto", vllm_url: Optional[str] = None) -> Pipeline:
     """A pipeline for one question-set folder (rulebook.md, calendar.csv, data/<shop>/).
 
     The set's own rulebook and calendar are used, so a new set with new shops runs
@@ -193,7 +198,7 @@ def build_pipeline(set_dir: Path = TRAIN_DIR, policy: str = "router", model: Opt
     parser = None
     if policy != "p0_only":
         if model is None:
-            model = load_model(model_name, lora_path=lora_path)
+            model = load_model(model_name, lora_path=lora_path, backend=backend, vllm_url=vllm_url)
         parser = QueryParser(model, load_rules(str(set_dir / "rulebook.md")))
     return Pipeline(str(set_dir / "calendar.csv"), load_trust(), parser, policy, data_dir=set_dir / "data")
 

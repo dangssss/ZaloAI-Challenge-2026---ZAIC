@@ -5,7 +5,8 @@ rulebook.md, calendar.csv and data/<shop>/. The set's own rulebook and calendar
 are used, so a private set with new shops and new industry rules runs the same way.
 
     python demo_lab/scripts/submit.py --set-dir public_test --out result/submission.jsonl --policy p0_first
-    python demo_lab/scripts/submit.py --set-dir public_test --out result/submission.jsonl --policy p0_first --model Qwen3-4B-4bit --lora-path checkpoints/qwen_lora
+    python demo_lab/scripts/submit.py --set-dir public_test --out result/submission.jsonl --policy p0_first --backend vllm
+    python demo_lab/scripts/submit.py --set-dir public_test --out result/submission.jsonl --policy p0_first --backend vllm_api --vllm-url http://localhost:8000/v1
 
 Each line of the output: {"id", "type", "answer"} (or "reason" for unanswerable).
 A trace line per question goes to <out>.log.jsonl.
@@ -32,6 +33,9 @@ def main() -> None:
     args.add_argument("--policy", default="p0_first", choices=POLICIES)
     args.add_argument("--model", default=DEFAULT_MODEL, choices=sorted(MODELS))
     args.add_argument("--lora-path", type=str, default=None, help="Path to fine-tuned LoRA weights adapter")
+    args.add_argument("--backend", default="auto", choices=["auto", "vllm", "vllm_api", "hf"],
+                      help="Inference engine: vLLM (in-process or API) or HuggingFace")
+    args.add_argument("--vllm-url", type=str, default=None, help="URL of external vLLM API server")
     args.add_argument("--limit", type=int, default=None)
     args.add_argument("--progress-every", type=int, default=25)
     options = args.parse_args()
@@ -39,7 +43,9 @@ def main() -> None:
         if not (options.set_dir / name).exists():
             raise SystemExit(f"{options.set_dir} has no {name}")
     questions = read_questions(options.set_dir / "questions.jsonl")[:options.limit]
-    model = None if options.policy == "p0_only" else load_model(options.model, lora_path=options.lora_path)
+    model = None if options.policy == "p0_only" else load_model(
+        options.model, lora_path=options.lora_path, backend=options.backend, vllm_url=options.vllm_url
+    )
     write_submission(build_pipeline(options.set_dir, options.policy, model), questions, options.out, progress_every=options.progress_every)
     print("WROTE", options.out, "and", options.out.with_suffix(".log.jsonl"))
 

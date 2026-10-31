@@ -1,14 +1,25 @@
-"""A local instruct model on the GPU, used by the query parser (one model at a time).
+"""A local or served instruct model on the GPU, used by the query parser.
 
-    model = LocalModel(**MODELS["Qwen3-4B"]); model.load()
+Supports 3 backends:
+1. vLLM (In-Process): Ultra-fast continuous batching and PagedAttention (pip install vllm).
+2. vLLM (HTTP API): Connects to standalone vLLM / SGLang server (e.g. http://localhost:8000/v1).
+3. HuggingFace: Native fallback via AutoModelForCausalLM with 4-bit / 8-bit support.
+
+Usage:
+    model = LocalModel(**MODELS["Qwen3-4B-4bit"], backend="auto")
+    model.load()
     text, input_tokens, output_tokens, seconds = model.generate(messages)
 """
 
 from __future__ import annotations
 
 import gc
+import json
+import os
 import time
 from typing import Any, Optional
+import urllib.request
+import urllib.error
 
 import torch
 
@@ -18,8 +29,10 @@ MODELS: dict[str, dict[str, Any]] = {
     "Qwen2.5-1.5B": {"model_id": "Qwen/Qwen2.5-1.5B-Instruct", "family": "qwen"},
     "Qwen2.5-7B": {"model_id": "Qwen/Qwen2.5-7B-Instruct", "family": "qwen"},
     "Qwen2.5-7B-4bit": {"model_id": "Qwen/Qwen2.5-7B-Instruct", "family": "qwen", "load_in_4bit": True},
+    "Qwen2.5-7B-AWQ": {"model_id": "Qwen/Qwen2.5-7B-Instruct-AWQ", "family": "qwen"},
     "Qwen2.5-14B": {"model_id": "Qwen/Qwen2.5-14B-Instruct", "family": "qwen"},
     "Qwen2.5-14B-4bit": {"model_id": "Qwen/Qwen2.5-14B-Instruct", "family": "qwen", "load_in_4bit": True},
+    "Qwen2.5-14B-AWQ": {"model_id": "Qwen/Qwen2.5-14B-Instruct-AWQ", "family": "qwen"},
     "Phi-4-mini": {"model_id": "microsoft/Phi-4-mini-instruct", "family": "phi"},
     "Gemma-4-E2B": {"model_id": "google/gemma-4-E2B-it", "family": "gemma4"},
 }
@@ -66,12 +79,41 @@ class JsonClosureStoppingCriteria:
         return False
 
 
+def extract_closed_json(text: str) -> Optional[str]:
+    """Helper to cut off text at first closed JSON object '{...}'."""
+    first_brace = text.find("{")
+    if first_brace == -1:
+        return None
+    open_cnt = 0
+    in_string = False
+    escape = False
+    for i, ch in enumerate(text[first_brace:], start=first_brace):
+        if escape:
+            escape = False
+            continue
+        if ch == "\\":
+            escape = True
+            continue
+        if ch == '"':
+            in_string = not in_string
+            continue
+        if not in_string:
+            if ch == '{':
+                open_cnt += 1
+            elif ch == '}':
+                open_cnt -= 1
+                if open_cnt == 0:
+                    return text[first_brace:i + 1]
+    return text[first_brace:]
+
+
 class LocalModel:
-    """A causal LM loaded on CUDA; greedy decoding with early JSON stopping and 4-bit quantization support."""
+    """Multi-backend LLM runner: vLLM (in-process or HTTP API) with HuggingFace fallback."""
 
     def __init__(self, model_id: str, family: str, load_in_4bit: bool = False, load_in_8bit: bool = False,
                  max_new_tokens: int = MAX_NEW_TOKENS, assistant_model_id: Optional[str] = None,
-                 lora_path: Optional[str] = None):
+                 lora_path: Optional[str] = None, backend: str = "auto",
+                 vllm_url: Optional[str] = None, gpu_memory_utilization: float = 0.85):
         self.model_id = model_id
         self.family = family
         self.load_in_4bit = load_in_4bit
@@ -79,12 +121,77 @@ class LocalModel:
         self.max_new_tokens = max_new_tokens
         self.assistant_model_id = assistant_model_id
         self.lora_path = lora_path
+        self.backend = backend
+        self.vllm_url = vllm_url or os.environ.get("VLLM_API_BASE")
+        self.gpu_memory_utilization = gpu_memory_utilization
+        
+        self.active_backend = "hf"
         self.model: Any = None
         self.tokenizer: Any = None
         self.assistant_model: Any = None
+        self.vllm_engine: Any = None
 
     def load(self) -> None:
+        # 1. Check if vLLM HTTP API is requested or running
+        if self.backend == "vllm_api" or (self.backend == "auto" and self.vllm_url):
+            url = self.vllm_url or "http://localhost:8000/v1"
+            if self._check_vllm_api_available(url):
+                print(f"[LLM] Connected to external vLLM API server at {url} (High-Speed Mode)")
+                self.active_backend = "vllm_api"
+                self.vllm_url = url
+                return
+            elif self.backend == "vllm_api":
+                raise ConnectionError(f"Cannot connect to vLLM API server at {url}")
+
+        # 2. Check if embedded vLLM can be loaded
+        if self.backend in ("vllm", "auto"):
+            try:
+                from vllm import LLM, SamplingParams
+                print(f"[LLM] Loading in-process vLLM engine for {self.model_id} (PagedAttention acceleration)...")
+                vllm_kwargs: dict[str, Any] = {
+                    "model": self.model_id,
+                    "tensor_parallel_size": 1,
+                    "gpu_memory_utilization": self.gpu_memory_utilization,
+                    "max_model_len": min(MAX_PROMPT_TOKENS, 4096),
+                    "trust_remote_code": False,
+                }
+                if self.load_in_4bit:
+                    vllm_kwargs["quantization"] = "bitsandbytes"
+                    vllm_kwargs["load_format"] = "bitsandbytes"
+                elif "AWQ" in self.model_id.upper():
+                    vllm_kwargs["quantization"] = "awq"
+                    
+                if self.lora_path:
+                    vllm_kwargs["enable_lora"] = True
+                    vllm_kwargs["max_lora_rank"] = 64
+
+                self.vllm_engine = LLM(**vllm_kwargs)
+                self.active_backend = "vllm"
+                print(f"[LLM] vLLM engine loaded successfully!")
+                return
+            except ImportError:
+                if self.backend == "vllm":
+                    raise ImportError("vllm is not installed. Run 'pip install vllm' or use backend='hf'")
+                # Fall back to HF when backend is auto
+                pass
+            except Exception as e:
+                print(f"[LLM] In-process vLLM initialization failed ({e}), falling back to HuggingFace...")
+
+        # 3. Native HuggingFace Backend
+        self._load_huggingface()
+
+    def _check_vllm_api_available(self, url: str) -> bool:
+        try:
+            req = urllib.request.Request(f"{url.rstrip('/')}/models", headers={"User-Agent": "DataMateClient"})
+            with urllib.request.urlopen(req, timeout=1.5) as resp:
+                return resp.status == 200
+        except Exception:
+            return False
+
+    def _load_huggingface(self) -> None:
         from transformers import AutoModelForCausalLM, AutoTokenizer
+        self.active_backend = "hf"
+        print(f"[LLM] Loading HuggingFace model {self.model_id}...")
 
         self.tokenizer = AutoTokenizer.from_pretrained(self.model_id, trust_remote_code=False)
         model_class = AutoModelForCausalLM
@@ -121,6 +228,7 @@ class LocalModel:
             try:
                 from peft import PeftModel
                 self.model = PeftModel.from_pretrained(self.model, self.lora_path)
+                print(f"[LLM] Successfully attached LoRA adapter from {self.lora_path}")
             except Exception as e:
                 print(f"Warning: Failed to load LoRA adapter from {self.lora_path}: {e}")
         self.model.eval()
@@ -138,14 +246,76 @@ class LocalModel:
                 self.assistant_model = None
 
     def unload(self) -> None:
-        """Free the GPU memory, so another model can be loaded."""
-        self.model = self.tokenizer = self.assistant_model = None
+        """Free GPU memory."""
+        self.model = self.tokenizer = self.assistant_model = self.vllm_engine = None
         gc.collect()
         if torch.cuda.is_available():
             torch.cuda.empty_cache()
 
     def generate(self, messages: list[dict[str, str]], stop_on_json: bool = True) -> tuple[str, int, int, float]:
-        """One greedy completion: (text, input tokens, output tokens, seconds)."""
+        """Dispatch generation to active backend."""
+        if self.active_backend == "vllm_api":
+            return self._generate_vllm_api(messages)
+        elif self.active_backend == "vllm":
+            return self._generate_vllm_local(messages, stop_on_json=stop_on_json)
+        else:
+            return self._generate_hf(messages, stop_on_json=stop_on_json)
+
+    def _generate_vllm_api(self, messages: list[dict[str, str]]) -> tuple[str, int, int, float]:
+        started = time.perf_counter()
+        url = f"{self.vllm_url.rstrip('/')}/chat/completions"
+        payload = {
+            "model": self.model_id,
+            "messages": messages,
+            "max_tokens": self.max_new_tokens,
+            "temperature": 0.0,
+            "stop": ["\n\n\n", "<|im_end|>"]
+        }
+        data = json.dumps(payload).encode("utf-8")
+        req = urllib.request.Request(url, data=data, headers={"Content-Type": "application/json"})
+        
+        with urllib.request.urlopen(req, timeout=30) as resp:
+            res_json = json.loads(resp.read().decode("utf-8"))
+            
+        choice = res_json["choices"][0]
+        text = choice["message"]["content"]
+        usage = res_json.get("usage", {})
+        in_tokens = usage.get("prompt_tokens", 0)
+        out_tokens = usage.get("completion_tokens", 0)
+        
+        closed_json = extract_closed_json(text)
+        final_text = closed_json if closed_json else text
+        return final_text, in_tokens, out_tokens, time.perf_counter() - started
+
+    def _generate_vllm_local(self, messages: list[dict[str, str]], stop_on_json: bool = True) -> tuple[str, int, int, float]:
+        from vllm import SamplingParams
+        from vllm.lora.request import LoRARequest
+
+        started = time.perf_counter()
+        tokenizer = self.vllm_engine.get_tokenizer()
+        prompt_str = tokenizer.apply_chat_template(messages, tokenize=False, add_generation_prompt=True)
+        in_tokens = len(tokenizer.encode(prompt_str))
+        
+        stop_words = ["<|im_end|>", "<|endoftext|>"]
+        sampling_params = SamplingParams(
+            temperature=0.0,
+            max_tokens=self.max_new_tokens,
+            stop=stop_words,
+        )
+        lora_req = LoRARequest("adapter", 1, self.lora_path) if self.lora_path else None
+        
+        outputs = self.vllm_engine.generate([prompt_str], sampling_params, lora_request=lora_req, use_tqdm=False)
+        out_text = outputs[0].outputs[0].text
+        out_tokens = len(outputs[0].outputs[0].token_ids)
+        
+        if stop_on_json:
+            closed = extract_closed_json(out_text)
+            if closed:
+                out_text = closed
+                
+        return out_text, in_tokens, out_tokens, time.perf_counter() - started
+
+    def _generate_hf(self, messages: list[dict[str, str]], stop_on_json: bool = True) -> tuple[str, int, int, float]:
         from transformers import StoppingCriteriaList
 
         if self.model is None:
