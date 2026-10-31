@@ -1,17 +1,25 @@
 {
- "prior": 0.8964479229379891,
+ "prior": 0.9556620730976633,
  "min_support": 5,
  "signatures": {
   "boolean:planner b# tang truong thay doi": [
    10,
-   8
+   10
+  ],
+  "date:lo dau gio xanh con o": [
+   1,
+   1
   ],
   "date:lo gan het han nhat con": [
    3,
    2
   ],
+  "date:lo siro an ngon ich nhi": [
+   1,
+   1
+  ],
   "date:planner unlabelled branch": [
-   84,
+   82,
    82
   ],
   "list:# top # ban chay nhat": [
@@ -22,9 +30,17 @@
    12,
    12
   ],
-  "list:dual payment method revenue comparison": [
-   4,
+  "list:danh sach hang het han tu": [
+   1,
    1
+  ],
+  "list:dual payment method revenue comparison": [
+   2,
+   1
+  ],
+  "list:no them va tra duoc cua": [
+   8,
+   8
   ],
   "list:no them va tra no cua": [
    3,
@@ -32,19 +48,23 @@
   ],
   "list:planner d# customer ranking": [
    20,
-   19
+   20
+  ],
+  "list:planner d# multi channel or multi": [
+   4,
+   2
   ],
   "list:planner d# product ranking": [
-   15,
+   13,
    4
   ],
   "list:planner d# three consecutive months revenue": [
    3,
    3
   ],
-  "list:sqlite pos reconciliation debt sum": [
-   1,
-   0
+  "list:tuoi no khach den het ngay": [
+   3,
+   3
   ],
   "list:view": [
    6,
@@ -55,16 +75,16 @@
    10
   ],
   "number:doanh thu hang khong ke don": [
-   8,
-   7
+   9,
+   9
   ],
   "number:doanh thu hoat chat cetirizin": [
    3,
-   2
+   3
   ],
   "number:doanh thu hoat chat ibuprofen": [
    4,
-   3
+   4
   ],
   "number:doanh thu hoat chat loratadin": [
    3,
@@ -88,39 +108,31 @@
   ],
   "number:doanh thu hoat chat vitamin c": [
    3,
-   1
+   3
   ],
   "number:doanh thu nhom si #": [
    2,
    1
   ],
   "number:doanh thu thuoc ke don": [
-   7,
-   4
-  ],
-  "number:excel pos cashbook reconciliation debt customer": [
    6,
-   3
-  ],
-  "number:excel pos cashbook reconciliation debt sum": [
-   2,
-   0
-  ],
-  "number:generic order level debt customer count": [
-   1,
-   0
-  ],
-  "number:generic order level debt sum": [
-   13,
-   2
+   6
   ],
   "number:lai gop toan tiem #": [
    3,
    0
   ],
+  "number:no cac don qua # ngay": [
+   5,
+   5
+  ],
   "number:order threshold": [
    7,
-   6
+   7
+  ],
+  "number:planner e# average order revenue": [
+   2,
+   2
   ],
   "number:planner e# cancelled orders count": [
    33,
@@ -132,35 +144,35 @@
   ],
   "number:planner e# order count": [
    36,
-   35
+   36
   ],
   "number:planner e# product unit price": [
-   36,
-   33
+   37,
+   37
   ],
   "number:planner e# specific product category revenue": [
-   119,
-   110
+   130,
+   127
   ],
   "number:planner e# staff sales orders": [
    1,
    1
   ],
   "number:planner e# total revenue": [
-   372,
-   316
+   350,
+   327
   ],
-  "number:planner e# unsold products count": [
-   5,
-   3
+  "number:planner e# unsold products count list": [
+   9,
+   8
   ],
   "number:planner e#b general average order value": [
-   90,
-   84
+   88,
+   88
   ],
   "number:planner e#c order bill count": [
    97,
-   94
+   96
   ],
   "number:planner e#d drink size count": [
    19,
@@ -172,7 +184,7 @@
   ],
   "number:planner e#h orders with revenue": [
    3,
-   0
+   3
   ],
   "number:purchase ledger sonhaphang thanh tien": [
    2,
@@ -182,25 +194,33 @@
    1,
    0
   ],
+  "number:so khach con no den het": [
+   13,
+   13
+  ],
   "number:so khach mua": [
    3,
    0
   ],
-  "number:sqlite pos reconciliation debt customer count": [
-   1,
+  "number:so mat hang co lo het": [
+   2,
    1
-  ],
-  "number:sqlite pos reconciliation debt sum": [
-   8,
-   4
   ],
   "number:staff revenue": [
    9,
    9
   ],
+  "number:tien khach tra no trong ky": [
+   20,
+   20
+  ],
   "number:tien thu no trong thang #": [
    1,
    1
+  ],
+  "number:tong so no khach con thieu": [
+   6,
+   6
   ],
   "number:unit quantity sold": [
    4,
@@ -275,8 +295,8 @@
    3
   ],
   "number:view": [
-   97,
-   97
+   96,
+   96
   ],
   "percent:# # don huy # don": [
    77,
@@ -347,7 +367,7 @@
    9
   ],
   "string:planner d# product ranking": [
-   6,
+   5,
    1
   ],
   "string:planner d# supplier ranking": [
@@ -365,10 +385,6 @@
   "string:top seller": [
    4,
    4
-  ],
-  "table:generic customer debt ranking": [
-   10,
-   5
   ],
   "unanswerable:du lieu doanh nghiep khong co": [
    1,

@@ -24,7 +24,9 @@ from demo_lab.paths import RESOURCES
 from demo_lab.question.normalizer import fold
 
 TRUST_PATH = RESOURCES / "p0_trust.json"
-TRUST_MIN = 0.9      # precision for P0 to answer without asking the LLM
+# Precision for P0 to answer without asking the LLM. Chosen on train, one shop held out
+# at a time: 0.95 beat 0.9 (fewer P0 answers, a third as many wrong) once P0 grew.
+TRUST_MIN = 0.95
 MIN_SUPPORT = 5      # answers seen on train before a signature's precision counts
 SIGNATURE_WORDS = 6
 
