@@ -1,5 +1,6 @@
-"""Answer three question families straight from the canonical views.
+"""Answer four question families straight from the canonical views.
 
+  cash_by_shift     tiền mặt thu được ca sáng / ca chiều: theo giờ thu trên phiếu thu, gồm cả tiền trả nợ
   purchase_total    tổng tiền / giá trị phiếu nhập trong kỳ (rulebook §5: ngày phiếu, bỏ phiếu huỷ)
   avg_import_price  giá nhập bình quân một mặt hàng trong kỳ, theo số lượng nhập, theo đơn vị nhập
   stock_on_day      tồn kho một mặt hàng lúc hết một ngày (số đơn vị cơ bản, hoặc [chẵn, lẻ])
@@ -29,6 +30,9 @@ def _q(text: str) -> str:
 
 def family(question: str) -> Optional[str]:
     q = _q(question)
+    if (re.search(r"\btien mat\b", q.lower()) and re.search(r"\bca (sang|chieu|toi)\b", q.lower())
+            and not re.search(r"\bdoanh (thu|so)\b|\bty le\b|\bti le\b|phan tram|%", q.lower())):
+        return "cash_by_shift"
     if "nhap" in q and re.search(r"binh quan|trung binh", q) and re.search(r"gia|tien", q):
         return "avg_import_price"
     asks_total = (re.search(r"tong (gia tri|tien)[a-z ]*(phieu nhap|nhap hang|hang nhap)", q)
@@ -42,6 +46,19 @@ def family(question: str) -> Optional[str]:
             and not re.search(r"gia von|tien hang|gia tri|het han|\blo hang\b|\bso lo\b|\blo thuoc\b|\bno\b|tra no|khach", q)):
         return "stock_on_day"
     return None
+
+
+def _cash_by_shift(question: str, start: str, end: str, ws: Any) -> Optional[Result]:
+    """Cash taken in one shift: by the payment's own time, debt repayments included (engine/cash.py)."""
+    from demo_lab.engine.cash import cash_received
+    from demo_lab.engine.plan_context import Period, PlanError, build_sales_context
+
+    shift = re.search(r"\bca (sang|chieu|toi)\b", _q(question).lower()).group(1)
+    try:
+        value = cash_received(build_sales_context(ws), Period(start, end), shift)
+    except PlanError:
+        return None  # no payment records or no payment clock: the planner's own solvers decide
+    return "number", value, CONFIDENCE, f"view cash by shift ({shift})"
 
 
 def _money(value: float) -> int:
@@ -150,6 +167,8 @@ def solve(question: str, as_of_date: str, ws: Any, temporal_engine: Any) -> Opti
         # period ("th này"); a sum over that would be a confident wrong answer.
         if kind != "stock_on_day" and start <= "1970-01-01":
             return None
+        if kind == "cash_by_shift":
+            return _cash_by_shift(question, start, end, ws)
         result, _ = answer(kind, question, start, end, get_canonical_views(ws))
     except Exception:  # a view problem must never break the P0 path
         return None

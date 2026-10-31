@@ -42,6 +42,8 @@ METRICS: dict[str, str] = {
     "avg_import_price": "giá nhập bình quân theo số lượng nhập, theo đơn vị nhập (§5)",
     "stock_quantity": "tồn lúc hết ngày, đơn vị cơ bản (§2, §5)",
     "stock_value": "giá trị hàng tồn kho hết ngày theo giá vốn trong danh mục, mọi mặt hàng còn tồn (§5); as_of",
+    "cash_received": "tiền mặt thu được trong kỳ (báo cáo tiền mặt, thu tiền mặt ca sáng / ca chiều): theo giờ thu "
+                     "thực tế, gồm cả tiền khách trả nợ; ca ghi filter shift",
     "expiring_stock_value": "tiền vốn phần còn tồn của lô hết hạn trong khoảng, theo giá nhập lô (§6 nhà thuốc); "
                             "params {\"expiry_between\": \"từ ... đến hết ...\"} hoặc {\"expiry_within_days\": N}",
     "nearest_expiry": "hạn dùng sớm nhất của lô còn tồn, chưa quá hạn (§6 nhà thuốc); filters product; answer_type date",

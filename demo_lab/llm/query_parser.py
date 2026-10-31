@@ -94,6 +94,9 @@ EXAMPLES: tuple[tuple[str, dict[str, Any]], ...] = (
     ("Hết ngày 30/04/2026 hàng trong kho đáng bao nhiêu tiền theo giá vốn?",
      {"answer_type": "number", "operation": "value", "source": "order_lines", "measure": {"metric": "stock_value"},
       "as_of": {"text": "hết ngày 30/04/2026"}}),
+    ("Ca chiều hôm qua thu được bao nhiêu tiền mặt?",
+     {"answer_type": "number", "operation": "value", "source": "order_lines", "measure": {"metric": "cash_received"},
+      "periods": [{"text": "hôm qua"}], "filters": [{"column": "shift", "value": "chiều"}]}),
     ("Cửa hàng ở quận nào?",
      {"answerable": False, "answer_type": "unanswerable", "reason": "dữ liệu không ghi địa chỉ"}),
 )

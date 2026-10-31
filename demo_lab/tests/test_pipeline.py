@@ -384,6 +384,36 @@ class FinetuneTests(unittest.TestCase):
                                                     "completion": [{"role": "assistant", "content": "{}"}]}])
 
 
+class ToppingTests(unittest.TestCase):
+    """A topping written in the drink's cell is its own item (rulebook rule on toppings)."""
+
+    def sales(self, products, amounts, qty=None):
+        import pandas as pd
+        qty = qty or [1] * len(products)
+        return pd.DataFrame({"_order_id": [f"O{i}" for i in range(len(products))], "_product": products,
+                             "_qty": qty, "_base_qty": qty, "_amount": amounts,
+                             "_price": [a / q for a, q in zip(amounts, qty)], "_unit": ["ly"] * len(products),
+                             "_cost": [None] * len(products)})
+
+    def test_drink_plus_topping_becomes_two_items_with_the_topping_price(self):
+        from demo_lab.ingest.toppings import split_toppings
+        sales = self.sales(["Topping Trân châu đen", "Trà sữa + Topping Trân châu đen", "Hồng trà (thêm trân châu đen x2)"],
+                           [7000, 74000, 44000], qty=[1, 2, 1])
+        out = split_toppings(sales)
+        rows = list(zip(out["_order_id"], out["_product"], out["_qty"], out["_amount"]))
+        self.assertIn(("O1", "Trà sữa", 2, 60000.0), rows)
+        self.assertIn(("O1", "Topping Trân châu đen", 2, 14000.0), rows)
+        self.assertIn(("O2", "Hồng trà", 1, 30000.0), rows)
+        self.assertIn(("O2", "Topping Trân châu đen", 2, 14000.0), rows)
+        self.assertEqual(out["_amount"].sum(), sales["_amount"].sum())
+
+    def test_names_that_are_not_drink_and_topping_stay_whole(self):
+        from demo_lab.ingest.toppings import split_toppings
+        sales = self.sales(["Combo A + B", "Topping Kem cheese", "Topping Trân châu (đen)", "Trà sữa trân châu"],
+                           [50000, 12000, 7000, 35000])
+        self.assertIs(split_toppings(sales), sales)
+
+
 class SourceTests(unittest.TestCase):
     def test_no_control_characters_in_lab_sources(self):
         from pathlib import Path

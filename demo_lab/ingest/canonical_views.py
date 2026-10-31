@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import re
 from dataclasses import dataclass, field
+from datetime import datetime
 from typing import Any, Optional
 
 import pandas as pd
@@ -296,6 +297,10 @@ def _section_frame(ws: Any, section: ColumnSection) -> tuple[Optional[pd.DataFra
             renamed[role] = renamed[role].where(renamed[role].notna(), frame[column])
         else:
             renamed[role] = frame[column]
+        if role == "paid_at" and f"__hour_{column}" in frame.columns:
+            # Loading cuts a datetime cell to its date and keeps the clock in __hour_<column>;
+            # cash by shift (§2) is counted by the hour the money was taken.
+            renamed["paid_hour"] = frame[f"__hour_{column}"]
     out = pd.DataFrame(renamed, index=frame.index).reset_index(drop=True)
     out["_source_table"] = table_name
     return out, table_name, missing
@@ -606,7 +611,22 @@ def _build_payments(views: CanonicalViews, frames: list[pd.DataFrame]) -> None:
     payments["amount"] = payments["amount"].map(_number)
     if "paid_at" in payments:
         payments["paid_date"] = payments["paid_at"].map(_iso_date)
+        clock = payments["paid_at"].map(_clock_hour)
+        hour = pd.to_numeric(payments["paid_hour"], errors="coerce") if "paid_hour" in payments else clock
+        payments["paid_hour"] = hour.where(hour.notna(), clock)
     views.views["payments"] = payments.reset_index(drop=True)
+
+
+def _clock_hour(value: Any) -> Optional[float]:
+    """Hour of day (minutes as a fraction) of a timestamp cell; None for a date without a time."""
+    if isinstance(value, str):
+        match = re.search(r"\b(\d{1,2}):(\d{2})(?::\d{2})?\b", value)
+        return int(match.group(1)) + int(match.group(2)) / 60 if match else None
+    if isinstance(value, (pd.Timestamp, datetime)):
+        if value.hour == value.minute == value.second == 0:
+            return None  # a bare date: midnight is not a recorded clock
+        return value.hour + value.minute / 60
+    return None
 
 
 def build_canonical_views(ws: Any, readme: Optional[ShopReadme] = None) -> CanonicalViews:

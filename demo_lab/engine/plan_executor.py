@@ -16,6 +16,7 @@ import pandas as pd
 
 from app.output import OutputFormatter
 from app.temporal import TemporalEngine
+from demo_lab.engine.cash import cash_received
 from demo_lab.engine.debt import DEBT_MEASURES, aged_debt, debt_by_customer, debt_value
 from demo_lab.question.entity_linker import link
 from demo_lab.engine.lots import (
@@ -403,6 +404,16 @@ def _unit_price_on_day(executor: PlanExecutor, plan: QueryPlan) -> float:
     return _round_half_up(float(per_base.mode().min()))
 
 
+def _cash_received(executor: PlanExecutor, plan: QueryPlan) -> int:
+    """Cash taken in the period, by payment time, debt repayments included (engine/cash.py)."""
+    if not plan.periods:
+        raise PlanError("period_missing")
+    shifts = [f.value for f in plan.filters if f.field == "shift"]
+    if any(f.field not in ("shift", "payment_method") for f in plan.filters):
+        raise PlanError("cash_filters_unsupported")
+    return cash_received(executor.context, executor.period(plan.periods[0]), shifts[0] if shifts else None)
+
+
 def _stock_value(executor: PlanExecutor, plan: QueryPlan) -> int:
     """§5: stock at the end of the asked day of every item still in stock x its catalog cost
     per base unit. Names that differ only in spacing or accents are one item."""
@@ -481,6 +492,8 @@ def _operate(executor: PlanExecutor, plan: QueryPlan) -> tuple[str, Any]:
         return "number", _stock_value(executor, plan)
     if measure == "unit_price_on_day" and operation == "value":
         return "number", _unit_price_on_day(executor, plan)
+    if measure == "cash_received" and operation == "value":
+        return "number", _cash_received(executor, plan)
     if measure in DEBT_MEASURES:
         return _debt_answer(executor, plan)
     periods = [executor.period(span) for span in plan.periods]

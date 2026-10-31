@@ -284,3 +284,39 @@ class QuantityRepairTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class CashByShiftTests(unittest.TestCase):
+    """Cash is counted by the payment's own time, debt repayments included, cancelled orders left out."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.engine = TemporalEngine()
+
+    def shop(self, hours=True):
+        rows = [_line("O1", "2026-03-02", "Cà phê", 30000), _line("O2", "2026-03-02", "Cà phê", 30000, status="huỷ"),
+                _line("O3", "2026-03-02", "Trà", 40000), _line("O4", "2026-03-03", "Trà", 40000)]
+        ws, views = _shop(rows)
+        views.views["payments"] = pd.DataFrame({
+            "order_id": ["O1", "O2", "OLD", "O3", "O4"],
+            "amount": [30000.0, 30000.0, 50000.0, 40000.0, 40000.0],
+            "paid_date": ["2026-03-02", "2026-03-02", "2026-03-02", "2026-03-02", "2026-03-03"],
+            "paid_hour": [9.0, 15.0, 16.5, 10.0, 9.0] if hours else [None] * 5,
+            "payment_method": ["Tiền mặt", "Tiền mặt", "cash", "Chuyển khoản", "Tiền mặt"]})
+        return ws
+
+    def answer(self, ws, shift=None):
+        filters = [{"field": "shift", "value": shift}] if shift else []
+        return execute_plan({"id": "q", "as_of_date": AS_OF},
+                            _plan("cash_received", periods=("ngày 02/03/2026",), filters=filters), ws, self.engine)
+
+    def test_shifts_split_the_day_by_payment_time(self):
+        ws = self.shop()
+        self.assertEqual(self.answer(ws, "sáng")[0]["answer"], 30000)     # transfer O3 is not cash
+        self.assertEqual(self.answer(ws, "chiều")[0]["answer"], 50000)    # an old debt paid in cash counts
+        self.assertEqual(self.answer(ws)[0]["answer"], 80000)             # cancelled O2 never counts
+
+    def test_no_payment_clock_is_no_shift_answer(self):
+        prediction, status = self.answer(self.shop(hours=False), "sáng")
+        self.assertEqual(prediction["type"], "abstain")
+        self.assertIn("payment_hour_not_recorded", status)

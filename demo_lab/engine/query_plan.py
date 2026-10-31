@@ -48,6 +48,7 @@ MEASURES: dict[str, str] = {
     "avg_import_price": "giá nhập bình quân theo số lượng nhập, theo đơn vị nhập (§5)",
     "stock_quantity": "tồn lúc hết ngày, đơn vị cơ bản (§2, §5)",
     "stock_value": "tồn hết ngày x giá vốn trong danh mục (§5)",
+    "cash_received": "tiền mặt thu trong kỳ theo giờ thu thực tế, gồm cả tiền trả nợ; lọc ca theo giờ thu",
     "expiring_stock_value": "giá trị phần còn tồn của lô hết hạn trong N ngày tới, theo giá nhập lô (§6 nhà thuốc)",
     "nearest_expiry": "hạn dùng của lô còn tồn, chưa quá hạn, hết hạn sớm nhất (date, nhà thuốc)",
     "out_of_stock_item_count": "mặt hàng mua về bán, tồn cuối ngày bằng 0 (§5)",

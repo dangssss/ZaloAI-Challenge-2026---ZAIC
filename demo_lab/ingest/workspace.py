@@ -1,4 +1,7 @@
-"""Workspace loading for the lab: app.ingestion with one fix, without editing app/.
+"""Workspace loading for the lab: app.ingestion with two fixes, without editing app/.
+
+Toppings written in the drink's cell are split into their own sales lines
+(ingest/toppings.py), for P0 and the rulebook engine alike.
 
 app.ingestion drops every row where some text cell *starts with* "Tổng", "Cộng"
 or "Total", to remove report subtotal rows. A customer called "Tong Ngoc Chi"
@@ -19,6 +22,7 @@ import pandas as pd
 
 from app.config import DATA_TEST_DIR, DATA_TRAIN_DIR
 from app.ingestion import BusinessWorkspace
+from demo_lab.ingest.toppings import split_toppings
 
 _STARTS_LIKE_SUMMARY = re.compile(r"^\s*(?:t[oổ]ng|c[oộ]ng|total|grand\s*total)\b", re.IGNORECASE)
 # A real subtotal label: "Tổng", "Tổng cộng", "Cộng:", "TỔNG NGÀY 01/02", "Tổng tháng 3", "Total" ...
@@ -76,6 +80,13 @@ class LabWorkspace(BusinessWorkspace):
         super()._load()
         for frame in {id(f): f for f in self.tables.values()}.values():
             _unprotect(frame)
+        sales = self.tables.get("sales")
+        split = split_toppings(sales) if sales is not None else None
+        if split is not None and split is not sales:
+            # A drink and its toppings in one cell are separate items: P0 reads the
+            # DuckDB table, the rulebook engine reads ws.tables, so both are replaced.
+            self.tables["sales"] = split
+            self.duckdb_conn.register("sales", split)
 
 
 def get_lab_workspace(biz_id: str, is_test: bool = False) -> LabWorkspace:
