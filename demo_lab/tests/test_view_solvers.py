@@ -35,10 +35,10 @@ def _views(complete=True, with_purchase=True):
 
 class FamilyTests(unittest.TestCase):
     def test_recognised_forms(self):
-        self.assertEqual(family("tháng này tổng giá trị các phiếu nhập hàng là bao nhiu"), "purchase_total")
-        self.assertEqual(family("tong tien nhap hang thang 4/2025 la bnhiu"), "purchase_total")
-        self.assertEqual(family("Tháng 5/2026 giá nhập bình quân một hộp Bánh croissant là bao nhiêu?"), "avg_import_price")
-        self.assertEqual(family("Hết hôm nay, Gas Saigon Petro 12kg còn lại mấy bình trong kho?"), "stock_on_day")
+        self.assertEqual(family("tháng trước tổng giá trị các phiếu nhập hàng là bao nhiu"), "purchase_total")
+        self.assertEqual(family("tong tien nhap hang thang 2/2026 la bnhiu"), "purchase_total")
+        self.assertEqual(family("Tháng 3/2026 giá nhập bình quân một thùng Bia Tiger là bao nhiêu?"), "avg_import_price")
+        self.assertEqual(family("Hết hôm nay, Bia Tiger còn lại mấy thùng trong kho?"), "stock_on_day")
 
     def test_other_forms_are_left_to_p0(self):
         for question in [

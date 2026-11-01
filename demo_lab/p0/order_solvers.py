@@ -1,7 +1,7 @@
 """Solver for total valid or cancelled order/bill count in period.
 
 Rulebook §1, §2:
-- "so bill hom nay la bao nhieu"
+- "so bill hom qua la bao nhieu"
 - "hôm nay có bao nhiêu đơn hàng"
 - "tuần này có mấy đơn bị hủy"
 """

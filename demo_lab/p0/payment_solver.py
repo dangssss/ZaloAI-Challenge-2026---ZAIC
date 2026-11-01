@@ -1,9 +1,9 @@
 """Solver for single and dual payment method revenue questions.
 
 Rulebook §1, §2, §6:
-- "dthu các đơn trả bằng chuyển khoản tháng 9/2025 là bao nhiêu?"
-- "check gium thang 10/2025, dthu cac don tra bang chuyen khoan va cac don tra bang tm moi loai bnhiu"
-- "thang 3/2025, dthu cac don tra bang vi dien tu va cac don tra bang chuyen khoan moi loai bnhiu"
+- "dthu các đơn trả bằng chuyển khoản tháng 2/2026 là bao nhiêu?"
+- "check gium thang 1/2026, dthu cac don tra bang tm va cac don tra bang chuyen khoan moi loai bnhiu"
+- "thang 4/2026, dthu cac don tra bang chuyen khoan va cac don tra bang vi dien tu moi loai bnhiu"
 """
 
 from __future__ import annotations

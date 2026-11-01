@@ -132,8 +132,6 @@ class LabPlanner:
             sc = solve_stock_change(question, as_of_date, ws, self.temporal_engine)
             if sc:
                 return self.planner._enforce_type_guard(*sc, sc[0], ws, question)
-            if unans:
-                return unans
 
             deliv = solve_delivery_count(question, as_of_date, ws, self.temporal_engine)
             if deliv:

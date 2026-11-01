@@ -2,8 +2,8 @@
 
 Rulebook §1, §2, §3:
 - "cộng mọi mặt hàng tính theo lon/ly/nồi, bán ra được mấy lon/ly/nồi"
-- "Số lon bán được hôm qua là bao nhiêu, cộng mọi mặt hàng tính theo lon?"
-- "Tháng 3/2026 cửa hàng bán đc tổng cộng bao nhiêu cái Bánh tiramisu?"
+- "Số chai bán được hôm qua là bao nhiêu, cộng mọi mặt hàng tính theo chai?"
+- "Tháng 2/2026 cửa hàng bán đc tổng cộng bao nhiêu cái Bánh flan?"
 """
 
 from __future__ import annotations
@@ -124,7 +124,7 @@ def solve_product_quantity(question: str, as_of_date: str, ws: Any, engine: Any)
         return None
 
     # Only fire if question explicitly asks for a single product's quantity
-    # e.g. "Tháng 3/2026 cửa hàng bán đc tổng cộng bao nhiêu cái Bánh tiramisu?"
+    # e.g. "Tháng 2/2026 cửa hàng bán đc tổng cộng bao nhiêu cái Bánh flan?"
     if not (re.search(r"ban (?:duoc|dc|ra)\s+(?:tong cong\s+)?(?:bao nhieu|bn|may)\s+(?:cai|chiec|hop|goi|ly|lon|noi|cuc|chai)\b", q) or
             re.search(r"(?:bao nhieu|bn|may)\s+(?:cai|chiec|hop|goi|ly|lon|noi|cuc|chai)\s+ban (?:duoc|dc|ra)", q)):
         return None

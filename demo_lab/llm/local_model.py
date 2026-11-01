@@ -42,6 +42,7 @@ DEFAULT_MODEL = "Qwen3-4B"
 # Default to "auto" to leverage vLLM API / in-process vLLM if available, falling back to HF cleanly.
 DEFAULT_BACKEND = "auto"
 BACKENDS = ("hf", "vllm", "vllm_api", "auto")
+LORA_NAME = "datamate"  # adapter name on a vLLM server: --enable-lora --lora-modules datamate=<adapter dir>
 # Increased from 160 to 320: complex QuerySpecs (multi-filter, long names) take ~140-220 tokens;
 # JsonClosureStoppingCriteria stops immediately when closed, so simple queries still finish in 40-70 tokens!
 MAX_NEW_TOKENS = 320
@@ -356,7 +357,9 @@ class LocalModel:
         started = time.perf_counter()
         url = f"{self.vllm_url.rstrip('/')}/chat/completions"
         payload = {
-            "model": self.model_id,
+            # The server serves the adapter under LORA_NAME (--lora-modules); asking for the
+            # base model's id would score the base model under the adapter's name.
+            "model": LORA_NAME if self.lora_path else self.model_id,
             "messages": messages,
             "max_tokens": self.max_new_tokens,
             "temperature": 0.0,

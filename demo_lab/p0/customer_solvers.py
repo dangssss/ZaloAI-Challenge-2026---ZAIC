@@ -1,7 +1,7 @@
 """Solvers for customer order count threshold questions.
 
 Rulebook §3:
-- "Cho hỏi bao nhiêu khách mua ít nhất 6 đơn trong tháng 8 năm 2025?" -> 87
+- "Cho hỏi bao nhiêu khách mua ít nhất 5 đơn trong tháng 2 năm 2026?"
 """
 
 from __future__ import annotations

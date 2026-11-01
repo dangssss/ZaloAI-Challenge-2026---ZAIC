@@ -1,8 +1,8 @@
 """Table solver for customer debt rankings.
 
 Rulebook §4 / §8:
-- "Top 3 khách hàng có công nợ lớn nhất đến hết ngày 28/07/2026 và số nợ của từng người?"
-- "tính đến hết ngày 27/10/2025, 3 khách nào đang nợ nhiều nhất, mỗi người còn nợ bao nhiêu"
+- "Top 3 khách hàng có công nợ lớn nhất đến hết ngày 15/03/2026 và số nợ của từng người?"
+- "tính đến hết ngày 10/02/2026, 3 khách nào đang nợ nhiều nhất, mỗi người còn nợ bao nhiêu"
 - Columns: ["khach_hang", "so_tien_no"]
 """
 

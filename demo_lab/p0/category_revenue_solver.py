@@ -1,7 +1,7 @@
 """Solvers for category revenue questions.
 
 Rulebook §1, §3:
-- "doanh thu nhom hang goi thang 4 nam 2025 la bn" -> revenue for category 'gỏi' in April 2025.
+- "doanh thu nhom hang banh thang 2 nam 2026 la bn" -> revenue for category 'bánh' in February 2026.
 """
 
 from __future__ import annotations
