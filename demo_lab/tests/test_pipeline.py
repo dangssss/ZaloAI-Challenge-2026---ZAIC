@@ -479,6 +479,22 @@ class IntentTests(unittest.TestCase):
         self.assertIsNone(contradiction("Tháng 3/2025 khách nhóm sỉ mua bao nhiêu tiền?", "number", reason))
         self.assertIsNone(contradiction("Tháng 3/2025 cửa hàng bán được bao nhiêu tiền?", "number", reason))
 
+    def test_weekdays_and_named_customers_are_qualifiers(self):
+        from demo_lab.p0.intent import unread
+        self.assertEqual(unread("Doanh thu các ngày chủ nhật tháng 3/2026?", "planner E5. Total Revenue"), ["chu nhat"])
+        self.assertEqual(unread("Tháng 3/2026 khách Trần Văn Bình mua bao nhiêu tiền?", "planner E5. Total Revenue"),
+                         ["khach tran van binh"])
+        self.assertEqual(unread("Tháng 3/2026 khách Trần Văn Bình mua bao nhiêu tiền?", "Doanh thu của Trần Văn Bình"), [])
+
+    def test_an_answer_of_the_wrong_kind_is_withheld(self):
+        from types import SimpleNamespace
+        from demo_lab.p0.planner import LabPlanner
+        planner = object.__new__(LabPlanner)
+        ws = SimpleNamespace(_kind_names={"staff": {"lan"}, "customer": {"binh"}, "product": {"mi hao hao"}, "supplier": set()})
+        self.assertTrue(planner._wrong_kind("Ai là nhân viên bán tốt nhất tháng 7?", "Mì Hảo Hảo", ws))
+        self.assertFalse(planner._wrong_kind("Ai là nhân viên bán giỏi nhất tháng 7?", "Lan", ws))
+        self.assertFalse(planner._wrong_kind("Món nào bán chạy nhất tháng 7?", "Mì Hảo Hảo", ws))
+
     def test_a_named_window_the_planner_read_as_all_data_is_withheld(self):
         from app.temporal import TemporalEngine
         from demo_lab.p0.planner import LabPlanner

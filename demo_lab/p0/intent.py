@@ -49,13 +49,22 @@ SCALAR_TYPES = ("number", "percent")
 QUALIFIERS = re.compile(
     r"\bca (?:sang|chieu|toi|trua|dem)\b|\bnhom\b|\bkenh\b|dien thoai|tai quay|zalo|grab|shopee|online|"
     r"\b(?:hang|mon|san pham|mat hang|khach|nha cung cap|ncc) nao\b|\bai\b|\btung\b|\bmoi (?:ben|loai|nguoi)\b|"
-    r"\blan luot\b|\bchuyen khoan\b|\btien mat\b|\bcod\b|\bvi dien tu\b|\bhoat chat\b|\bke don\b")
+    r"\blan luot\b|\bchuyen khoan\b|\btien mat\b|\bcod\b|\bvi dien tu\b|\bhoat chat\b|\bke don\b|"
+    r"\bthu (?:hai|ba|tu|nam|sau|bay|[2-7])\b|\bchu nhat\b|\bcuoi tuan\b|\bngay thuong\b")
+# "khách Trần Văn Bình": a named customer. Adding "của khách <name>" to train questions left
+# P0's answer unchanged in 376 of 408 probes; weekdays in 415 of 418.
+NAMED_CUSTOMER = re.compile(r"\b(?:khách|khach|kh)(?: hàng| hang)?\s+((?:[A-ZĐ][\wÀ-ỹ]*\s*){2,4})")
 
 
 def unread(question: str, reason: Optional[str]) -> list[str]:
     """Qualifiers the question has and the P0 solver's reason does not name."""
     words, said = " ".join(fold_tokens(question)), " ".join(fold_tokens(reason or ""))
-    return [found.group(0) for found in QUALIFIERS.finditer(words) if found.group(0) not in said]
+    missed = [found.group(0) for found in QUALIFIERS.finditer(words) if found.group(0) not in said]
+    for found in NAMED_CUSTOMER.finditer(question):
+        name = " ".join(fold_tokens(found.group(1)))
+        if name and name not in said:
+            missed.append(f"khach {name}")
+    return missed
 
 
 def contradiction(question: str, answer_type: Optional[str], reason: Optional[str]) -> Optional[str]:

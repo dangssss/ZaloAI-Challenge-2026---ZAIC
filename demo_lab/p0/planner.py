@@ -21,8 +21,26 @@ from typing import Any, Optional
 
 from app.planner import SemanticPlanner, detect_expected_type
 from app.temporal import TemporalEngine
-from demo_lab.engine.plan_context import UNRESOLVED_START, resolve_period
+from demo_lab.engine.plan_context import UNRESOLVED_START, build_sales_context, product_key, resolve_period
 from demo_lab.p0.intent import contradiction
+from demo_lab.question.normalizer import fold_tokens
+
+# What a "which ..." question asks for, on folded words; first match wins.
+ASKED_KINDS = (("staff", re.compile(r"\bnhan vien\b|\bthu ngan\b")),
+               ("supplier", re.compile(r"\bnha cung cap\b|\bncc\b")),
+               ("customer", re.compile(r"\bkhach\b")),
+               ("product", re.compile(r"\b(?:hang|mon|san pham|mat hang|thuoc|sp) nao\b|\bban chay\b")))
+
+
+def kind_names(ws: Any) -> dict[str, set[str]]:
+    """The shop's staff, customer, product and supplier names, as keys."""
+    context = build_sales_context(ws)
+    lines, purchase = context.lines, context.views.views.get("purchase")
+    names = {kind: set(lines[column].dropna().map(product_key))
+             for kind, column in (("staff", "staff"), ("customer", "customer_name"), ("product", "product"))}
+    supplier = next((c for c in ("supplier", "supplier_name") if purchase is not None and c in purchase), None)
+    names["supplier"] = set(purchase[supplier].dropna().map(product_key)) if supplier else set()
+    return {kind: {n for n in values if n} for kind, values in names.items()}
 
 PlannerResult = tuple[str, Any, float, Optional[str]]
 
@@ -103,9 +121,33 @@ class LabPlanner:
             question = normalize_question(question, protected=shop_vocabulary(ws)).text
         answer_type, value, confidence, reason = self._answer(question, as_of_date, ws)
         why = contradiction(question, answer_type, reason)
+        if not why and answer_type == "string" and self._wrong_kind(question, value, ws):
+            why = "wrong_kind"
         if why:  # the branch answered another question than the one asked (p0/intent.py)
             return "abstain", None, 0.0, f"intent {why}: {reason}"
         return answer_type, value, confidence, reason
+
+    def _wrong_kind(self, question: str, value: Any, ws: Any) -> bool:
+        """The answer names another kind of thing than the question asks (a product for a staff question).
+
+        Reworded train questions showed it ("nhân viên bán tốt nhất" answered with a product);
+        on the train questions themselves it withholds nothing.
+        """
+        words = " ".join(fold_tokens(question))
+        asked = next((kind for kind, pattern in ASKED_KINDS if pattern.search(words)), None)
+        if asked is None:
+            return False
+        names = getattr(ws, "_kind_names", None)
+        if names is None:
+            try:
+                names = kind_names(ws)
+            except Exception:
+                return False
+            ws._kind_names = names
+        answer = product_key(value)
+        if not names.get(asked) or answer in names[asked]:
+            return False
+        return any(answer in known for kind, known in names.items() if kind != asked)
 
     def _open_period(self, question: str, as_of_date: str) -> bool:
         """app.planner read everything up to the as-of date where the question names a window.
