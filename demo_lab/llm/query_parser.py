@@ -39,6 +39,8 @@ PURCHASE_AGGREGATES = {("avg", "unit_price"): "avg_import_price", ("sum", "line_
                        ("count_distinct", "receipt_id"): "purchase_receipt_count"}
 
 # Examples on an invented shop; table and column names follow the same conventions as real shops.
+# The prompt shows the first PROMPT_EXAMPLES: hieple241's 12 plus aged debt and lot counts.
+PROMPT_EXAMPLES = 14
 EXAMPLES: tuple[tuple[str, dict[str, Any]], ...] = (
     ("Tháng 4/2026 cửa hàng thu về bao nhiêu tiền?",
      {"answer_type": "number", "operation": "value", "source": "order_lines", "measure": {"metric": "revenue"},
@@ -80,6 +82,13 @@ EXAMPLES: tuple[tuple[str, dict[str, Any]], ...] = (
      {"answer_type": "percent", "operation": "value", "source": "order_lines", "measure": {"metric": "price_change_effect"},
       "periods": [], "filters": [{"column": "product", "value": "Trà xanh 455ml"}],
       "params": {"date": {"text": "05/03/2026"}, "window_days": 7}}),
+    ("Tính đến hết ngày 30/04/2026, các đơn đặt đã hơn 15 ngày mà khách chưa trả hết còn nợ bao nhiêu?",
+     {"answer_type": "number", "operation": "value", "source": "order_lines", "measure": {"metric": "debt_age_amount"},
+      "as_of": {"text": "đến hết ngày 30/04/2026"}, "having": {"op": ">", "value": 15}}),
+    ("Theo tồn kho ngày 30/04/2026, có mấy lô còn tồn hết hạn từ nay đến hết ngày 31/07/2026?",
+     {"answer_type": "number", "operation": "count_groups", "source": "order_lines",
+      "measure": {"metric": "expiring_stock_value"}, "group_by": "lot", "as_of": {"text": "ngày 30/04/2026"},
+      "params": {"expiry_between": "từ 30/04/2026 đến hết ngày 31/07/2026"}}),
     ("Tháng 3/2026 có bao nhiêu đơn hàng từ 200.000 đồng trở lên?",
      {"answer_type": "number", "operation": "count_groups", "source": "order_lines", "measure": {"metric": "revenue"},
       "periods": [{"text": "Tháng 3/2026"}], "group_by": "order_id", "having": {"op": ">=", "value": 200000}}),
@@ -97,13 +106,6 @@ EXAMPLES: tuple[tuple[str, dict[str, Any]], ...] = (
     ("Hết ngày 30/04/2026 hàng trong kho đáng bao nhiêu tiền theo giá vốn?",
      {"answer_type": "number", "operation": "value", "source": "order_lines", "measure": {"metric": "stock_value"},
       "as_of": {"text": "hết ngày 30/04/2026"}}),
-    ("Tính đến hết ngày 30/04/2026, các đơn đặt đã hơn 15 ngày mà khách chưa trả hết còn nợ bao nhiêu?",
-     {"answer_type": "number", "operation": "value", "source": "order_lines", "measure": {"metric": "debt_age_amount"},
-      "as_of": {"text": "đến hết ngày 30/04/2026"}, "having": {"op": ">", "value": 15}}),
-    ("Theo tồn kho ngày 30/04/2026, có mấy lô còn tồn hết hạn từ nay đến hết ngày 31/07/2026?",
-     {"answer_type": "number", "operation": "count_groups", "source": "order_lines",
-      "measure": {"metric": "expiring_stock_value"}, "group_by": "lot", "as_of": {"text": "ngày 30/04/2026"},
-      "params": {"expiry_between": "từ 30/04/2026 đến hết ngày 31/07/2026"}}),
     ("Ca chiều hôm qua thu được bao nhiêu tiền mặt?",
      {"answer_type": "number", "operation": "value", "source": "order_lines", "measure": {"metric": "cash_received"},
       "periods": [{"text": "hôm qua"}], "filters": [{"column": "shift", "value": "chiều"}]}),
@@ -150,7 +152,7 @@ def system_prompt() -> str:
         "Chỉ trả unanswerable khi lược đồ không có bảng, cột hay metric nào chứa thông tin cần; có thì phải dùng.",
         "Ví dụ:",
     ]
-    lines += [f"Câu hỏi: {q}\nQuerySpec: {json.dumps(compact(spec), ensure_ascii=False)}" for q, spec in EXAMPLES[:12]]
+    lines += [f"Câu hỏi: {q}\nQuerySpec: {json.dumps(compact(spec), ensure_ascii=False)}" for q, spec in EXAMPLES[:PROMPT_EXAMPLES]]
     return "\n".join(lines)
 
 
