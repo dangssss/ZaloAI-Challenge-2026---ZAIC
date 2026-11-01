@@ -37,6 +37,17 @@ PURCHASE_MEASURES = {"purchase_amount", "purchase_receipt_count", "purchase_quan
 # Rulebook §7: these mean the data cannot answer, which is itself the answer.
 UNANSWERABLE_REASONS = {"outside_data": "Kỳ hỏi nằm ngoài dữ liệu của shop",
                         "not_recorded": "Shop không ghi loại thông tin này"}
+
+
+def not_answerable(reason: str) -> Optional[str]:
+    """The §7 reason when an engine error means the shop does not record what is asked.
+
+    Every "<what>_not_recorded" (cost, purchases, debt payments, lots, cash payments ...) is
+    the same §7 case as "not_recorded"; they were abstains, and on train each was unanswerable.
+    """
+    if reason in UNANSWERABLE_REASONS:
+        return UNANSWERABLE_REASONS[reason]
+    return UNANSWERABLE_REASONS["not_recorded"] if reason.endswith("_not_recorded") else None
 MONEY_MEASURES = {"revenue", "avg_order_value", "gross_profit", "purchase_amount", "avg_import_price"}
 PERCENT_MEASURES = {"cancel_rate"}
 GROUP_COLUMNS = {"day": "day", "hour": "hour", "month": "month", "weekday": "weekday",
@@ -96,7 +107,8 @@ def _sales_by_group(measure: str, rows: pd.DataFrame, keys: pd.Series) -> pd.Ser
         # however many lines or orders it holds, and a cancelled-only day is not a day.
         return rows.loc[valid, "day"].groupby(keys[valid]).nunique()
     if measure == "gross_profit":
-        if rows.loc[valid, "cost"].isna().all():
+        # A cost column of zeros is no cost recorded (biz_122: 0 on every line), not free goods.
+        if not (rows.loc[valid, "cost"].fillna(0.0) != 0).any():
             raise PlanError("cost_not_recorded")
         profit = rows["amount"] - rows["qty"] * rows["cost"].fillna(0.0)
         return profit[valid].groupby(keys[valid]).sum()
@@ -658,8 +670,8 @@ def execute_plan(question: dict[str, Any], raw_plan: Optional[dict[str, Any]], w
     try:
         answer_type, value = _operate(executor, plan)
     except PlanError as error:
-        if error.reason in UNANSWERABLE_REASONS:
-            return OutputFormatter.format(qid, "unanswerable", None, UNANSWERABLE_REASONS[error.reason]), error.reason
+        if not_answerable(error.reason):
+            return OutputFormatter.format(qid, "unanswerable", None, not_answerable(error.reason)), error.reason
         return OutputFormatter.format(qid, "abstain", None), error.reason
     if value is None:
         return OutputFormatter.format(qid, "abstain", None), "no_value"

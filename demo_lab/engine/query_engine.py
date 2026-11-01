@@ -28,7 +28,7 @@ from demo_lab.engine.plan_context import (
     RECORDED_COLUMNS, Period, PlanError, check_coverage, coded_values, compare_period, customer_display, item_key,
     product_key, require_recorded, resolve_name, resolve_period,
 )
-from demo_lab.engine.plan_executor import COMPARISONS, UNANSWERABLE_REASONS, _round_half_up, _split, execute_plan
+from demo_lab.engine.plan_executor import COMPARISONS, _round_half_up, _split, execute_plan, not_answerable
 from demo_lab.llm.query_spec import Condition, Measure, QuerySpec
 from demo_lab.question.normalizer import fold, fold_tokens
 from demo_lab.ingest.canonical_views import name_key as view_key
@@ -128,6 +128,13 @@ class SqlQuery:
         self._resolved: dict[tuple[str, str], Any] = {}
 
     # values ---------------------------------------------------------------------------------
+    def _costs_recorded(self) -> bool:
+        """Some sales line carries a non-zero cost: without one, gross profit would be the revenue."""
+        try:
+            return bool(self.layer.query("SELECT COUNT(NULLIF(cost, 0)) AS n FROM order_lines")["n"].iloc[0])
+        except Exception:
+            return True  # no cost column to read: leave it to the metric's own error
+
     def _kind(self, column: str) -> str:
         return self.layer.column_kind(self.table, column)
 
@@ -216,6 +223,8 @@ class SqlQuery:
         if measure.metric is not None:
             if measure.metric not in SQL_METRICS or self.table != "order_lines":
                 raise PlanError(f"metric_{measure.metric}_needs_order_lines")
+            if measure.metric == "gross_profit" and not self._costs_recorded():
+                raise PlanError("cost_not_recorded")  # same §7 check as the rulebook path
             return SQL_METRICS[measure.metric][0]
         columns = [_q(c) for c in measure.columns]
         if measure.agg == "count":
@@ -500,8 +509,8 @@ def execute_spec(question: dict[str, Any], spec: Optional[QuerySpec], ws: Any,
         query = SqlQuery(get_layer(ws), spec, question["as_of_date"], engine)
         answer_type, value = _sql_operate(query, spec)
     except PlanError as error:
-        if error.reason in UNANSWERABLE_REASONS:
-            return OutputFormatter.format(qid, "unanswerable", None, UNANSWERABLE_REASONS[error.reason]), error.reason
+        if not_answerable(error.reason):
+            return OutputFormatter.format(qid, "unanswerable", None, not_answerable(error.reason)), error.reason
         return OutputFormatter.format(qid, "abstain", None), error.reason
     if value is None:
         return OutputFormatter.format(qid, "abstain", None), "no_value"

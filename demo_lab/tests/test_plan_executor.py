@@ -318,5 +318,5 @@ class CashByShiftTests(unittest.TestCase):
 
     def test_no_payment_clock_is_no_shift_answer(self):
         prediction, status = self.answer(self.shop(hours=False), "sáng")
-        self.assertEqual(prediction["type"], "abstain")
+        self.assertEqual(prediction["type"], "unanswerable")  # §7: the shop records no payment clock
         self.assertIn("payment_hour_not_recorded", status)
