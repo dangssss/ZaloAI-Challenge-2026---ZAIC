@@ -545,20 +545,35 @@ class CrossCheckTests(unittest.TestCase):
         pipeline._fallback_ok = lambda p0, reason: True
         return pipeline
 
-    def _run(self, llm_answer):
+    SHIFT = "Doanh thu ca chiều tháng 3/2026 là bao nhiêu?"
+
+    def _run(self, llm_answer, question=SHIFT, spec=None):
         from types import SimpleNamespace
         p0 = {"id": "q", "type": "number", "answer": 100}
-        trace = SimpleNamespace(normalized="q", llm_status="dpc:value:revenue", p0_reason="planner E5")
+        trace = SimpleNamespace(normalized=question, llm_status="dpc:value:revenue", p0_reason="planner E5. Total Revenue",
+                                llm={"raw": spec or {"operation": "value"}}, extra={})
         return self._pipeline(llm_answer)._trusted_p0({"id": "q"}, p0, None, trace)
 
-    def test_a_trusted_p0_answer_stands_when_the_llm_agrees_or_has_none(self):
+    def test_p0_answers_alone_when_its_solver_read_the_whole_question(self):
+        from demo_lab.p0.intent import unread
+        self.assertEqual(unread(self.SHIFT, "planner E5. Total Revenue"), ["ca chieu"])
+        self.assertEqual(unread(self.SHIFT, "doanh thu ca chiều"), [])
+        llm_never_called = None  # _llm would return None and fail if called
+        self.assertEqual(self._run(llm_never_called, question="Doanh thu tháng 3/2026 là bao nhiêu?")[1], "p0")
+
+    def test_a_checked_p0_answer_stands_when_the_llm_agrees_or_has_none(self):
         self.assertEqual(self._run({"id": "q", "type": "number", "answer": 100}), (
             {"id": "q", "type": "number", "answer": 100}, "p0_agreed"))
         self.assertEqual(self._run({"id": "q", "type": "abstain"})[1], "p0")
 
-    def test_the_llm_decides_when_it_disagrees_with_a_trusted_p0(self):
-        final, branch = self._run({"id": "q", "type": "number", "answer": 7})
+    def test_the_llm_wins_a_disagreement_when_its_spec_reads_the_qualifier(self):
+        spec = {"operation": "value", "filters": [{"column": "shift", "value": "chiều"}]}
+        final, branch = self._run({"id": "q", "type": "number", "answer": 7}, spec=spec)
         self.assertEqual((final["answer"], branch), (7, "llm_over_p0"))
+
+    def test_a_disagreement_without_evidence_is_an_abstain(self):
+        final, branch = self._run({"id": "q", "type": "number", "answer": 7})
+        self.assertEqual((final["type"], branch), ("abstain", "disputed"))
 
 
 class ParallelTests(unittest.TestCase):

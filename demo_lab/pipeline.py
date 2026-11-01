@@ -38,7 +38,9 @@ from app.decision import DecisionController
 from app.output import OutputFormatter
 from app.temporal import TemporalEngine
 from demo_lab.guard.answer_guard import check
+from app.planner import detect_expected_type
 from demo_lab.guard.arbiter import Arbiter, disagree
+from demo_lab.p0.intent import unread
 from demo_lab.p0.planner import LabPlanner
 from demo_lab.ingest.workspace import get_lab_workspace, load_lab_workspace
 from demo_lab.engine.plan_context import PlanError, build_sales_context, resolve_period
@@ -57,9 +59,10 @@ from demo_lab.paths import CHECKPOINTS, TRAIN_DIR
 
 POLICIES = ("router", "tiered", "p0_first", "llm_first", "p0_only")
 EVEN_ODDS = 0.5  # an answer is worth submitting only when right more often than wrong
-# A trusted P0 answer is checked against the LLM's. Trusting P0 alone on its train record
-# (relearned after hieple241's solvers) lost internal_test 0.9221 -> 0.9076: solvers written
-# from train questions match a keyword and drop the rest of a new shop's question.
+# A trusted P0 answer whose solver left a qualifier of the question unread is checked against
+# the LLM's. Trusting P0 alone on its train record (relearned after hieple241's solvers) lost
+# internal_test 0.9221 -> 0.9076: solvers written from train questions match a keyword and
+# drop the rest of a new shop's question. Checking every trusted answer doubled the LLM calls.
 CROSS_CHECK = True
 
 
@@ -186,20 +189,38 @@ class Pipeline:
         return final, trace
 
     def _trusted_p0(self, question: dict[str, Any], p0: dict[str, Any], ws: Any, trace: Trace) -> tuple[dict[str, Any], str]:
-        """A trusted P0 answer stands when the LLM agrees or has no answer (CROSS_CHECK).
+        """A trusted P0 answer, checked against the LLM's when its solver left part of the question unread.
 
-        When they disagree the LLM's answer is judged as if P0 were not trusted: P0's trust
-        is its record on train shops, which its solvers were written from.
+        The question's qualifiers that P0's reason does not name (intent.unread) are the
+        sign; without one P0 answers alone. The LLM agreeing or having no answer keeps P0.
         """
-        if not CROSS_CHECK:
+        missed = unread(trace.normalized, trace.p0_reason) if CROSS_CHECK else []
+        if not missed:
             return p0, "p0"
+        trace.extra["unread"] = missed
         llm = self._llm(question, trace.normalized, ws, trace)
         if llm.get("type") == "abstain":
             return p0, "p0"
         if not disagree(p0, llm):
             return p0, "p0_agreed"
-        final, branch = self._judge(question, p0, llm, trace)
-        return final, "llm_over_p0" if branch == "llm" else branch
+        return self._settle(question, p0, llm, trace)
+
+    def _settle(self, question: dict[str, Any], p0: dict[str, Any], llm: dict[str, Any], trace: Trace) -> tuple[dict[str, Any], str]:
+        """P0 and the LLM disagree on a question P0's solver read only in part: evidence decides, else abstain.
+
+        1. the kind of answer the question asks: the one side that gives it;
+        2. the LLM's spec narrows or reshapes the question (filters, grouping, several
+           measures, a ranking): it read what P0 left out, so the LLM's answer, through the gate;
+        3. otherwise neither side shows it read the qualifier: abstain (p near even).
+        """
+        expected = detect_expected_type(trace.normalized)
+        kinds = (p0.get("type") == expected, llm.get("type") == expected)
+        if kinds == (True, False):
+            return p0, "p0_by_type"
+        if kinds == (False, True) or reads_more(trace.llm):
+            final, branch = self._judge(question, p0, llm, trace)
+            return final, "llm_over_p0" if branch == "llm" else branch
+        return OutputFormatter.format(question["id"], "abstain", None), "disputed"
 
     def _judge(self, question: dict[str, Any], p0: dict[str, Any], llm: dict[str, Any], trace: Trace) -> tuple[dict[str, Any], str]:
         """The LLM's answer through the gate, P0's fallback and the arbiter (router and tiered)."""
@@ -211,6 +232,16 @@ class Pipeline:
         elif self.policy in ("router", "tiered") and self.arbiter.prefers_p0(p0, final, trace.p0_reason):
             final, branch = p0, "p0_arbiter"
         return final, branch
+
+
+NARROWING_OPERATIONS = ("argmax", "argmin", "top_k", "list_values", "list_items", "table", "share")
+
+
+def reads_more(llm: Optional[dict[str, Any]]) -> bool:
+    """The LLM's spec narrows or reshapes the question: filters, grouping, several measures, a ranking."""
+    spec = (llm or {}).get("raw") or {}
+    return bool(spec.get("filters") or spec.get("part_filters") or spec.get("group_by") or spec.get("compare")
+                or len(spec.get("measures") or []) > 1 or spec.get("operation") in NARROWING_OPERATIONS)
 
 
 def llm_record(parsed: dict[str, Any]) -> dict[str, Any]:

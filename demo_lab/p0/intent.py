@@ -12,7 +12,11 @@ wrong answers on train and withheld no right one:
   stock_change   the question asks purchases minus sales ("số nhập trừ số bán"), the
                  answer comes from a branch that never reads purchases.
 
-A withheld answer becomes abstain, so the question goes to the LLM.
+A withheld answer becomes abstain, so the question goes to the LLM. hieple241 added
+more such rules (stock_vs_revenue, debt_vs_revenue ...).
+
+unread() is softer: it lists the qualifiers a question has and the solver's reason does
+not name. The answer is kept, and the pipeline checks it against the LLM's.
 """
 
 from __future__ import annotations
@@ -35,6 +39,20 @@ PRODUCT_RANKING_REASON = re.compile(r"product ranking|planner d2", re.IGNORECASE
 EXPIRY_WORDS = re.compile(r"het han|han dung|lo thuoc|lo hang")
 PURCHASE_REASON = re.compile(r"purchase|nhap|nhập|import", re.IGNORECASE)
 SCALAR_TYPES = ("number", "percent")
+# Parts of a question that narrow or reshape its answer. A P0 solver matches a keyword and
+# may answer the wider question when one of these is there and its reason does not name it
+# ("doanh thu ca chiều tuần trước" answered with the whole week's revenue). On train, 6 of the
+# 8 trusted P0 answers the LLM got right had one; 14 % of trusted answers have one.
+QUALIFIERS = re.compile(
+    r"\bca (?:sang|chieu|toi|trua|dem)\b|\bnhom\b|\bkenh\b|dien thoai|tai quay|zalo|grab|shopee|online|"
+    r"\b(?:hang|mon|san pham|mat hang|khach|nha cung cap|ncc) nao\b|\bai\b|\btung\b|\bmoi (?:ben|loai|nguoi)\b|"
+    r"\blan luot\b|\bchuyen khoan\b|\btien mat\b|\bcod\b|\bvi dien tu\b|\bhoat chat\b|\bke don\b")
+
+
+def unread(question: str, reason: Optional[str]) -> list[str]:
+    """Qualifiers the question has and the P0 solver's reason does not name."""
+    words, said = " ".join(fold_tokens(question)), " ".join(fold_tokens(reason or ""))
+    return [found.group(0) for found in QUALIFIERS.finditer(words) if found.group(0) not in said]
 
 
 def contradiction(question: str, answer_type: Optional[str], reason: Optional[str]) -> Optional[str]:
