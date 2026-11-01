@@ -26,6 +26,14 @@ def check(prediction: dict[str, Any], question: str, ws: Any) -> tuple[dict[str,
     qid, value = prediction["id"], prediction.get("answer")
     if answer_type == "list" and not value:
         return OutputFormatter.format(qid, "abstain", None), "empty list"
+    if answer_type == "list" and isinstance(value, list) and value:
+        import re
+        from demo_lab.question.normalizer import fold
+        q_fold = fold(question)
+        if re.search(r"doanh thu|dthu|thu ve|so don|bill|tien|gia", q_fold) and not re.search(r"san pham|mat hang|khach|mon|thang nao|ngay nao", q_fold) and any(isinstance(x, str) for x in value):
+            return OutputFormatter.format(qid, "abstain", None), "list contains strings but question asks numbers"
+        if re.search(r"san pham nao|mat hang nao|khach nao|mon nao|nhung san pham|nhung mat hang|best seller", q_fold) and any(isinstance(x, (int, float)) for x in value):
+            return OutputFormatter.format(qid, "abstain", None), "list contains numbers but question asks names"
     expected = detect_expected_type(question)
     if expected in STRICT_TYPES and answer_type != expected:
         return OutputFormatter.format(qid, "abstain", None), f"type {answer_type} but question asks {expected}"

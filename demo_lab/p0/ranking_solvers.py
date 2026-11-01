@@ -42,8 +42,9 @@ TOP_K_CUSTOMERS = re.compile(
     r"(?:\b(\d+)\s*khach\b|\btop\s*(\d+)\b|\b(\d+)\s*nguoi\b)[^.]{0,40}?"
     r"(?:mua nhieu tien|nhieu tien nhat|mua nhieu nhat|nhieu don nhat|mua nhieu lan)")
 TOP_K_PRODUCTS = re.compile(
-    r"(?:\b(\d+)\s*(?:mon|hang|san pham|mat hang)\b|\btop\s*(\d+)\b)[^.]{0,40}?"
-    r"(?:ban chay|ban duoc nhieu|hot nhat|ban nhieu nhat|ua chuong)")
+    r"(?:\btop\s*(\d+)\b|\b(\d+)\s*(?:best\s*seller|bestseller)\b|"
+    r"(?:\b(\d+)\s*(?:mon|hang|san pham|mat hang)\b[^.]{0,40}?(?:ban chay|ban duoc nhieu|hot nhat|ban nhieu nhat|ua chuong|best\s*seller|bestseller))|"
+    r"(?:(?:ban chay|ban duoc nhieu|hot nhat|ban nhieu nhat|ua chuong)\b[^.]{0,40}?\btop\s*(\d+)\b))")
 
 
 def _q(question: str) -> str:
@@ -59,8 +60,14 @@ def family(question: str) -> Optional[str]:
         return "peak_hour"
     if re.search(r"ngay (nao )?(dat khach|nhieu don nhat|dong nhat)|ngay dat khach nhat", q):
         return "busiest_day"
+    if re.search(r"(nha cung cap|ncc) (nao )?(nhap nhieu tien|nhap hang nhieu tien|nhieu tien nhat|"
+                 r"tien nhap.*cao nhat|gia tri nhap.*cao nhat)", q) or \
+       re.search(r"tien nhap hang tu (nha cung cap|ncc) nao cao nhat|nhap nhieu tien hang nhat tu (nha cung cap|ncc) nao", q):
+        return "top_supplier_amount"
     if re.search(r"nha cung cap chinh|ncc chinh", q):
         return "main_supplier"
+    if re.search(r"(may|bao nhieu|bn|bnhiu) (mat hang|san pham|mon|hang) (?:bi\s+)?(e|e han|khong ai mua|ko ai mua|khong ban duoc)\b", q):
+        return "unsold_items_count"
     # "N khách mua nhiều tiền nhất" is top-k, so the count is checked before the
     # single-customer families: both use the same words otherwise.  A match whose
     # only number is a year ("tháng 6/2025 khách nào mua nhiều tiền nhất") is not a
@@ -73,6 +80,10 @@ def family(question: str) -> Optional[str]:
     # thu (§1)".  That is total revenue, NOT the average order value — the AOV
     # ranking belongs to "khách sộp nhất" alone and only among customers with >= 3
     # orders.  Conflating the two picks a big single order over a year of buying.
+    if re.search(r"khach (nao )?(mua|dat) (nhieu|nhiu) (don|hoa don|bill)( hang)? nhat|"
+                 r"khach (nao )?(co )?(nhieu|nhiu) (don|bill)( hang)? nhat|"
+                 r"(nhieu|nhiu) don( hang)? nhat.*khach|khach.*(nhieu|nhiu) don( hang)? nhat", q):
+        return "most_orders_customer"
     if re.search(r"khach sop nhat|khach nao sop|ong lon nhat", q):
         return "richest_customer"
     if re.search(r"khach mua nhieu tien nhat|khach mua nhieu nhat|khach nao mua nhieu tien|"
@@ -97,7 +108,9 @@ def family(question: str) -> Optional[str]:
 
 def _customers(context: SalesContext, lines: pd.DataFrame) -> pd.DataFrame:
     """Valid lines that belong to an identifiable customer (§3: walk-ins are not customers)."""
-    return lines[lines["order_valid"] & lines["customer_key"].notna()]
+    valid = lines[lines["order_valid"] & lines["customer_key"].notna()]
+    anon = {"khach le", "khach_le", "khach vang lai", "khach_vang_lai", "le", "kl", "vl", "nan", "none", "null"}
+    return valid[~valid["customer_key"].astype(str).str.lower().str.strip().isin(anon)]
 
 
 def _by_code(context: SalesContext, series: pd.Series) -> list[Any]:
@@ -159,8 +172,38 @@ def answer(kind: str, question: str, period, context: SalesContext) -> Result:
         best = sorted(counts.index, key=lambda name: (-counts[name], str(name)))[0]
         return "string", str(best), CONFIDENCE, "§5 nhà cung cấp chính: nhiều phiếu nhập nhất"
 
+    if kind == "top_supplier_amount":
+        purchase = context.views.views.get("purchase")
+        if purchase is None or not {"receipt_id", "receipt_date"} <= set(purchase.columns):
+            raise PlanError("not_recorded")
+        rows = purchase[(purchase["receipt_date"] >= period.start) & (purchase["receipt_date"] <= period.end)
+                        & ~purchase["is_cancelled"]]
+        supp_col = next((c for c in ("supplier", "supplier_name", "supplier_code") if c in rows), None)
+        amt_col = next((c for c in ("line_amount", "receipt_total") if c in rows), None)
+        if supp_col is None or amt_col is None:
+            raise PlanError("not_recorded")
+        if amt_col == "receipt_total":
+            rows = rows.drop_duplicates("receipt_id")
+        totals = rows.groupby(supp_col)[amt_col].sum()
+        if totals.empty:
+            raise PlanError("no_suppliers")
+        best = sorted(totals.index, key=lambda name: (-totals[name], str(name)))[0]
+        return "string", str(best), CONFIDENCE, "§5 nhà cung cấp nhập nhiều tiền nhất"
+
+    if kind == "unsold_items_count":
+        stock_raw = context.views.stock_products()
+        if stock_raw:
+            from demo_lab.question.normalizer import fold
+            stock_prods = {re.sub(r"\s+", " ", re.sub(r"[^\w\s]", " ", fold(str(p)))).strip()
+                           for p in stock_raw if str(p).strip()}
+        else:
+            stock_prods = set(context.lines["product_key"].unique())
+        sold_prods = set(in_period[in_period["order_valid"] & ~in_period["is_service_fee"]]["product_key"].unique())
+        unsold = len(stock_prods - sold_prods)
+        return "number", unsold, CONFIDENCE, "§2 số mặt hàng ế không ai mua trong kỳ"
+
     customers = _customers(context, in_period)
-    if kind in ("top_customers", "top_spender", "richest_customer", "loyal_customer", "fickle_customer"):
+    if kind in ("top_customers", "top_spender", "most_orders_customer", "richest_customer", "loyal_customer", "fickle_customer"):
         if customers.empty:
             # §7: a shop with no customer identity anywhere cannot answer any
             # customer question at all; one that simply had no orders in the
@@ -174,6 +217,14 @@ def answer(kind: str, question: str, period, context: SalesContext) -> Result:
         k = _limit(TOP_K_CUSTOMERS.search(q)) or 5
         return "list", [customer_display(context, key) for key in _by_code(context, revenue)[:k]], CONFIDENCE, \
             f"§3 top {k} khách mua nhiều tiền nhất"
+
+    if kind == "most_orders_customer":
+        # Rulebook §3: customer with the highest distinct order count in period
+        order_counts = customers.groupby("customer_key")["order_id"].nunique()
+        if order_counts.empty:
+            raise PlanError("no_orders")
+        return "string", customer_display(context, _by_code(context, order_counts)[0]), CONFIDENCE, \
+            "§3 khách mua nhiều đơn nhất: số đơn nhiều nhất"
 
     if kind == "top_spender":
         # §1 revenue, §3 "Khách mua nhiều tiền nhất xếp theo doanh thu".
@@ -274,7 +325,7 @@ def solve(question: str, as_of_date: str, ws: Any, engine: Any) -> Optional[Resu
         return None
     try:
         context = build_sales_context(ws)
-        if kind == "main_supplier":
+        if kind in ("main_supplier", "top_supplier_amount"):
             # The supplier question is about a period of receipts, not of sales.
             from demo_lab.engine.plan_context import Period
             scope = engine.resolve(question, as_of_date)

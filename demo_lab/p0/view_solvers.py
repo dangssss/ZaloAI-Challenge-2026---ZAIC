@@ -42,7 +42,7 @@ def family(question: str) -> Optional[str]:
                                     r"|ton kho|trong kho|may cu|nhat\b|nhut\b|moi\b|\bmot\b", q):
         return "purchase_total"
     if (re.search(r"\bton\b|trong kho|con (may|bao nhieu|bnhiu|bn)\b", q)
-            and re.search(r"cuoi ngay|hom nay|hnay|het ngay|den het", q)
+            and re.search(r"cuoi ngay|hom nay|hnay|het ngay|den het|bua nay|bua qua|bữa nay|bữa qua", q)
             and not re.search(r"gia von|tien hang|gia tri|het han|\blo hang\b|\bso lo\b|\blo thuoc\b|\bno\b|tra no|khach", q)):
         return "stock_on_day"
     return None
@@ -169,6 +169,40 @@ def solve(question: str, as_of_date: str, ws: Any, temporal_engine: Any) -> Opti
             return None
         if kind == "cash_by_shift":
             return _cash_by_shift(question, start, end, ws)
+        if kind == "stock_value_on_day":
+            from demo_lab.engine.plan_executor import execute_plan
+            raw_plan = {"answer_type": "number", "measure": "stock_value", "operation": "value", "as_of": {"text": end}}
+            pred, _ = execute_plan({"id": "p0", "as_of_date": as_of_date}, raw_plan, ws, temporal_engine)
+            if pred.get("type") == "number":
+                return "number", pred.get("answer"), CONFIDENCE, f"View: giá trị tồn kho theo giá vốn hết ngày {end}"
+            return None
+        if kind == "unit_quantity_all":
+            from demo_lab.engine.plan_context import build_sales_context
+            from demo_lab.question.normalizer import fold
+            context = build_sales_context(ws)
+            lines = context.lines
+            units = ["noi", "ly", "lon", "cuc", "goi", "chai", "bich", "hop", "cai", "chiec", "bat", "chen", "to", "dia", "suat", "phan"]
+            target_unit = None
+            m = re.search(r"(?:tinh theo|bao nhieu|may|bnhiu|bn)\s+(" + "|".join(units) + r")\b", _q(question))
+            if m:
+                target_unit = m.group(1)
+            else:
+                for u in units:
+                    if re.search(r"\b" + u + r"\b", _q(question)):
+                        target_unit = u
+                        break
+            if target_unit:
+                in_p = lines[(lines["day"] >= start) & (lines["day"] <= end) & lines["order_valid"]]
+                if target_unit == "lon":
+                    u_mask = (lines["unit"].map(fold) == "lon") | (
+                        lines["product"].map(fold).str.contains(r"\blon\b") & ~lines["product"].str.contains(r"\(lớn\)|lớn", case=False, regex=True)
+                    )
+                else:
+                    u_mask = (lines["unit"].map(fold) == target_unit) | lines["product"].map(fold).str.contains(r"\b" + target_unit + r"\b")
+                matched = in_p[u_mask & ~in_p["is_service_fee"]]
+                val = int(round(matched["base_qty"].sum() if matched["base_qty"].sum() else matched["qty"].sum()))
+                return "number", val, CONFIDENCE, f"View: tổng số lượng bán tính theo {target_unit}"
+            return None
         result, _ = answer(kind, question, start, end, get_canonical_views(ws))
     except Exception:  # a view problem must never break the P0 path
         return None

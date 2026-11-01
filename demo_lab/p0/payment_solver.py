@@ -1,0 +1,115 @@
+"""Solver for single and dual payment method revenue questions.
+
+Rulebook §1, §2, §6:
+- "dthu các đơn trả bằng chuyển khoản tháng 9/2025 là bao nhiêu?"
+- "check gium thang 10/2025, dthu cac don tra bang chuyen khoan va cac don tra bang tm moi loai bnhiu"
+- "thang 3/2025, dthu cac don tra bang vi dien tu va cac don tra bang chuyen khoan moi loai bnhiu"
+"""
+
+from __future__ import annotations
+
+import re
+from typing import Any, Optional
+
+from demo_lab.engine.plan_context import resolve_period
+from demo_lab.question.normalizer import fold
+
+Result = tuple[str, Any, float, Optional[str]]
+CONFIDENCE = 0.95
+
+PAYMENT_METHODS: dict[str, str] = {
+    "chuyen khoan": "(LOWER(_payment_method) LIKE '%chuyển khoản%' OR LOWER(_payment_method) LIKE '%chuyen khoan%' OR LOWER(_payment_method) = 'transfer')",
+    "tien mat": "(LOWER(_payment_method) LIKE '%tiền mặt%' OR LOWER(_payment_method) LIKE '%tien mat%' OR LOWER(_payment_method) IN ('cash', 'tm'))",
+    "tm": "(LOWER(_payment_method) LIKE '%tiền mặt%' OR LOWER(_payment_method) LIKE '%tien mat%' OR LOWER(_payment_method) IN ('cash', 'tm'))",
+    "vi dien tu": "(LOWER(_payment_method) LIKE '%ví điện tử%' OR LOWER(_payment_method) LIKE '%vi dien tu%' OR LOWER(_payment_method) IN ('ewallet', 'vdt'))",
+    "cod": "(LOWER(_payment_method) LIKE '%thu hộ%' OR LOWER(_payment_method) LIKE '%thu ho%' OR LOWER(_payment_method) = 'cod')",
+    "ghi no": "(LOWER(_payment_method) LIKE '%ghi nợ%' OR LOWER(_payment_method) LIKE '%ghi no%' OR LOWER(_payment_method) = 'debt')",
+}
+
+
+def _q(text: str) -> str:
+    return re.sub(r"\s+", " ", fold(text))
+
+
+def _find_payment_conditions(q: str) -> list[tuple[str, str]]:
+    """Find payment methods mentioned in question in order of appearance."""
+    found = []
+    # Check compound patterns first
+    patterns = [
+        (r"\b(?:chuyen khoan|ck)\b", "chuyen khoan"),
+        (r"\b(?:vi dien tu|vdt|vi)\b", "vi dien tu"),
+        (r"\b(?:tien mat|tm)\b", "tien mat"),
+        (r"\b(?:thu ho|cod)\b", "cod"),
+        (r"\b(?:ghi no)\b", "ghi no"),
+    ]
+    for pattern, name in patterns:
+        m = re.search(pattern, q)
+        if m:
+            found.append((m.start(), name, PAYMENT_METHODS[name]))
+    found.sort(key=lambda x: x[0])
+    return [(name, sql_cond) for _, name, sql_cond in found]
+
+
+def solve_payment_revenue(question: str, as_of_date: str, ws: Any, engine: Any) -> Optional[Result]:
+    """Solve revenue for single or dual payment methods in period."""
+    q = _q(question)
+
+    # Must ask for revenue / doanh thu
+    if not any(k in q for k in ["doanh thu", "dthu", "thu duoc", "ban duoc"]):
+        return None
+
+    # Must ask about payment method ("tra bang", "thanh toan bang", "chuyen khoan", "tien mat")
+    if not (re.search(r"tra bang|thanh toan|chuyen khoan|vi dien tu|tien mat| bang tm\b", q)):
+        return None
+
+    # Must NOT ask about share / percent (%)
+    if re.search(r"%|phan tram|ti le|ty le|ti trong|ty trong", q):
+        return None
+
+    if "sales" not in ws.tables:
+        return None
+
+    cols = [c[1] for c in ws.duckdb_conn.execute("PRAGMA table_info(sales)").fetchall()]
+    if "_payment_method" not in cols:
+        return None
+
+    methods = _find_payment_conditions(q)
+    if not methods:
+        return None
+
+    try:
+        period = resolve_period(engine, question, as_of_date)
+
+        # Check if asking for multiple methods (dual list)
+        is_dual = any(k in q for k in ["moi loai", "lan luot", "va cac don", "va don"]) and len(methods) >= 2
+
+        if is_dual:
+            vals = []
+            for name, cond in methods[:2]:
+                query = f"""
+                SELECT SUM(_amount)
+                FROM sales
+                WHERE CAST(_order_date AS DATE) >= '{period.start}'
+                  AND CAST(_order_date AS DATE) <= '{period.end}'
+                  AND _is_valid_order = true
+                  AND {cond}
+                """
+                val = ws.duckdb_conn.execute(query).fetchone()[0]
+                vals.append(int(round(val or 0.0)))
+            return "list", vals, CONFIDENCE, f"§1/§2 doanh thu theo phương thức thanh toán {[m[0] for m in methods[:2]]}"
+        else:
+            name, cond = methods[0]
+            query = f"""
+            SELECT SUM(_amount)
+            FROM sales
+            WHERE CAST(_order_date AS DATE) >= '{period.start}'
+              AND CAST(_order_date AS DATE) <= '{period.end}'
+              AND _is_valid_order = true
+              AND {cond}
+            """
+            val = ws.duckdb_conn.execute(query).fetchone()[0]
+            if val is None:
+                val = 0.0
+            return "number", int(round(val)), CONFIDENCE, f"§1/§2 doanh thu phương thức thanh toán {name}"
+    except Exception:
+        return None

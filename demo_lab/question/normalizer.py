@@ -41,7 +41,8 @@ TOKEN_MAP: dict[str, str] = {
     "cko": "cho", "jum": "giùm", "jup": "giúp", "trog": "trong", "tog": "tổng", "cog": "cộng",
     "dag": "đang", "tih": "tính", "bih": "bình", "bit": "biết", "mun": "muốn", "wan": "quán",
     "wa": "qua", "sop": "shop", "lne": "lên", "lenn": "lên", "nhug": "những", "rui": "rồi",
-    "thg": "tháng", "nguog": "ngưỡng",
+    "thg": "tháng", "nguog": "ngưỡng", "thags": "tháng",
+    "gaanf": "gần", "hangf": "hàng", "tuafn": "tuần", "khoog": "không", "cuwar": "của",
     # domain abbreviations
     "sp": "sản phẩm", "ncc": "nhà cung cấp", "nv": "nhân viên", "kh": "khách hàng",
     "dh": "đơn hàng", "hsd": "hạn sử dụng", "sl": "số lượng",
@@ -56,6 +57,10 @@ MONTH_RULES: tuple[tuple[re.Pattern[str], str], ...] = (
     (re.compile(r"(?<![\w/])[Tt]h\s?(\d{1,2})(?=\b)"), r"tháng \1"),          # th3/2026, Th 7
     (re.compile(r"(?<![\w/])[Tt](\d{1,2})(?=/\d)"), r"tháng \1"),              # T5/2025 (not "T5" = thứ Năm)
     (re.compile(r"(?<![\w/])[Tt]h(?=\s+(?:này|nay|ni|trước|trc|truoc|sau|rồi|roi)\b)"), "tháng"),
+    (re.compile(r"(?<![\w/])[Bb]ữa nay(?![\w/])", re.IGNORECASE), "hôm nay"),
+    (re.compile(r"(?<![\w/])[Bb]ua nay(?![\w/])", re.IGNORECASE), "hôm nay"),
+    (re.compile(r"(?<![\w/])[Bb]ữa qua(?![\w/])", re.IGNORECASE), "hôm qua"),
+    (re.compile(r"(?<![\w/])[Bb]ua qua(?![\w/])", re.IGNORECASE), "hôm qua"),
 )
 _WORD = re.compile(r"[^\W_]+", re.UNICODE)
 # Counting units of the shops (folded); real words even when a question has no marks.

@@ -330,6 +330,8 @@ TELEX_REPAIRS: tuple[tuple[str, str, str], ...] = (
     (r"\bquys\b", "quý", "quy"), (r"\bmooix\b", "mỗi", "moi"), (r"\btrawm\b", "trăm", "tram"),
     (r"\bneen\b", "nên", "nen"), (r"\bddown\b", "đơn", "don"), (r"\bddoanh\b", "doanh", "doanh"),
     (r"\blenn\b", "lên", "len"), (r"\bgias\b", "giá", "gia"), (r"\bdzoi\b", "với", "voi"),
+    (r"\bgaanf\b", "gần", "gan"), (r"\bhangf\b", "hàng", "hang"), (r"\btuafn\b", "tuần", "tuan"),
+    (r"\bthags\b", "tháng", "thang"), (r"\bkhoog\b", "không", "khong"), (r"\bcuwar\b", "của", "cua"),
 )
 
 
@@ -357,7 +359,7 @@ def resolve_period(engine: Any, text: str, as_of_date: str) -> Period:
     timed = _timed_text(repair_telex(text, accents=True), as_of_date)
     if re.search(r"(?:tu|từ)?\s*đầu tháng (?:này|nay|ni)|dau thang (?:nay|ni)", fold(timed) + " " + timed.lower()):
         return _month_to_date(as_of_date)
-    for candidate in (timed, _timed_text(repair_telex(text, accents=False), as_of_date)):
+    for candidate in (timed, _timed_text(repair_telex(text, accents=False), as_of_date), fold(timed)):
         scope = engine.resolve(candidate, as_of_date)
         start = str(scope.start_date or "")
         if start and start > UNRESOLVED_START:

@@ -152,7 +152,7 @@ class Pipeline:
         if p0.get("type") == "abstain":
             return False
         precision = self.trust.precision(signature(reason, p0.get("type")))
-        return (precision if precision is not None else self.trust.prior) > EVEN_ODDS
+        return (precision if precision is not None else self.trust.prior) >= 0.85
 
     def answer(self, question: dict[str, Any]) -> tuple[dict[str, Any], Trace]:
         started = time.perf_counter()
@@ -175,12 +175,11 @@ class Pipeline:
             final, trace.final_branch = p0, "p0"
         else:
             final, trace.final_branch = self._llm(question, trace.normalized, ws, trace), "llm"
-            if self.policy == "tiered" and final.get("type") != "abstain" and not self.llm_trust.passes(trace.llm_status):
+            if self.policy in ("router", "tiered") and final.get("type") != "abstain" and not self.llm_trust.passes(trace.llm_status):
                 final, trace.final_branch = OutputFormatter.format(question["id"], "abstain", None), "llm_gated"
             if final.get("type") == "abstain" and self._fallback_ok(p0, trace.p0_reason):
-                # Algorithm 18 applied to P0's answer: right more often than wrong is worth submitting.
                 final, trace.final_branch = p0, "p0_fallback"
-            elif self.policy == "router" and self.arbiter.prefers_p0(p0, final, trace.p0_reason):
+            elif self.policy in ("router", "tiered") and self.arbiter.prefers_p0(p0, final, trace.p0_reason):
                 final, trace.final_branch = p0, "p0_arbiter"
         trace.seconds = round(time.perf_counter() - started, 3)
         return final, trace

@@ -22,11 +22,18 @@ from typing import Optional
 
 from demo_lab.question.normalizer import fold_tokens
 
-STATUS_REASON = re.compile(r"cancel|return|refund|huy|tra hang", re.IGNORECASE)
+STATUS_REASON = re.compile(r"cancel|return|refund|\bhuy\b|tra hang", re.IGNORECASE)
 STATUS_WORDS = re.compile(r"\b(huy|hoan|tra hang|tra lai|doi tra|bom|that bai|khong thanh cong|tra ve)\b")
-TWO_VALUES = re.compile(r"\blan luot\b|\bben nao\b|bao nhieu.*\b(va|con)\b.*bao nhieu|bao nhieu.*,.*bao nhieu")
+TWO_VALUES = re.compile(r"\blan luot\b|\bben nao\b|bao nhieu.*\b(va|con)\b.*bao nhieu|bao nhieu.*,.*bao nhieu|doanh thu .* va doanh thu|dthu .* va dthu|so don .* va so don|moi loai (bao nhieu|bn|bnhiu|nhiu)")
 STOCK_CHANGE = re.compile(r"\bnhap\b.*\btru\b.*\bban\b|\bban\b.*\btru\b.*\bnhap\b")
-PURCHASE_REASON = re.compile(r"purchase|nhap|import", re.IGNORECASE)
+STOCK_IN_WAREHOUSE = re.compile(r"\b(ton kho|nam trong kho|trong kho|ton cuoi|luu kho)\b")
+DEBT_WORDS = re.compile(r"\b(cong no|khoan no|tuoi no|khach tra no|thu hoi.*no|no qua.*ngay|con no bn|con no bao nhieu)\b")
+PRESCRIPTION_WORDS = re.compile(r"\b(ke don|khong ke don|hok ke don|hong ke don|khong can don|don bac si)\b")
+TOTAL_REVENUE_REASON = re.compile(r"total revenue|planner e5", re.IGNORECASE)
+SEQUENCE_WORDS = re.compile(r"3 thang|tung thang|moi thang|lan luot theo thu tu|theo thu tu do")
+PRODUCT_RANKING_REASON = re.compile(r"product ranking|planner d2", re.IGNORECASE)
+EXPIRY_WORDS = re.compile(r"het han|han dung|lo thuoc|lo hang")
+PURCHASE_REASON = re.compile(r"purchase|nhap|nhập|import", re.IGNORECASE)
 SCALAR_TYPES = ("number", "percent")
 
 
@@ -41,4 +48,24 @@ def contradiction(question: str, answer_type: Optional[str], reason: Optional[st
         return "two_values"
     if STOCK_CHANGE.search(words) and not PURCHASE_REASON.search(reason):
         return "stock_change"
+    if STOCK_IN_WAREHOUSE.search(words) and re.search(r"revenue|doanh thu|order count", reason, re.IGNORECASE):
+        return "stock_vs_revenue"
+    if DEBT_WORDS.search(words) and TOTAL_REVENUE_REASON.search(reason):
+        return "debt_vs_revenue"
+    if PRESCRIPTION_WORDS.search(words) and TOTAL_REVENUE_REASON.search(reason):
+        return "prescription_vs_total_revenue"
+    if SEQUENCE_WORDS.search(words) and PRODUCT_RANKING_REASON.search(reason):
+        return "sequence_vs_ranking"
+    if answer_type == "list" and PRODUCT_RANKING_REASON.search(reason) and any(w in words for w in ["ban ra bao nhieu", "may cai", "so luong", "ton cuoi"]):
+        return "scalar_quantity_vs_ranking"
+    if EXPIRY_WORDS.search(words) and re.search(r"product ranking|planner d2|customer ranking|planner d1", reason, re.IGNORECASE):
+        return "expiry_vs_ranking"
+    if re.search(r"nhom than thiet|khach nhom|nhom khach", words) and re.search(r"category share", reason, re.IGNORECASE):
+        return "customer_group_vs_category_share"
+    if answer_type == "list" and PRODUCT_RANKING_REASON.search(reason) and re.search(r"\b(bao nhieu|may)\s+(cai|chiec|hop|goi|ly|lon|noi|cuc|chai|don)\b|\bban (?:duoc|dc|ra)\s+(?:tong cong\s+)?(?:bao nhieu|bn|may)\b", words):
+        return "scalar_quantity_vs_ranking"
+    if re.search(r"nhom hang|danh muc|loai hang", words) and TOTAL_REVENUE_REASON.search(reason):
+        return "category_vs_total_revenue"
+    if re.search(r"\b(bao nhieu|may)\s+(noi|lon|ly|chai|hop|goi)\b", words) and TOTAL_REVENUE_REASON.search(reason):
+        return "unit_quantity_vs_total_revenue"
     return None

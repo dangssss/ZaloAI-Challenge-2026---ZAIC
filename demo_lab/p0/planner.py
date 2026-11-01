@@ -111,7 +111,88 @@ class LabPlanner:
             from demo_lab.p0.percent_solvers import solve as solve_percents
             from demo_lab.p0.ranking_solvers import solve as solve_rankings
             from demo_lab.p0.share_solvers import solve as solve_shares
+            from demo_lab.p0.sequence_solvers import solve_sequence, solve_dual
+            from demo_lab.p0.prescription_solvers import solve_prescription
+            from demo_lab.p0.stock_value_solver import solve_stock_value
+            from demo_lab.p0.unit_solvers import solve_unit_quantity, solve_product_quantity
+            from demo_lab.p0.category_revenue_solver import solve_category_revenue
+            from demo_lab.p0.customer_solvers import solve_customer_threshold, solve_product_threshold
+            from demo_lab.p0.delivery_solver import solve_delivery_count
+            from demo_lab.p0.order_solvers import solve_order_count
+            from demo_lab.p0.payment_solver import solve_payment_revenue
+            from demo_lab.p0.table_solver import solve_table
+            from demo_lab.p0.unanswerable_solver import solve_unanswerable
+            from demo_lab.p0.stock_change_solver import solve_stock_change
             from demo_lab.p0.view_solvers import solve
+
+            unans = solve_unanswerable(question, as_of_date, ws, self.temporal_engine)
+            if unans:
+                return unans
+
+            sc = solve_stock_change(question, as_of_date, ws, self.temporal_engine)
+            if sc:
+                return self.planner._enforce_type_guard(*sc, sc[0], ws, question)
+            if unans:
+                return unans
+
+            deliv = solve_delivery_count(question, as_of_date, ws, self.temporal_engine)
+            if deliv:
+                return self.planner._enforce_type_guard(*deliv, "number", ws, question)
+
+            pay = solve_payment_revenue(question, as_of_date, ws, self.temporal_engine)
+            if pay:
+                return self.planner._enforce_type_guard(*pay, pay[0], ws, question)
+
+            pt = solve_product_threshold(question, as_of_date, ws, self.temporal_engine)
+            if pt:
+                return self.planner._enforce_type_guard(*pt, "number", ws, question)
+
+            oc = solve_order_count(question, as_of_date, ws, self.temporal_engine)
+            if oc:
+                return self.planner._enforce_type_guard(*oc, "number", ws, question)
+
+            sv = solve_stock_value(question, as_of_date, ws, self.temporal_engine)
+            if sv:
+                return self.planner._enforce_type_guard(*sv, "number", ws, question)
+
+            # §1/§2/§5 percentage families (price windows, shift gaps, period changes)
+            # are ratios of two defined measures; checked first to avoid scalar unit interception.
+            percent = solve_percents(question, as_of_date, ws, self.temporal_engine)
+            if percent:
+                return self.planner._enforce_type_guard(*percent, "percent", ws, question)
+
+            seq = solve_sequence(question, as_of_date, ws, self.temporal_engine)
+            if seq:
+                return self.planner._enforce_type_guard(*seq, seq[0], ws, question)
+
+            dual = solve_dual(question, as_of_date, ws, self.temporal_engine)
+            if dual:
+                return self.planner._enforce_type_guard(*dual, "list", ws, question)
+
+            rx = solve_prescription(question, as_of_date, ws, self.temporal_engine)
+            if rx:
+                return self.planner._enforce_type_guard(*rx, "number", ws, question)
+
+            cr = solve_category_revenue(question, as_of_date, ws, self.temporal_engine)
+            if cr:
+                return self.planner._enforce_type_guard(*cr, "number", ws, question)
+
+            ct = solve_customer_threshold(question, as_of_date, ws, self.temporal_engine)
+            if ct:
+                return self.planner._enforce_type_guard(*ct, "number", ws, question)
+
+            uq = solve_unit_quantity(question, as_of_date, ws, self.temporal_engine)
+            if uq:
+                return self.planner._enforce_type_guard(*uq, "number", ws, question)
+
+            pq = solve_product_quantity(question, as_of_date, ws, self.temporal_engine)
+            if pq:
+                return self.planner._enforce_type_guard(*pq, "number", ws, question)
+
+            tbl = solve_table(question, as_of_date, ws, self.temporal_engine)
+            if tbl:
+                return self.planner._enforce_type_guard(*tbl, "table", ws, question)
+
             # §3 rankings and §2/§3 clock questions have exact rulebook definitions:
             # a deterministic answer beats a model guess whenever both are possible.
             ranked = solve_rankings(question, as_of_date, ws, self.temporal_engine)
@@ -123,12 +204,6 @@ class LabPlanner:
             shared = solve_shares(question, as_of_date, ws, self.temporal_engine)
             if shared:
                 return self.planner._enforce_type_guard(*shared, "percent", ws, question)
-            # §1/§2/§5 percentage families (price windows, shift gaps, period changes)
-            # are ratios of two defined measures; P0 otherwise answers them as a
-            # plain number and the type guard has to abstain.
-            percent = solve_percents(question, as_of_date, ws, self.temporal_engine)
-            if percent:
-                return self.planner._enforce_type_guard(*percent, "percent", ws, question)
             result = solve(question, as_of_date, ws, self.temporal_engine)
             if result:
                 # Same type/sanity guard the planner applies to its own solvers.

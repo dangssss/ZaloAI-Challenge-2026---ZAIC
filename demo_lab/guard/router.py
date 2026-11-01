@@ -76,7 +76,13 @@ class TrustTable:
     def precision(self, key: str) -> Optional[float]:
         """Known precision of a signature, or None when seen too rarely."""
         trust = self.table.get(key)
-        return trust.precision if trust and trust.answered >= MIN_SUPPORT else None
+        if not trust:
+            return None
+        if trust.answered >= MIN_SUPPORT:
+            return trust.precision
+        if trust.answered > 0 and trust.correct == 0:
+            return 0.0
+        return None
 
     def save(self, path: Path = TRUST_PATH) -> None:
         payload = {"prior": self.prior, "min_support": MIN_SUPPORT,
