@@ -72,21 +72,21 @@ def solve_stock_change(question: str, as_of_date: str, ws: Any, temporal_engine:
         if re.search(r"\d+\s*(?:goi|vien|mieng|vi|ong|chai|tuyp)\b", fold(str(matched_product))):
             return None
 
-        # Filter purchase in period
+        # Filter purchase in period (ensure date-only comparison)
         p_sub = p_df[
             (p_df["product"] == matched_product)
-            & (p_df["receipt_date"] >= period.start)
-            & (p_df["receipt_date"] <= period.end)
+            & (p_df["receipt_date"].astype(str).str[:10] >= period.start)
+            & (p_df["receipt_date"].astype(str).str[:10] <= period.end)
             & ~p_df["is_cancelled"]
         ]
         p_qty = float(p_sub["base_qty"].sum()) if not p_sub.empty else 0.0
 
-        # Filter sales in period
+        # Filter sales in period (ensure date-only comparison)
         p_fold_matched = fold(matched_product)
         s_sub = s_df[
             (s_df["_product"].astype(str).map(fold) == p_fold_matched)
-            & (s_df["_order_date"] >= period.start)
-            & (s_df["_order_date"] <= period.end)
+            & (s_df["_order_date"].astype(str).str[:10] >= period.start)
+            & (s_df["_order_date"].astype(str).str[:10] <= period.end)
             & (s_df["_is_valid_order"] == True)
         ]
         s_qty = float(s_sub["_base_qty"].sum()) if not s_sub.empty else 0.0

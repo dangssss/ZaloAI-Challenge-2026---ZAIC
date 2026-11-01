@@ -38,8 +38,8 @@ UNITS_MAP = {
 AGGREGATE_UNIT_PATTERN = re.compile(
     r"cong moi (?:mon|mat hang|hang|san pham) tinh theo|"
     r"tinh theo (?:lon|ly|noi|chai|hop|goi|bat|dia|to|chen|coc|bich|can|thung|cuc)|"
-    r"(?:tuan trc|tuan truoc|hom qua|bua qua|hom nay|thang nay|thang trc|thang truoc)\s+(?:tong cong\s+)?ban (?:duoc|dc|ra)\s+(?:tong cong\s+)?(?:may|bao nhieu|bn|bnhiu)\s+(?:lon|ly|noi|chai|hop|goi|bat|dia|to|chen|coc|bich|can|thung|cuc)|"
-    r"so (?:lon|ly|noi|chai|hop|goi|bat|dia|to|chen|coc|bich|can|thung|cuc)\s+ban (?:duoc|dc)\s+(?:hom qua|bua qua|tuan trc|tuan truoc|thang nay)",
+    r"(?:tuan trc|tuan truoc|hom qua|bua qua|hqua|hom nay|thang nay|thang trc|thang truoc)\s+(?:cua hang\s+)?(?:tong cong\s+)?ban (?:duoc|dc|ra)\s+(?:tong cong\s+)?(?:may|bao nhieu|bn|bnhiu)\s+(?:lon|ly|noi|chai|hop|goi|bat|dia|to|chen|coc|bich|can|thung|cuc)|"
+    r"so (?:lon|ly|noi|chai|hop|goi|bat|dia|to|chen|coc|bich|can|thung|cuc)\s+ban (?:duoc|dc)\s+(?:hom qua|bua qua|hqua|tuan trc|tuan truoc|thang nay)",
 )
 
 
@@ -83,29 +83,47 @@ def solve_unit_quantity(question: str, as_of_date: str, ws: Any, engine: Any) ->
         
         extra_filter = ""
         if matched_unit_key == "lon":
-            extra_filter = "AND NOT (LOWER(_product) LIKE '%(lớn)%' OR LOWER(_product) LIKE '%(lon)%' OR LOWER(_product) LIKE '% lớn%' OR LOWER(_product) LIKE '% lơn%')"
-            
+            extra_filter = "AND NOT (LOWER(s._product) LIKE '%(lớn)%' OR LOWER(s._product) LIKE '%(lon)%' OR LOWER(s._product) LIKE '% lớn%' OR LOWER(s._product) LIKE '% lơn%')"
+
+        cat_tbl = None
+        for t in ws.tables:
+            if t in ("danhsachsanpham", "san_pham", "hang_hoa", "dm_hanghoa", "danh_sach_hang_hoa"):
+                cat_tbl = t
+                break
+
+        join_clause = ""
+        dvt_clause = ""
+        if cat_tbl:
+            cols = [c.lower() for c in ws.tables[cat_tbl].columns]
+            p_col = next((c for c in cols if c in ("ten_hang", "ten_san_pham", "tengoi", "ten")), None)
+            d_col = next((c for c in cols if c in ("dvt", "donvitinh", "don_vi_tinh")), None)
+            if p_col and d_col:
+                join_clause = f'LEFT JOIN "{cat_tbl}" sp ON LOWER(TRIM(s._product)) = LOWER(TRIM(sp.{p_col}))'
+                dvt_clause = f"OR LOWER(TRIM(COALESCE(sp.{d_col}, ''))) = '{unit_vn}' OR LOWER(TRIM(COALESCE(sp.{d_col}, ''))) = '{unit_plain}'"
+
         unit_condition = f"""
         (
-            LOWER(TRIM(_unit)) = '{unit_vn}' 
-            OR LOWER(TRIM(_unit)) = '{unit_plain}'
-            OR LOWER(_product) LIKE '% {unit_plain}' 
-            OR LOWER(_product) LIKE '% {unit_plain} %'
-            OR LOWER(_product) LIKE '%({unit_plain})%'
+            LOWER(TRIM(s._unit)) = '{unit_vn}' 
+            OR LOWER(TRIM(s._unit)) = '{unit_plain}'
+            {dvt_clause}
+            OR LOWER(s._product) LIKE '% {unit_plain}' 
+            OR LOWER(s._product) LIKE '% {unit_plain} %'
+            OR LOWER(s._product) LIKE '%({unit_plain})%'
         )
         """
         query = f"""
-        SELECT SUM(_base_qty) 
-        FROM sales 
-        WHERE CAST(_order_date AS DATE) >= '{period.start}' 
-          AND CAST(_order_date AS DATE) <= '{period.end}' 
-          AND _is_valid_order = true 
+        SELECT SUM(s._base_qty) 
+        FROM sales s
+        {join_clause}
+        WHERE CAST(s._order_date AS DATE) >= '{period.start}' 
+          AND CAST(s._order_date AS DATE) <= '{period.end}' 
+          AND s._is_valid_order = true 
           AND {unit_condition}
           {extra_filter}
         """
         val = ws.duckdb_conn.execute(query).fetchone()[0]
-        if val is None:
-            val = 0.0
+        if val is None or val == 0:
+            return None
         return "number", int(round(val)), CONFIDENCE, f"§1/§2 tổng số lượng tính theo đơn vị {unit_vn}"
     except Exception:
         return None

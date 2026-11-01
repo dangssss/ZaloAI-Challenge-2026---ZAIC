@@ -116,7 +116,11 @@ class LabPlanner:
             from demo_lab.p0.stock_value_solver import solve_stock_value
             from demo_lab.p0.unit_solvers import solve_unit_quantity, solve_product_quantity
             from demo_lab.p0.category_revenue_solver import solve_category_revenue
-            from demo_lab.p0.customer_solvers import solve_customer_threshold, solve_product_threshold
+            from demo_lab.p0.customer_solvers import (
+                solve_customer_threshold, solve_product_threshold,
+                solve_customer_group_revenue, solve_customer_debt_changes,
+            )
+            from demo_lab.p0.expiry_solver import solve_nearest_expiry_lot
             from demo_lab.p0.delivery_solver import solve_delivery_count
             from demo_lab.p0.order_solvers import solve_order_count
             from demo_lab.p0.payment_solver import solve_payment_revenue
@@ -125,9 +129,36 @@ class LabPlanner:
             from demo_lab.p0.stock_change_solver import solve_stock_change
             from demo_lab.p0.view_solvers import solve
 
+            from demo_lab.p0.shift_solvers import solve_shift
+            from demo_lab.p0.order_solvers import solve_order_threshold
+
             unans = solve_unanswerable(question, as_of_date, ws, self.temporal_engine)
             if unans:
                 return unans
+
+            exp = solve_nearest_expiry_lot(question, as_of_date, ws, self.temporal_engine)
+            if exp:
+                return self.planner._enforce_type_guard(*exp, "date", ws, question)
+
+            cdc = solve_customer_debt_changes(question, as_of_date, ws, self.temporal_engine)
+            if cdc:
+                return self.planner._enforce_type_guard(*cdc, "list", ws, question)
+
+            cgr = solve_customer_group_revenue(question, as_of_date, ws, self.temporal_engine)
+            if cgr:
+                return self.planner._enforce_type_guard(*cgr, "number", ws, question)
+
+            shift = solve_shift(question, as_of_date, ws, self.temporal_engine)
+            if shift:
+                return self.planner._enforce_type_guard(*shift, shift[0], ws, question)
+
+            ot = solve_order_threshold(question, as_of_date, ws, self.temporal_engine)
+            if ot:
+                return self.planner._enforce_type_guard(*ot, "number", ws, question)
+
+            shared = solve_shares(question, as_of_date, ws, self.temporal_engine)
+            if shared:
+                return self.planner._enforce_type_guard(*shared, "percent", ws, question)
 
             sc = solve_stock_change(question, as_of_date, ws, self.temporal_engine)
             if sc:

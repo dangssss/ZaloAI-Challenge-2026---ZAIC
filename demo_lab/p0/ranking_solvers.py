@@ -60,9 +60,8 @@ def family(question: str) -> Optional[str]:
         return "peak_hour"
     if re.search(r"ngay (nao )?(dat khach|nhieu don nhat|dong nhat)|ngay dat khach nhat", q):
         return "busiest_day"
-    if re.search(r"(nha cung cap|ncc) (nao )?(nhap nhieu tien|nhap hang nhieu tien|nhieu tien nhat|"
-                 r"tien nhap.*cao nhat|gia tri nhap.*cao nhat)", q) or \
-       re.search(r"tien nhap hang tu (nha cung cap|ncc) nao cao nhat|nhap nhieu tien hang nhat tu (nha cung cap|ncc) nao", q):
+    if re.search(r"(?:nha cung cap|ncc).*(?:nhap nhieu tien|nhap hang nhieu tien|nhieu tien nhat|tien nhap.*cao nhat|gia tri nhap.*cao nhat|tong tien.*lon nhat|tong tien.*cao nhat)", q) or \
+       re.search(r"(?:tien nhap|nhap nhieu tien).*tu (?:nha cung cap|ncc)", q):
         return "top_supplier_amount"
     if re.search(r"nha cung cap chinh|ncc chinh", q):
         return "main_supplier"
@@ -101,7 +100,7 @@ def family(question: str) -> Optional[str]:
         return "favourite_product"
     if re.search(r"(ban chay nhat|ban duoc nhieu nhat|hot nhat|ban nhieu nhat)", q):
         return "best_seller"
-    if re.search(r"(loi nhat|loi nhuan nhat|lai gop nhieu nhat|sp nao lai|cai nao lai)", q):
+    if re.search(r"(loi nhat|loi nhuan nhat|lai gop nhieu nhat|lai gop cao nhat|lai gop.*cao nhat|loi nhuan gop lon nhat|loi nhuan gop cao nhat|sp nao lai|cai nao lai|hang nao.*lai gop)", q):
         return "most_profitable"
     return None
 

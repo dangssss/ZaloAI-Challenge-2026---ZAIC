@@ -35,6 +35,10 @@ def solve_table(question: str, as_of_date: str, ws: Any, engine: Any) -> Optiona
     if re.search(r"tuoi no|lan luot|\d+\s*[-–]\s*\d+\s*ngay", q):
         return None
 
+    # Don't hijack debt aging queries ("tuổi nợ", "0–7 ngày", "lần lượt")
+    if re.search(r"\b(?:tuoi no|0.?7|8.?15|lan luot)\b", q):
+        return None
+
     # Must ask for both customer and debt amount / table format
     if not any(k in q for k in [
         "moi nguoi con no", "moi nguoi bao nhieu", "va so no", "kem so tien", 
