@@ -81,7 +81,9 @@ def solve_payment_revenue(question: str, as_of_date: str, ws: Any, engine: Any) 
         period = resolve_period(engine, question, as_of_date)
 
         # Check if asking for multiple methods (dual list)
-        is_dual = any(k in q for k in ["moi loai", "lan luot", "va cac don", "va don"]) and len(methods) >= 2
+        # Two methods named means two values asked ("mỗi bên", "là bao nhiêu, ... là bao nhiêu"),
+        # unless the question adds them up.
+        is_dual = len(methods) >= 2 and not re.search(r"cong lai|gop lai|cong chung", q)
 
         if is_dual:
             vals = []

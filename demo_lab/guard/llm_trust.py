@@ -21,7 +21,8 @@ LLM_TRUST_PATH = RESOURCES / "llm_trust.json"
 # Bayes break-even (algorithm 18): +1 / -1 scoring makes an answer worth submitting when
 # p > 0.5. hieple241's diagram drew 0.65; a higher bar also drops answers that score
 # positive on average (6/10 and 5/8 right on train), so the break-even point is used.
-LLM_GATE = 0.85
+# Simulated on train after the merge: a 0.85 gate dropped 10 right answers to stop 2 wrong.
+LLM_GATE = 0.5
 MIN_SUPPORT = 5
 
 
@@ -48,7 +49,7 @@ class LLMTrust:
 
     def passes(self, status: Optional[str]) -> bool:
         precision = self.precision(status)
-        return precision is None or precision >= LLM_GATE
+        return precision is None or precision > LLM_GATE
 
     def save(self, path: Path = LLM_TRUST_PATH) -> None:
         payload = {"gate": LLM_GATE, "min_support": MIN_SUPPORT, "columns": ["answered", "correct"],

@@ -32,6 +32,9 @@ def solve_customer_threshold(question: str, as_of_date: str, ws: Any, engine: An
     # Must NOT ask about products/items appearing in K orders
     if re.search(r"\b(?:mat hang|san pham|mon|hang hoa)\b|\bhang\b", q):
         return None
+    # A share of customers ("chiếm bao nhiêu %") is share_solvers' loyalty share, not a count.
+    if re.search(r"%|phan tram|\b(?:ti le|ty le|chiem)\b", q):
+        return None
 
     # Must ask for customer count with threshold orders
     m = re.search(r"(?:mua\s+(?:tu|it nhat)|it nhat)\s+(\d+)\s+don", q)

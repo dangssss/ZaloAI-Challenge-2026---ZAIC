@@ -16,6 +16,12 @@ from demo_lab.question.normalizer import fold
 
 Result = tuple[str, Any, float, Optional[str]]
 CONFIDENCE = 0.95
+# Order counts this solver does not compute, left to the solvers that do: a shift, a
+# percent change, an order-value or order-count threshold, a customer, a cancel reason.
+# On train these were answered right elsewhere; counting every order got 17 of them wrong.
+OTHER_COUNTS = re.compile(
+    r"\bca (?:sang|chieu|toi|dem|trua)\b|%|phan tram|chenh|hon hay kem|tang hay giam|"
+    r"≥|>=|<=|\b(?:it nhat|tro len|tro xuong|tren|duoi|dong|mua tu|khach|ai|vi|ly do|co mat)\b")
 
 
 def _q(text: str) -> str:
@@ -30,12 +36,7 @@ def solve_order_count(question: str, as_of_date: str, ws: Any, engine: Any) -> O
     if not re.search(r"\b(?:so don|so bill|may don|may bill|bao nhieu don|bao nhieu bill|bn don|bn bill|tong so don|tong so bill)\b", q):
         return None
 
-    # Don't hijack threshold customer questions ("mua ít nhất X đơn", "từ X đơn trở lên")
-    if re.search(r"it nhat|>=|tro len|mua tu|mua it nhat|khach mua", q):
-        return None
-
-    # Don't hijack product order threshold questions
-    if re.search(r"co mat (?:o|trong)", q):
+    if OTHER_COUNTS.search(q):
         return None
 
     if "sales" not in ws.tables:

@@ -67,6 +67,10 @@ def solve_stock_change(question: str, as_of_date: str, ws: Any, temporal_engine:
 
         if not matched_product or best_score < 0.4:
             return None
+        # Packs ("hộp 3 vỉ x 10 viên") need the unit the question asks for; base quantities
+        # got both such train questions wrong, so they are left to the rulebook engine.
+        if re.search(r"\d+\s*(?:goi|vien|mieng|vi|ong|chai|tuyp)\b", fold(str(matched_product))):
+            return None
 
         # Filter purchase in period
         p_sub = p_df[

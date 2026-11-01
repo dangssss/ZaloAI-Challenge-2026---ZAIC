@@ -31,6 +31,9 @@ def solve_table(question: str, as_of_date: str, ws: Any, engine: Any) -> Optiona
     if not (re.search(r"\b(?:no nhieu|cong no|con no|so tien con no|so no)\b", q) and
             re.search(r"\b(?:khach|nguoi)\b", q)):
         return None
+    # Debt by age bucket ("nhóm 0–7 ngày, 8–15 ngày ... lần lượt") is a list, not the top-debtor table.
+    if re.search(r"tuoi no|lan luot|\d+\s*[-–]\s*\d+\s*ngay", q):
+        return None
 
     # Must ask for both customer and debt amount / table format
     if not any(k in q for k in [

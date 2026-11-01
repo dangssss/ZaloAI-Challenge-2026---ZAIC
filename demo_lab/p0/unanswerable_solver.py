@@ -14,6 +14,7 @@ from __future__ import annotations
 import re
 from typing import Any, Optional
 
+from demo_lab.engine.plan_context import build_sales_context
 from demo_lab.question.normalizer import fold
 
 Result = tuple[str, Any, float, Optional[str]]
@@ -22,6 +23,24 @@ CONFIDENCE = 0.95
 
 def _q(text: str) -> str:
     return re.sub(r"\s+", " ", fold(text))
+
+
+def _has_lots(ws: Any) -> bool:
+    """Lots the ingestion found, whatever the shop named their table (biz_123 has them)."""
+    try:
+        lots = build_sales_context(ws).views.views.get("lots")
+    except Exception:
+        return False
+    return lots is not None and len(lots) > 0
+
+
+def _groups(ws: Any) -> list[str]:
+    """Customer groups on the sales lines, including groups joined from the customer list."""
+    try:
+        groups = build_sales_context(ws).lines["customer_group"]
+    except Exception:
+        return []
+    return [fold(g) for g in groups.dropna().astype(str).unique() if g.strip()]
 
 
 def solve_unanswerable(question: str, as_of_date: str, ws: Any, engine: Any) -> Optional[Result]:
@@ -37,7 +56,7 @@ def solve_unanswerable(question: str, as_of_date: str, ws: Any, engine: Any) -> 
         if not has_expiry and "sales" in ws.tables:
             cols = [c[1] for c in ws.duckdb_conn.execute("PRAGMA table_info(sales)").fetchall()]
             has_expiry = any(k in cols for k in ["_expiry", "han_dung", "ngay_het_han", "so_lo"])
-        if not has_expiry:
+        if not has_expiry and not _has_lots(ws):
             return "unanswerable", None, CONFIDENCE, "§7 dữ liệu không có thông tin hạn dùng/lô hàng"
 
     # 2. Customer groups / loyalty tiers
@@ -54,6 +73,9 @@ def solve_unanswerable(question: str, as_of_date: str, ws: Any, engine: Any) -> 
                 has_group = any(k in all_groups for k in ["than thiet", "vip", "vang", "bac", "kim cuong"])
             else:
                 has_group = len(group_list) > 0
+        if not has_group and _groups(ws):
+            named = re.search(r"\bnhom (?!khach\b)(\w+)", q)  # "nhóm sỉ": the group the question names
+            has_group = not named or any(named.group(1) in g for g in _groups(ws))
         if not has_group:
             return "unanswerable", None, CONFIDENCE, "§7 dữ liệu không có phân nhóm khách hàng này"
 
