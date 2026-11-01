@@ -9,7 +9,11 @@
 Only the train split (by shop) is used, so validation and internal_test stay unseen.
 The output holds train questions: it goes under .cache/ and is never committed.
 
+When the parser's prompt changes, --rebuild re-renders the prompts of an existing data
+file with the current prompt (same questions, same specs; no model, no sampling).
+
     python -m demo_lab.scripts.rejection_sample_rft --split train --candidates 12
+    python -m demo_lab.scripts.rejection_sample_rft --rebuild .cache/datamate_lab/finetune-<time>/data.jsonl
     .cache/venv-train/Scripts/python.exe demo_lab/scripts/train_unsloth_lora.py --dataset <output>
 """
 
@@ -25,7 +29,10 @@ ROOT = Path(__file__).resolve().parents[2]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
+from demo_lab.llm.rulebook import load_rules  # noqa: E402
+from demo_lab.llm.examples import ExampleStore  # noqa: E402
 from demo_lab.llm.finetune import CANDIDATES, Rescuer, paraphrase, reply, rescue_rows, training_set, verified_rows  # noqa: E402
+from demo_lab.llm.query_parser import QueryParser  # noqa: E402
 from demo_lab.paths import RUNS_DIR, TRAIN_DIR  # noqa: E402
 from demo_lab.pipeline import build_pipeline, load_model  # noqa: E402
 
@@ -47,12 +54,16 @@ def main() -> None:
     args.add_argument("--run", type=Path, default=None, help="train llm_first run folder (default: newest)")
     args.add_argument("--candidates", type=int, default=CANDIDATES, help="sampled specs per missed question, at most")
     args.add_argument("--output", type=Path, default=None)
+    args.add_argument("--rebuild", type=Path, default=None, help="data file whose prompts are re-rendered")
     options = args.parse_args()
+    output = options.output or RUNS_DIR / f"finetune-{time.strftime('%Y%m%dT%H%M%SZ', time.gmtime())}" / "data.jsonl"
+    if options.rebuild:
+        rebuild(options.rebuild, output)
+        return
 
     run = options.run or newest_train_run()
     if json.loads((run / "report.json").read_text(encoding="utf-8")).get("split") != "train":
         raise SystemExit(f"{run.name} is not a train run")
-    output = options.output or RUNS_DIR / f"finetune-{time.strftime('%Y%m%dT%H%M%SZ', time.gmtime())}" / "data.jsonl"
     output.parent.mkdir(parents=True, exist_ok=True)
     rows = read_jsonl(run / "trace.jsonl")
     questions = {q["id"]: q for q in read_jsonl(TRAIN_DIR / "questions.jsonl")}
@@ -91,6 +102,27 @@ def main() -> None:
                "examples": len(kept) + len(paraphrased)}
     (output.parent / "data_summary.json").write_text(json.dumps(summary, indent=1), encoding="utf-8")
     print(json.dumps(summary), "->", output)
+
+
+def rebuild(source: Path, output: Path) -> None:
+    """Write `source`'s examples to `output` with prompts rendered by the current parser."""
+    items = read_jsonl(source)
+    summary = json.loads((source.parent / "data_summary.json").read_text(encoding="utf-8"))
+    by_id = {row["id"]: row for row in read_jsonl(RUNS_DIR / summary["run"] / "trace.jsonl")}
+    questions = {q["id"]: q for q in read_jsonl(TRAIN_DIR / "questions.jsonl")}
+    parser = QueryParser(None, load_rules(str(TRAIN_DIR / "rulebook.md")), ExampleStore.load())
+    rescuer = Rescuer(parser, str(TRAIN_DIR / "calendar.csv"), TRAIN_DIR / "data")
+    output.parent.mkdir(parents=True, exist_ok=True)
+    with output.open("w", encoding="utf-8") as handle:
+        for item in items:
+            text = by_id[item["id"]]["normalized"]
+            if item["source"].endswith("_paraphrase"):
+                text = paraphrase(text, item["spec"])
+            messages = rescuer.messages(questions[item["id"]], text)[0]
+            handle.write(json.dumps({**item, "messages": messages}, ensure_ascii=False) + "\n")
+    (output.parent / "data_summary.json").write_text(
+        json.dumps({**summary, "rebuilt_from": source.parent.name}, indent=1), encoding="utf-8")
+    print(f"{len(items)} examples re-rendered -> {output}")
 
 
 if __name__ == "__main__":

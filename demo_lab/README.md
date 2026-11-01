@@ -72,6 +72,7 @@ Mọi lệnh chạy từ **gốc repo** bằng Python của `.venv` (máy không
 | Unit test (không GPU) | `.venv/Scripts/python.exe -m unittest discover -s demo_lab/tests -t .` |
 
 - `--policy`: `router` (mặc định: P0 khi đáng tin, còn lại LLM), `llm_first`, `p0_first`, `p0_only`. `--model`: `Qwen3-4B` (mặc định), `Qwen2.5-1.5B`, `Phi-4-mini`, `Gemma-4-E2B`.
+- Qwen3-4B mặc định gộp adapter LoRA `demo_lab/checkpoints/finetune-20261031T223852Z` (`pipeline.DEFAULT_LORA`). Thư mục checkpoints không nằm trong git: máy không có adapter thì chạy mô hình gốc và in một dòng báo. `--no-lora` chạy mô hình gốc, `--lora-path <thư mục>` chọn adapter khác.
 - `submit.py` dùng `rulebook.md`, `calendar.csv`, `data/` của chính bộ đề, nên bộ private (shop, ngành mới) chạy y như vậy; ghi thêm `<out>.log.jsonl` từng câu. Câu nào lỗi thành `abstain`, lượt chạy không dừng.
 - Kết quả các lần chạy: `.cache/datamate_lab/<run>/` (Git ignore).
 

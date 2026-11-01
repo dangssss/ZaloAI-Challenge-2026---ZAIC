@@ -44,7 +44,9 @@ DEFAULT_MODEL = "Qwen3-4B"
 DEFAULT_BACKEND = "hf"
 BACKENDS = ("hf", "vllm", "vllm_api", "auto")
 MAX_NEW_TOKENS = 160  # Reduced from 384: QuerySpec JSON is ~40-70 tokens, saving 60-70% generation time
-MAX_PROMPT_TOKENS = 6144
+# The parser prompt runs ~5.3k-6.3k tokens, plus a few hundred per repair turn; the model
+# takes far more, and at 8k the KV cache of a 4B model is under 1.5 GB.
+MAX_PROMPT_TOKENS = 8192
 
 
 class JsonClosureStoppingCriteria:
@@ -158,7 +160,7 @@ class LocalModel:
                     "model": self.model_id,
                     "tensor_parallel_size": 1,
                     "gpu_memory_utilization": self.gpu_memory_utilization,
-                    # The parser prompt is ~5.3k tokens (up to ~6.1k): a 4096 cap would refuse
+                    # The parser prompt is ~5.3k tokens (up to ~6.3k): a 4096 cap would refuse
                     # nearly every question.
                     "max_model_len": MAX_PROMPT_TOKENS + self.max_new_tokens,
                     "trust_remote_code": False,

@@ -18,6 +18,7 @@ from app.output import OutputFormatter
 from app.temporal import TemporalEngine
 from demo_lab.engine.cash import cash_received
 from demo_lab.engine.debt import DEBT_MEASURES, aged_debt, debt_by_customer, debt_value
+from demo_lab.ingest.canonical_views import name_key
 from demo_lab.question.entity_linker import link
 from demo_lab.engine.lots import (
     EXPIRY_FILTERS, LOT_MEASURES, expiring_value, expiry_recorded, in_window, items_by_expiry, lot_stock,
@@ -310,7 +311,9 @@ def _debt_answer(executor: PlanExecutor, plan: QueryPlan) -> tuple[str, Any]:
         value = debt_value(context, measure, period, day, keys)
         return _round_half_up(value) if measure != "debtor_count" else value
 
-    if plan.operation == "value" and plan.measure == "debt_age_amount":
+    # "các đơn đặt quá 15 ngày còn nợ bao nhiêu": outstanding debt with an age condition is aged debt.
+    if plan.operation == "value" and (plan.measure == "debt_age_amount"
+                                      or (plan.measure == "debt_outstanding" and plan.having is not None)):
         if plan.having is None:
             raise PlanError("debt_age_needs_having")
         return "number", _round_half_up(aged_debt(context, day, COMPARISONS[plan.having.op], plan.having.value))
@@ -359,13 +362,13 @@ def _lot_answer(executor: PlanExecutor, plan: QueryPlan) -> tuple[str, Any]:
             stock = of_product(stock, name)
         else:
             raise PlanError(f"lot_filter_{item.field}_unsupported")
+    if plan.operation == "count_groups":  # "có mấy lô / mấy mặt hàng sắp hết hạn"
+        column = "lot" if plan.group_by == "lot" else "product_code"
+        return "number", int(stock[column].nunique())
     if plan.measure == "nearest_expiry":
         return "date", nearest_expiry(stock, day)
     if plan.measure == "expiring_stock_value":
         return "number", expiring_value(stock)
-    if plan.operation == "count_groups":
-        column = "lot" if plan.group_by == "lot" else "product_code"
-        return "number", int(stock[column].nunique())
     if plan.operation == "list_items":
         return "list", items_by_expiry(stock)
     raise PlanError(f"lot_{plan.operation}_unsupported")
@@ -373,6 +376,24 @@ def _lot_answer(executor: PlanExecutor, plan: QueryPlan) -> tuple[str, Any]:
 
 def _stock_on_day(executor: PlanExecutor, plan: QueryPlan) -> int:
     """Base-unit stock of one item at the end of the asked day (§5)."""
+    return int(_round_half_up(_stock_item(executor, plan)[1]))
+
+
+def _stock_split(executor: PlanExecutor, plan: QueryPlan) -> list[int]:
+    """"Mấy hộp chẵn, mấy viên lẻ" (§2): [full packs, base units left] of one item at the end of the day.
+
+    Answered only when the item has one pack unit; with several, the pack asked is not
+    in the plan, so the engine does not guess.
+    """
+    name, stock = _stock_item(executor, plan)
+    factors = [f for (product, _), f in executor.context.views.unit_factors.items() if product == name_key(name)]
+    if len(factors) != 1 or not factors[0]:
+        raise PlanError("stock_pack_unknown")
+    return [int(stock // factors[0]), int(_round_half_up(stock % factors[0]))]
+
+
+def _stock_item(executor: PlanExecutor, plan: QueryPlan) -> tuple[str, float]:
+    """(item name, base-unit stock at the end of the asked day) of the plan's one item."""
     views = executor.context.views
     products = [f for f in plan.filters if f.field == "product"]
     if len(products) != 1 or len(plan.filters) != 1:
@@ -384,7 +405,7 @@ def _stock_on_day(executor: PlanExecutor, plan: QueryPlan) -> int:
     stock = views.stock_at(name, _as_of_day(executor, plan))
     if stock is None:
         raise PlanError("stock_unknown_for_day")
-    return int(_round_half_up(stock))
+    return name, stock
 
 
 def _unit_price_on_day(executor: PlanExecutor, plan: QueryPlan) -> float:
@@ -488,6 +509,8 @@ def _operate(executor: PlanExecutor, plan: QueryPlan) -> tuple[str, Any]:
         return _lot_answer(executor, plan)
     if measure == "stock_quantity" and operation == "value":
         return "number", _stock_on_day(executor, plan)
+    if measure == "stock_quantity" and operation == "list_values":
+        return "list", _stock_split(executor, plan)
     if measure == "stock_value" and operation == "value":
         return "number", _stock_value(executor, plan)
     if measure == "unit_price_on_day" and operation == "value":

@@ -5,8 +5,11 @@ rulebook.md, calendar.csv and data/<shop>/. The set's own rulebook and calendar
 are used, so a private set with new shops and new industry rules runs the same way.
 
     python demo_lab/scripts/submit.py --set-dir public_test --out result/submission.jsonl
-    python demo_lab/scripts/submit.py --set-dir public_test --out result/submission.jsonl --lora-path demo_lab/checkpoints/<name>
     python -m demo_lab.scripts.validate_submission --submission result/submission.jsonl --questions public_test/questions.jsonl
+
+The default LLM is Qwen3-4B-Instruct-2507 with the LoRA adapter in
+demo_lab/checkpoints/ merged in (pipeline.DEFAULT_LORA); the checkpoints are not in git,
+so on a machine without it the base model is used (--no-lora asks for that directly).
 
 The default policy is router: on train (one shop held out at a time) it scores 0.9425
 against 0.9010 for p0_first, which submits every P0 answer whatever its solver's record.
@@ -26,7 +29,7 @@ if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
 from demo_lab.llm.local_model import BACKENDS, DEFAULT_BACKEND, DEFAULT_MODEL, MODELS  # noqa: E402
-from demo_lab.pipeline import POLICIES, build_pipeline, load_model, read_questions, write_submission  # noqa: E402
+from demo_lab.pipeline import DEFAULT_LORA, POLICIES, build_pipeline, load_model, read_questions, write_submission  # noqa: E402
 
 
 def main() -> None:
@@ -35,8 +38,10 @@ def main() -> None:
     args.add_argument("--out", required=True, type=Path)
     args.add_argument("--policy", default="router", choices=POLICIES)
     args.add_argument("--model", default=DEFAULT_MODEL, choices=sorted(MODELS))
-    args.add_argument("--lora-path", type=Path, default=None,
-                      help="LoRA adapter folder (demo_lab/checkpoints/<name>, from train_unsloth_lora.py)")
+    args.add_argument("--lora-path", type=Path, default=DEFAULT_LORA,
+                      help="LoRA adapter folder (demo_lab/checkpoints/<name>, from train_unsloth_lora.py); "
+                           "default: the default adapter when it is on this machine")
+    args.add_argument("--no-lora", action="store_true", help="the base model, without an adapter")
     args.add_argument("--backend", default=DEFAULT_BACKEND, choices=BACKENDS,
                       help="hf (default, what every measured score used), vllm, vllm_api or auto")
     args.add_argument("--vllm-url", type=str, default=None, help="URL of a running vLLM API server")
@@ -48,7 +53,7 @@ def main() -> None:
             raise SystemExit(f"{options.set_dir} has no {name}")
     questions = read_questions(options.set_dir / "questions.jsonl")[:options.limit]
     model = None if options.policy == "p0_only" else load_model(
-        options.model, lora_path=options.lora_path, backend=options.backend, vllm_url=options.vllm_url
+        options.model, lora_path=None if options.no_lora else options.lora_path, backend=options.backend, vllm_url=options.vllm_url
     )
     write_submission(build_pipeline(options.set_dir, options.policy, model), questions, options.out, progress_every=options.progress_every)
     print("WROTE", options.out, "and", options.out.with_suffix(".log.jsonl"))

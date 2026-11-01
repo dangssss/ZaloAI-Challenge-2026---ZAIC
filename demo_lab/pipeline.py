@@ -49,9 +49,9 @@ from demo_lab.ingest.semantic_layer import get_layer
 from demo_lab.ingest.shop_profile import get_profile
 from demo_lab.llm.local_model import DEFAULT_BACKEND, DEFAULT_MODEL, MODELS, LocalModel
 from demo_lab.llm.examples import ExampleStore
-from demo_lab.llm.query_parser import QueryParser
+from demo_lab.llm.query_parser import REPAIR_TRIES, QueryParser
 from demo_lab.llm.rulebook import load_rules
-from demo_lab.paths import TRAIN_DIR
+from demo_lab.paths import CHECKPOINTS, TRAIN_DIR
 
 POLICIES = ("router", "tiered", "p0_first", "llm_first", "p0_only")
 EVEN_ODDS = 0.5  # an answer is worth submitting only when right more often than wrong
@@ -129,10 +129,13 @@ class Pipeline:
             parsed = self.parser.parse(layer, normalized, question["as_of_date"])
             trace.llm = llm_record(parsed)
             prediction, status = execute_spec(question, parsed["spec"], ws, self.engine)
-            revised = self.parser.revise(layer, parsed, status) if prediction.get("type") == "abstain" else None
-            if revised is not None:  # the engine could not run the spec: show the model why, run its rewrite
-                trace.llm = llm_record(revised)
-                prediction, status = execute_spec(question, revised["spec"], ws, self.engine)
+            for _ in range(REPAIR_TRIES):  # the engine could not run the spec: show the model why, run its rewrite
+                revised = self.parser.revise(layer, parsed, status) if prediction.get("type") == "abstain" else None
+                if revised is None:
+                    break
+                parsed = revised
+                trace.llm = llm_record(parsed)
+                prediction, status = execute_spec(question, parsed["spec"], ws, self.engine)
         except Exception as error:  # a parser or engine bug is an abstain, counted in the trace, never a stop
             prediction, status = OutputFormatter.format(question["id"], "abstain", None), f"llm_error:{type(error).__name__}"
         trace.llm_status = status
@@ -204,17 +207,38 @@ def load_trust(path: Optional[Path] = None) -> TrustTable:
 
 # ---- building and running -------------------------------------------------------------------
 
-def load_model(name: str = DEFAULT_MODEL, lora_path: Optional[str] = None,
+# LoRA on the default model (llm/finetune.py). Held-out, router: validation 0.9493,
+# internal_test 0.9094; the base model 0.9465 and 0.9112.
+DEFAULT_LORA = CHECKPOINTS / "finetune-20261031T223852Z"
+
+
+def adapter(name: str, lora_path: Optional[Path]) -> Optional[str]:
+    """The adapter to merge into model `name`, or None for the base model.
+
+    The default adapter goes with the default model only, and only when it is on this
+    machine (checkpoints are not in git). An adapter named explicitly is always passed
+    on, so a wrong path fails loudly.
+    """
+    if lora_path is None:
+        return None
+    if Path(lora_path) == DEFAULT_LORA and (name != DEFAULT_MODEL or not DEFAULT_LORA.exists()):
+        if name == DEFAULT_MODEL:
+            print(f"[LLM] default LoRA adapter {DEFAULT_LORA} not found: base model")
+        return None
+    return str(lora_path)
+
+
+def load_model(name: str = DEFAULT_MODEL, lora_path: Optional[Path] = DEFAULT_LORA,
                backend: str = DEFAULT_BACKEND, vllm_url: Optional[str] = None) -> LocalModel:
     """Load the model once (a LoRA adapter merged in, if given); pass it to build_pipeline to reuse it."""
-    model = LocalModel(**MODELS[name], lora_path=str(lora_path) if lora_path else None,
+    model = LocalModel(**MODELS[name], lora_path=adapter(name, lora_path),
                        backend=backend, vllm_url=vllm_url)
     model.load()
     return model
 
 
 def build_pipeline(set_dir: Path = TRAIN_DIR, policy: str = "router", model: Optional[LocalModel] = None,
-                   lora_path: Optional[str] = None, model_name: str = DEFAULT_MODEL,
+                   lora_path: Optional[Path] = DEFAULT_LORA, model_name: str = DEFAULT_MODEL,
                    backend: str = DEFAULT_BACKEND, vllm_url: Optional[str] = None) -> Pipeline:
     """A pipeline for one question-set folder (rulebook.md, calendar.csv, data/<shop>/).
 

@@ -24,6 +24,8 @@ def check(prediction: dict[str, Any], question: str, ws: Any) -> tuple[dict[str,
     if answer_type in ("abstain", "unanswerable"):
         return prediction, "ok"
     qid, value = prediction["id"], prediction.get("answer")
+    if answer_type == "list" and not value:
+        return OutputFormatter.format(qid, "abstain", None), "empty list"
     expected = detect_expected_type(question)
     if expected in STRICT_TYPES and answer_type != expected:
         return OutputFormatter.format(qid, "abstain", None), f"type {answer_type} but question asks {expected}"

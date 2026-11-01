@@ -1,6 +1,8 @@
 """Router trust table, rulebook retrieval, spec repair and the answer guard."""
 
+import tempfile
 import unittest
+from pathlib import Path
 
 from demo_lab.guard.answer_guard import check
 from demo_lab.llm.query_parser import extract_json, repair_spec
@@ -77,6 +79,20 @@ class TieredTests(unittest.TestCase):
         self.assertFalse(trust.passes("dpc:value:gross_profit"))   # 0.5
         self.assertTrue(trust.passes("sql:value"))
         self.assertTrue(trust.passes("never seen"))
+
+
+class AdapterTests(unittest.TestCase):
+    def test_default_adapter_only_with_the_default_model_and_when_present(self):
+        from unittest import mock
+        from demo_lab import pipeline
+        with mock.patch.object(pipeline, "DEFAULT_LORA", Path("no/such/adapter")):
+            self.assertIsNone(pipeline.adapter(pipeline.DEFAULT_MODEL, pipeline.DEFAULT_LORA))
+        with tempfile.TemporaryDirectory() as folder, mock.patch.object(pipeline, "DEFAULT_LORA", Path(folder)):
+            self.assertEqual(pipeline.adapter(pipeline.DEFAULT_MODEL, Path(folder)), str(Path(folder)))
+            other = next(name for name in pipeline.MODELS if name != pipeline.DEFAULT_MODEL)
+            self.assertIsNone(pipeline.adapter(other, Path(folder)))
+        self.assertIsNone(pipeline.adapter(pipeline.DEFAULT_MODEL, None))
+        self.assertEqual(pipeline.adapter(pipeline.DEFAULT_MODEL, Path("my/adapter")), str(Path("my/adapter")))
 
 
 class BranchNameTests(unittest.TestCase):
@@ -209,6 +225,34 @@ class EngineFeedbackTests(unittest.TestCase):
         self.assertIsNotNone(revised["spec"])
         self.assertEqual((revised["revised"], revised["output_tokens"], revised["latency_seconds"]),
                          ("product_unresolved", 20, 2.0))
+
+    def test_invalid_spec_is_retried_up_to_the_repair_limit(self):
+        from types import SimpleNamespace
+        from unittest import mock
+
+        from demo_lab.llm import query_parser
+        from demo_lab.llm.query_parser import QueryParser
+
+        class Model:
+            def __init__(self, replies):
+                self.replies, self.calls = list(replies), 0
+
+            def generate(self, messages):
+                self.calls += 1
+                return self.replies.pop(0), 100, 10, 1.0
+
+        layer = SimpleNamespace(views={"order_lines": ["order_id", "order_date", "product", "amount"]},
+                                profile=SimpleNamespace(own_tables=lambda: [], data_start="2025-01-01",
+                                                        data_end="2025-12-31", shop_id="s"))
+        with mock.patch.object(query_parser, "user_prompt", lambda *a: "q"):
+            model = Model(["no json", "no json", EngineFeedbackTests.SPEC])
+            parsed = QueryParser(model, ()).parse(layer, "q", "2025-12-31")
+            self.assertEqual(model.calls, 3)
+            self.assertIsNotNone(parsed["spec"])
+            model = Model(["no json"] * 10)
+            parsed = QueryParser(model, ()).parse(layer, "q", "2025-12-31")
+            self.assertEqual(model.calls, 1 + query_parser.REPAIR_TRIES)
+            self.assertIsNone(parsed["spec"])
 
 
 def _row(shop, question, spec, status="correct", branch="llm", errors=()):
@@ -424,3 +468,39 @@ class SourceTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class IntentTests(unittest.TestCase):
+    def test_p0_answers_that_answer_another_question_are_withheld(self):
+        from demo_lab.p0.intent import contradiction
+        self.assertEqual(contradiction("tính doanh thu các đơn trả bằng chuyển khoản tháng 5/2025", "number",
+                                       "planner E# cancelled orders count"), "order_status")
+        self.assertIsNone(contradiction("tháng 5/2025 có bao nhiêu đơn bị huỷ", "number", "planner E# cancelled orders count"))
+        self.assertEqual(contradiction("doanh thu Zalo OA và tại quầy tháng này lần lượt là bao nhiêu?", "number",
+                                       "planner E# total revenue"), "two_values")
+        self.assertIsNone(contradiction("doanh thu Zalo OA và tại quầy tháng này lần lượt là bao nhiêu?", "list",
+                                        "planner E# total revenue"))
+        self.assertEqual(contradiction("Tháng 3/2025, số nhập trừ số bán của Telfast là bao nhiêu viên?", "number",
+                                       "planner E3. Specific Product / Category Revenue / Quantity"), "stock_change")
+        self.assertIsNone(contradiction("Tháng 3/2025 bán được bao nhiêu viên Telfast?", "number",
+                                        "planner E3. Specific Product / Category Revenue / Quantity"))
+
+
+class LotCountSpecTests(unittest.TestCase):
+    def test_lots_and_items_can_be_counted_without_having(self):
+        from demo_lab.llm.query_spec import parse_spec
+        tables = {"order_lines": ["order_id", "order_date", "product", "amount"]}
+        raw = {"answer_type": "number", "operation": "count_groups", "source": "order_lines",
+               "measure": {"metric": "expiring_stock_value"}, "group_by": "lot",
+               "params": {"expiry_between": "từ 30/04/2026 đến hết ngày 31/07/2026"}}
+        spec, errors = parse_spec(raw, tables)
+        self.assertEqual(errors, [])
+        self.assertEqual(spec.group_by, "lot")
+        _, errors = parse_spec({**raw, "measure": {"metric": "revenue"}}, tables)
+        self.assertTrue(any("group_by" in e for e in errors))
+
+
+class EmptyListTests(unittest.TestCase):
+    def test_an_empty_list_is_never_submitted(self):
+        prediction, verdict = check({"id": "q", "type": "list", "answer": []}, "liệt kê các món", None)
+        self.assertEqual((prediction["type"], verdict), ("abstain", "empty list"))

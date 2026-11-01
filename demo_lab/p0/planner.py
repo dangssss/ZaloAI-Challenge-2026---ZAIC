@@ -1,5 +1,7 @@
 """The P0 planner with the lab's additions in front of it; app/ code is used unchanged.
 
+Answers that contradict the question are withheld (demo_lab/p0/intent.py).
+
 Order per question: optional question normalisation (demo_lab/question/normalizer.py),
 then the view solvers (demo_lab/p0/view_solvers.py), then app.planner.SemanticPlanner.
 View answers pass through the planner's own type and sanity guard.
@@ -19,6 +21,7 @@ from typing import Any, Optional
 
 from app.planner import SemanticPlanner, detect_expected_type
 from app.temporal import TemporalEngine
+from demo_lab.p0.intent import contradiction
 
 PlannerResult = tuple[str, Any, float, Optional[str]]
 
@@ -97,6 +100,13 @@ class LabPlanner:
         if self.normalize_questions:
             from demo_lab.question.normalizer import normalize_question, shop_vocabulary
             question = normalize_question(question, protected=shop_vocabulary(ws)).text
+        answer_type, value, confidence, reason = self._answer(question, as_of_date, ws)
+        why = contradiction(question, answer_type, reason)
+        if why:  # the branch answered another question than the one asked (p0/intent.py)
+            return "abstain", None, 0.0, f"intent {why}: {reason}"
+        return answer_type, value, confidence, reason
+
+    def _answer(self, question: str, as_of_date: str, ws: Any) -> PlannerResult:
         if self.use_view_solvers:
             from demo_lab.p0.percent_solvers import solve as solve_percents
             from demo_lab.p0.ranking_solvers import solve as solve_rankings

@@ -28,6 +28,9 @@ RAW_TABLES_SHOWN = 3
 RULES_SHOWN = 4
 SAMPLES_SHOWN = 3
 MIN_FILLED = 0.05
+# Algorithm 17 (execution-guided self-correction): the model sees what went wrong and
+# rewrites its spec, at most this many times per question.
+REPAIR_TRIES = 3
 SHIFT_IN_TEXT = re.compile(r"\bca\s+(sang|chieu)\b")
 PURCHASE_METRIC_NAMES = {"purchase_amount", "purchase_receipt_count", "purchase_quantity", "avg_import_price"}
 # Aggregations on purchase lines that are a rulebook metric (§5).
@@ -94,6 +97,13 @@ EXAMPLES: tuple[tuple[str, dict[str, Any]], ...] = (
     ("Hết ngày 30/04/2026 hàng trong kho đáng bao nhiêu tiền theo giá vốn?",
      {"answer_type": "number", "operation": "value", "source": "order_lines", "measure": {"metric": "stock_value"},
       "as_of": {"text": "hết ngày 30/04/2026"}}),
+    ("Tính đến hết ngày 30/04/2026, các đơn đặt đã hơn 15 ngày mà khách chưa trả hết còn nợ bao nhiêu?",
+     {"answer_type": "number", "operation": "value", "source": "order_lines", "measure": {"metric": "debt_age_amount"},
+      "as_of": {"text": "đến hết ngày 30/04/2026"}, "having": {"op": ">", "value": 15}}),
+    ("Theo tồn kho ngày 30/04/2026, có mấy lô còn tồn hết hạn từ nay đến hết ngày 31/07/2026?",
+     {"answer_type": "number", "operation": "count_groups", "source": "order_lines",
+      "measure": {"metric": "expiring_stock_value"}, "group_by": "lot", "as_of": {"text": "ngày 30/04/2026"},
+      "params": {"expiry_between": "từ 30/04/2026 đến hết ngày 31/07/2026"}}),
     ("Ca chiều hôm qua thu được bao nhiêu tiền mặt?",
      {"answer_type": "number", "operation": "value", "source": "order_lines", "measure": {"metric": "cash_received"},
       "periods": [{"text": "hôm qua"}], "filters": [{"column": "shift", "value": "chiều"}]}),
@@ -412,14 +422,16 @@ class QueryParser:
                                              "input_tokens", "output_tokens")},
                   "messages": messages, "latency_seconds": round(answer["seconds"], 4),
                   "retried": answer["spec"] is None, "revised": None}
-        if parsed["retried"]:
+        for _ in range(REPAIR_TRIES):
+            if parsed["spec"] is not None:
+                break
             parsed = self._follow_up(parsed, "QuerySpec chưa hợp lệ: " + "; ".join(parsed["errors"][:6])
                                      + ". Viết lại đúng một JSON QuerySpec, chỉ dùng bảng, cột và giá trị trong danh sách.",
                                      tables)
         return parsed
 
     def revise(self, layer: SemanticLayer, parsed: dict[str, Any], status: str) -> Optional[dict[str, Any]]:
-        """One more try after the engine failed on the spec; None when the failure is about the data."""
+        """Another try after the engine failed on the spec; None when the failure is about the data."""
         note = engine_feedback(status)
         if note is None or parsed.get("spec") is None:
             return None

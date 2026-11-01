@@ -16,7 +16,8 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from typing import Any, Optional
 
-from demo_lab.engine.query_plan import ANSWER_TYPES, COMPARE_KINDS, COMPARISON_OPS, OPERATION_TYPES, OPERATIONS
+from demo_lab.engine.query_plan import (ANSWER_TYPES, COMPARE_KINDS, COMPARISON_OPS, LOT_COUNT_MEASURES, OPERATION_TYPES,
+                                         OPERATIONS)
 
 # Rulebook metrics (general sections and the industry sections of the train rulebook).
 METRICS: dict[str, str] = {
@@ -45,13 +46,15 @@ METRICS: dict[str, str] = {
     "cash_received": "tiền mặt thu được trong kỳ (báo cáo tiền mặt, thu tiền mặt ca sáng / ca chiều): theo giờ thu "
                      "thực tế, gồm cả tiền khách trả nợ; ca ghi filter shift",
     "expiring_stock_value": "tiền vốn phần còn tồn của lô hết hạn trong khoảng, theo giá nhập lô (§6 nhà thuốc); "
-                            "params {\"expiry_between\": \"từ ... đến hết ...\"} hoặc {\"expiry_within_days\": N}",
+                            "params {\"expiry_between\": \"từ ... đến hết ...\"} hoặc {\"expiry_within_days\": N}; "
+                            "đếm số lô / số mặt hàng của các lô đó: operation count_groups, group_by lot | product",
     "nearest_expiry": "hạn dùng sớm nhất của lô còn tồn, chưa quá hạn (§6 nhà thuốc); filters product; answer_type date",
     "debt_outstanding": "nợ còn lại tại hết ngày X (§4)",
     "debtor_count": "số khách còn nợ tại hết ngày X (§4)",
     "debt_added": "nợ thêm trong kỳ (§4)",
     "debt_repaid": "tiền trả nợ / thu nợ trong kỳ (§4)",
-    "debt_age_amount": "nợ còn lại của các đơn có tuổi nợ thoả having (§4)",
+    "debt_age_amount": "nợ còn lại của các đơn có tuổi nợ thoả having (§4): \"đơn đặt quá / hơn N ngày\" -> "
+                       "having {\"op\": \">\", \"value\": N}",
 }
 AGGREGATIONS = ("sum", "avg", "min", "max", "count", "count_distinct")
 FILTER_OPS = ("=", "!=", ">", ">=", "<", "<=", "contains", "in")
@@ -187,7 +190,8 @@ def parse_spec(raw: Any, tables: dict[str, list[str]]) -> tuple[Optional[QuerySp
         errors.append("periods must be [{'text': span}]")
         periods = []
     group_by = raw.get("group_by")
-    if group_by is not None and not _known(group_by, columns):
+    counts_lots = operation == "count_groups" and measure.metric in LOT_COUNT_MEASURES and group_by in ("lot", "product")
+    if group_by is not None and not _known(group_by, columns) and not counts_lots:
         errors.append(f"group_by {group_by!r} not in table")
     needs_group = ("argmax", "argmin", "top_k", "count_groups", "share_of_groups", "table", "average_per_group", "list_items")
     if operation in needs_group and not group_by:
@@ -201,7 +205,7 @@ def parse_spec(raw: Any, tables: dict[str, list[str]]) -> tuple[Optional[QuerySp
     if having is not None and (not isinstance(having, dict) or not _known(having.get("op"), COMPARISON_OPS)
                                or not isinstance(having.get("value"), (int, float)) or isinstance(having.get("value"), bool)):
         errors.append(f"invalid having {having!r}")
-    if operation in ("count_groups", "share_of_groups") and not isinstance(having, dict):
+    if operation in ("count_groups", "share_of_groups") and not isinstance(having, dict) and not counts_lots:
         errors.append(f"operation {operation} needs having")
     compare = raw.get("compare")
     if operation in ("change_pct", "difference"):

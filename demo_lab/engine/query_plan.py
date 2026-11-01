@@ -99,6 +99,9 @@ FILTER_FIELDS: dict[str, str] = {
     "expiry_within_days": "lô hết hạn trong N ngày tới",
     "expiry_between": "hạn dùng trong khoảng (text kỳ từ câu hỏi)",
 }
+# Lots and items in stock can be counted ("có mấy lô / mấy mặt hàng sắp hết hạn"):
+# count_groups by lot or product with these measures needs no having.
+LOT_COUNT_MEASURES = ("expiring_stock_value", "stock_quantity")
 GROUP_BY = ("day", "hour", "weekday", "month", "order", "product", "category", "customer", "customer_group",
             "staff", "supplier", "channel", "payment_method", "shift", "size", "lot")
 COMPARE_KINDS: dict[str, str] = {
@@ -217,7 +220,8 @@ def validate_plan(raw: Any) -> tuple[Optional[QueryPlan], list[str]]:
             if h.get("measure") is not None and not _known(h["measure"], MEASURES):
                 errors.append(f"unknown having measure {h['measure']!r}")
             having = Having(h["op"], float(h["value"]), h.get("measure"))
-    if operation in ("count_groups", "share_of_groups") and having is None:
+    counts_lots = operation == "count_groups" and measure in LOT_COUNT_MEASURES and group_by in ("lot", "product")
+    if operation in ("count_groups", "share_of_groups") and having is None and not counts_lots:
         errors.append(f"operation {operation} needs having")
     compare = raw.get("compare")
     if operation in ("change_pct", "difference"):

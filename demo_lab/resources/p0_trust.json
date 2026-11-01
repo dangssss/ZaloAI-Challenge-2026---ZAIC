@@ -1,5 +1,5 @@
 {
- "prior": 0.9556620730976633,
+ "prior": 0.9591100420926038,
  "min_support": 5,
  "signatures": {
   "boolean:planner b# tang truong thay doi": [
@@ -135,7 +135,7 @@
    2
   ],
   "number:planner e# cancelled orders count": [
-   33,
+   31,
    31
   ],
   "number:planner e# customer order threshold count": [
@@ -151,7 +151,7 @@
    37
   ],
   "number:planner e# specific product category revenue": [
-   130,
+   129,
    127
   ],
   "number:planner e# staff sales orders": [
@@ -159,7 +159,7 @@
    1
   ],
   "number:planner e# total revenue": [
-   350,
+   349,
    327
   ],
   "number:planner e# unsold products count list": [
@@ -266,10 +266,6 @@
    1,
    1
   ],
-  "number:unit quantity sold for salonpas cao": [
-   1,
-   0
-  ],
   "number:unit quantity sold for sinh to": [
    2,
    2
@@ -281,10 +277,6 @@
   "number:unit quantity sold for siro tiffy": [
    1,
    1
-  ],
-  "number:unit quantity sold for smecta hop": [
-   1,
-   0
   ],
   "number:unit quantity sold for tra dao": [
    1,
