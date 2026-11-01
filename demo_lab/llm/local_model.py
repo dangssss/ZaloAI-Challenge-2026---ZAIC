@@ -39,14 +39,74 @@ MODELS: dict[str, dict[str, Any]] = {
     "Gemma-4-E2B": {"model_id": "google/gemma-4-E2B-it", "family": "gemma4"},
 }
 DEFAULT_MODEL = "Qwen3-4B"
-# HuggingFace unless vLLM is asked for by name: every measured score so far is HF greedy
-# decoding, and vLLM's greedy output can differ by a token, so the switch is a choice.
-DEFAULT_BACKEND = "hf"
+# Default to "auto" to leverage vLLM API / in-process vLLM if available, falling back to HF cleanly.
+DEFAULT_BACKEND = "auto"
 BACKENDS = ("hf", "vllm", "vllm_api", "auto")
-MAX_NEW_TOKENS = 160  # Reduced from 384: QuerySpec JSON is ~40-70 tokens, saving 60-70% generation time
+# Increased from 160 to 320: complex QuerySpecs (multi-filter, long names) take ~140-220 tokens;
+# JsonClosureStoppingCriteria stops immediately when closed, so simple queries still finish in 40-70 tokens!
+MAX_NEW_TOKENS = 320
 # The parser prompt runs ~5.3k-6.3k tokens, plus a few hundred per repair turn; the model
 # takes far more, and at 8k the KV cache of a 4B model is under 1.5 GB.
 MAX_PROMPT_TOKENS = 8192
+
+
+def heal_truncated_json(text: str) -> str:
+    """Heal a JSON string that was truncated mid-generation due to max_tokens limit."""
+    import re
+    start = text.find("{")
+    if start == -1:
+        return text
+    text = text[start:].strip()
+
+    # Strip trailing markdown fences if present
+    text = re.sub(r"```.*$", "", text, flags=re.DOTALL).strip()
+
+    stack = []
+    in_string = False
+    escape = False
+
+    for ch in text:
+        if escape:
+            escape = False
+            continue
+        if ch == "\\":
+            escape = True
+            continue
+        if ch == '"':
+            in_string = not in_string
+            continue
+        if not in_string:
+            if ch in ("{", "["):
+                stack.append(ch)
+            elif ch in ("}", "]"):
+                if stack:
+                    top = stack[-1]
+                    if (top == "{" and ch == "}") or (top == "[" and ch == "]"):
+                        stack.pop()
+
+    # If cut off inside a string, close the string
+    if in_string:
+        text += '"'
+
+    # Remove any trailing incomplete key/value separators like ': ', or trailing commas ', '
+    text = text.rstrip()
+    while text.endswith((",", ":", " ")):
+        text = text[:-1].rstrip()
+
+    # If it ends with an unvalued key (e.g. `{"a": 1, "b"` -> strip `"b"`)
+    dangling_key = re.search(r',\s*"[^"]*"\s*$', text)
+    if dangling_key:
+        text = text[:dangling_key.start()].rstrip()
+
+    # Close remaining brackets and braces in LIFO order
+    while stack:
+        opener = stack.pop()
+        if opener == "{":
+            text += "}"
+        elif opener == "[":
+            text += "]"
+
+    return text
 
 
 class JsonClosureStoppingCriteria:
@@ -55,11 +115,29 @@ class JsonClosureStoppingCriteria:
     def __init__(self, tokenizer: Any, prompt_len: int):
         self.tokenizer = tokenizer
         self.prompt_len = prompt_len
+        self._step = 0
+        self._closing_tokens = set()
+        for ch in ("}", "\n", "}\n", "\n\n", " }", "}\""):
+            try:
+                encoded = tokenizer.encode(ch, add_special_tokens=False)
+                if encoded:
+                    self._closing_tokens.add(encoded[-1])
+            except Exception:
+                pass
+        if getattr(tokenizer, "eos_token_id", None) is not None:
+            self._closing_tokens.add(tokenizer.eos_token_id)
 
     def __call__(self, input_ids: Any, scores: Any, **kwargs: Any) -> bool:
+        self._step += 1
         gen_ids = input_ids[0][self.prompt_len:]
         if len(gen_ids) < 6:
             return False
+
+        last_tok = int(input_ids[0][-1])
+        # Fast check: skip CPU decode unless last token is a candidate closure or every 4 steps
+        if self._step % 4 != 0 and last_tok not in self._closing_tokens:
+            return False
+
         text = self.tokenizer.decode(gen_ids, skip_special_tokens=True)
         first_brace = text.find("{")
         if first_brace == -1:
@@ -88,7 +166,7 @@ class JsonClosureStoppingCriteria:
 
 
 def extract_closed_json(text: str) -> Optional[str]:
-    """Helper to cut off text at first closed JSON object '{...}'."""
+    """Helper to cut off text at first closed JSON object '{...}', with healing if truncated."""
     first_brace = text.find("{")
     if first_brace == -1:
         return None
@@ -112,7 +190,7 @@ def extract_closed_json(text: str) -> Optional[str]:
                 open_cnt -= 1
                 if open_cnt == 0:
                     return text[first_brace:i + 1]
-    return text[first_brace:]
+    return heal_truncated_json(text[first_brace:])
 
 
 class LocalModel:

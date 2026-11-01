@@ -18,7 +18,7 @@ import re
 from typing import Any, Optional
 
 from demo_lab.engine.query_plan import COMPARE_KINDS, OPERATION_TYPES, OPERATIONS
-from demo_lab.llm.examples import ExampleStore, render
+from demo_lab.llm.examples import ExampleStore, compact, render
 from demo_lab.llm.query_spec import AGGREGATIONS, FILTER_OPS, METRICS, QuerySpec, parse_spec
 from demo_lab.question.normalizer import fold, fold_tokens
 from demo_lab.llm.rulebook import Rule, relevant_rules
@@ -150,7 +150,7 @@ def system_prompt() -> str:
         "Chỉ trả unanswerable khi lược đồ không có bảng, cột hay metric nào chứa thông tin cần; có thì phải dùng.",
         "Ví dụ:",
     ]
-    lines += [f"Câu hỏi: {q}\nQuerySpec: {json.dumps(spec, ensure_ascii=False)}" for q, spec in EXAMPLES]
+    lines += [f"Câu hỏi: {q}\nQuerySpec: {json.dumps(compact(spec), ensure_ascii=False)}" for q, spec in EXAMPLES[:12]]
     return "\n".join(lines)
 
 
@@ -201,19 +201,37 @@ def user_prompt(layer: SemanticLayer, question: str, as_of_date: str, rules: tup
 
 
 def extract_json(text: str) -> Optional[dict[str, Any]]:
-    """First complete JSON object in a reply."""
+    """First complete JSON object in a reply, with healing if truncated by max_tokens."""
     start = text.find("{")
     if start < 0:
         return None
     try:
         value, _ = json.JSONDecoder().raw_decode(text[start:])
+        if isinstance(value, dict):
+            return value
     except json.JSONDecodeError:
-        end = text.rfind("}")
+        pass
+
+    end = text.rfind("}")
+    if end > start:
         try:
             value = json.loads(text[start:end + 1])
+            if isinstance(value, dict):
+                return value
         except json.JSONDecodeError:
-            return None
-    return value if isinstance(value, dict) else None
+            pass
+
+    # Heal truncated JSON when generation is cut off mid-stream
+    try:
+        from demo_lab.llm.local_model import heal_truncated_json
+        healed = heal_truncated_json(text[start:])
+        value = json.loads(healed)
+        if isinstance(value, dict):
+            return value
+    except Exception:
+        pass
+
+    return None
 
 
 def _shift_from_period(spec: dict[str, Any], notes: list[str]) -> None:
