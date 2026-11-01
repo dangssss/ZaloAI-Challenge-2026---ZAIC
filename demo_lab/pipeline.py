@@ -38,7 +38,7 @@ from app.decision import DecisionController
 from app.output import OutputFormatter
 from app.temporal import TemporalEngine
 from demo_lab.guard.answer_guard import check
-from demo_lab.guard.arbiter import Arbiter
+from demo_lab.guard.arbiter import Arbiter, disagree
 from demo_lab.p0.planner import LabPlanner
 from demo_lab.ingest.workspace import get_lab_workspace, load_lab_workspace
 from demo_lab.engine.plan_context import PlanError, build_sales_context, resolve_period
@@ -57,6 +57,10 @@ from demo_lab.paths import CHECKPOINTS, TRAIN_DIR
 
 POLICIES = ("router", "tiered", "p0_first", "llm_first", "p0_only")
 EVEN_ODDS = 0.5  # an answer is worth submitting only when right more often than wrong
+# A trusted P0 answer is checked against the LLM's. Trusting P0 alone on its train record
+# (relearned after hieple241's solvers) lost internal_test 0.9221 -> 0.9076: solvers written
+# from train questions match a keyword and drop the rest of a new shop's question.
+CROSS_CHECK = True
 
 
 @dataclass
@@ -154,7 +158,8 @@ class Pipeline:
         if p0.get("type") == "abstain":
             return False
         precision = self.trust.precision(signature(reason, p0.get("type")))
-        return (precision if precision is not None else self.trust.prior) >= 0.85
+        # Algorithm 18 on a precision held out by shop: right more often than wrong is worth submitting.
+        return (precision if precision is not None else self.trust.prior) > EVEN_ODDS
 
     def answer(self, question: dict[str, Any]) -> tuple[dict[str, Any], Trace]:
         started = time.perf_counter()
@@ -174,17 +179,38 @@ class Pipeline:
         elif not llm_available or (self.policy == "p0_first" and p0.get("type") != "abstain"):
             final, trace.final_branch = p0, "p0"
         elif self.policy in ("router", "tiered") and trace.route.branch == "p0":
-            final, trace.final_branch = p0, "p0"
+            final, trace.final_branch = self._trusted_p0(question, p0, ws, trace)
         else:
-            final, trace.final_branch = self._llm(question, trace.normalized, ws, trace), "llm"
-            if self.policy in ("router", "tiered") and final.get("type") != "abstain" and not self.llm_trust.passes(trace.llm_status):
-                final, trace.final_branch = OutputFormatter.format(question["id"], "abstain", None), "llm_gated"
-            if final.get("type") == "abstain" and self._fallback_ok(p0, trace.p0_reason):
-                final, trace.final_branch = p0, "p0_fallback"
-            elif self.policy in ("router", "tiered") and self.arbiter.prefers_p0(p0, final, trace.p0_reason):
-                final, trace.final_branch = p0, "p0_arbiter"
+            final, trace.final_branch = self._judge(question, p0, self._llm(question, trace.normalized, ws, trace), trace)
         trace.seconds = round(time.perf_counter() - started, 3)
         return final, trace
+
+    def _trusted_p0(self, question: dict[str, Any], p0: dict[str, Any], ws: Any, trace: Trace) -> tuple[dict[str, Any], str]:
+        """A trusted P0 answer stands when the LLM agrees or has no answer (CROSS_CHECK).
+
+        When they disagree the LLM's answer is judged as if P0 were not trusted: P0's trust
+        is its record on train shops, which its solvers were written from.
+        """
+        if not CROSS_CHECK:
+            return p0, "p0"
+        llm = self._llm(question, trace.normalized, ws, trace)
+        if llm.get("type") == "abstain":
+            return p0, "p0"
+        if not disagree(p0, llm):
+            return p0, "p0_agreed"
+        final, branch = self._judge(question, p0, llm, trace)
+        return final, "llm_over_p0" if branch == "llm" else branch
+
+    def _judge(self, question: dict[str, Any], p0: dict[str, Any], llm: dict[str, Any], trace: Trace) -> tuple[dict[str, Any], str]:
+        """The LLM's answer through the gate, P0's fallback and the arbiter (router and tiered)."""
+        final, branch = llm, "llm"
+        if self.policy in ("router", "tiered") and final.get("type") != "abstain" and not self.llm_trust.passes(trace.llm_status):
+            final, branch = OutputFormatter.format(question["id"], "abstain", None), "llm_gated"
+        if final.get("type") == "abstain" and self._fallback_ok(p0, trace.p0_reason):
+            final, branch = p0, "p0_fallback"
+        elif self.policy in ("router", "tiered") and self.arbiter.prefers_p0(p0, final, trace.p0_reason):
+            final, branch = p0, "p0_arbiter"
+        return final, branch
 
 
 def llm_record(parsed: dict[str, Any]) -> dict[str, Any]:

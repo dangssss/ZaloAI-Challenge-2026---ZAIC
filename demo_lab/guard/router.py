@@ -9,6 +9,11 @@ how often answers with that reason signature were right. A trusted signature
 keeps P0's answer; anything else goes to the LLM branch, and P0's answer is
 only a fallback when its signature is right more often than wrong (PA rewards
 an answer only above 50 % precision).
+
+The counts are held out by shop (held_out_counts): a shop's answers count for a
+signature only when the other shops already gave it MIN_SUPPORT answers. Counted
+on the shops they were learned from, signatures named after one shop's product
+looked 100 % right, and P0 answered alone where it was not.
 """
 
 from __future__ import annotations
@@ -42,6 +47,42 @@ def signature(reason: Optional[str], answer_type: Optional[str]) -> str:
     return f"{answer_type or 'none'}:{' '.join(words)}"
 
 
+def held_out_counts(items: Iterable[tuple[str, str, bool]]) -> tuple[dict[str, list[int]], list[int]]:
+    """([answered, correct] per key, [answered, correct] of the rest) as a new shop would meet them.
+
+    items are (shop, key, right). A shop's answers count for a key only when the other
+    shops gave that key MIN_SUPPORT answers, i.e. when a table learned without the shop
+    would know the key. The rest are answers under keys such a table does not know.
+    """
+    by_key: dict[str, dict[str, list[int]]] = defaultdict(lambda: defaultdict(lambda: [0, 0]))
+    for shop, key, right in items:
+        counts = by_key[key][shop]
+        counts[0] += 1
+        counts[1] += bool(right)
+    table, unknown = {}, [0, 0]
+    for key, shops in by_key.items():
+        total = sum(answered for answered, _ in shops.values())
+        known = [0, 0]
+        for answered, right in shops.values():
+            target = known if total - answered >= MIN_SUPPORT else unknown
+            target[0] += answered
+            target[1] += right
+        if known[0]:
+            table[key] = known
+    return table, unknown
+
+
+def in_sample_or_held_out(items: list[tuple[str, str, bool]]) -> tuple[dict[str, list[int]], list[int]]:
+    """held_out_counts, or plain counts (nothing unknown) when the items come from one shop."""
+    if len({shop for shop, _, _ in items}) > 1:
+        return held_out_counts(items)
+    counts: dict[str, list[int]] = defaultdict(lambda: [0, 0])
+    for _, key, right in items:
+        counts[key][0] += 1
+        counts[key][1] += bool(right)
+    return dict(counts), [0, 0]
+
+
 @dataclass
 class Trust:
     answered: int
@@ -59,19 +100,20 @@ class TrustTable:
 
     @classmethod
     def learn(cls, records: Iterable[dict[str, Any]]) -> "TrustTable":
-        """From P0 records of the train split: prediction, truth status, reason."""
-        counts: dict[str, list[int]] = defaultdict(lambda: [0, 0])
-        for record in records:
-            prediction = record["prediction"]
-            if prediction.get("type") == "abstain":
-                continue
-            key = signature(record.get("reason"), prediction.get("type"))
-            counts[key][0] += 1
-            counts[key][1] += record["status"] == "correct"
+        """From P0 records of the train split: business_id, prediction, truth status, reason.
+
+        Held out by shop; the prior is the precision of the answers whose signature a
+        table learned without their shop would not know (what an unseen signature gets).
+        Records from a single shop have nothing to hold out and are counted as they are.
+        """
+        items = [(record.get("business_id", ""), signature(record.get("reason"), record["prediction"].get("type")),
+                  record["status"] == "correct")
+                 for record in records if record["prediction"].get("type") != "abstain"]
+        counts, unknown = in_sample_or_held_out(items)
         table = {k: Trust(*v) for k, v in counts.items()}
-        answered = sum(t.answered for t in table.values())
-        prior = sum(t.correct for t in table.values()) / answered if answered else 0.0
-        return cls(table, prior)
+        answered, right = (unknown if unknown[0] else
+                           [sum(t.answered for t in table.values()), sum(t.correct for t in table.values())])
+        return cls(table, right / answered if answered else 0.0)
 
     def precision(self, key: str) -> Optional[float]:
         """Known precision of a signature, or None when seen too rarely."""

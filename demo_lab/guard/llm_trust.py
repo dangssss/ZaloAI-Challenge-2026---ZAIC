@@ -10,18 +10,19 @@ MIN_SUPPORT times (too few to judge, so the answer is not held back).
 from __future__ import annotations
 
 import json
-from collections import defaultdict
 from pathlib import Path
 from typing import Any, Iterable, Optional
 
 from demo_lab.evaluation.scoring import score_answer
+from demo_lab.guard.router import in_sample_or_held_out
 from demo_lab.paths import RESOURCES
 
 LLM_TRUST_PATH = RESOURCES / "llm_trust.json"
 # Bayes break-even (algorithm 18): +1 / -1 scoring makes an answer worth submitting when
-# p > 0.5. hieple241's diagram drew 0.65; a higher bar also drops answers that score
-# positive on average (6/10 and 5/8 right on train), so the break-even point is used.
-# Simulated on train after the merge: a 0.85 gate dropped 10 right answers to stop 2 wrong.
+# p > 0.5, for a p measured on questions the table did not learn from. The counts are held
+# out by shop (router.held_out_counts), so the break-even point needs no margin on top.
+# On train, one shop held out at a time, gates from 0.5 to 0.85 were within 4 answers of
+# each other (0.9 lost 13 right answers to stop 2 wrong).
 LLM_GATE = 0.5
 MIN_SUPPORT = 5
 
@@ -32,16 +33,18 @@ class LLMTrust:
 
     @classmethod
     def learn(cls, rows: Iterable[dict[str, Any]]) -> "LLMTrust":
-        """From the trace rows of a train llm_first run: llm_status, llm_prediction, truth."""
-        table: dict[str, list[int]] = defaultdict(lambda: [0, 0])
+        """From the trace rows of a train llm_first run: business_id, llm_status, llm_prediction, truth.
+
+        Held out by shop, like the P0 trust table (router.held_out_counts).
+        """
+        items = []
         for row in rows:
             prediction = row.get("llm_prediction") or {}
             if row.get("llm") is None or prediction.get("type") in (None, "abstain"):
                 continue
-            counts = table[str(row.get("llm_status"))]
-            counts[0] += 1
-            counts[1] += score_answer(prediction, row["truth"])[1] == "correct"
-        return cls(dict(table))
+            items.append((row.get("business_id", ""), str(row.get("llm_status")),
+                          score_answer(prediction, row["truth"])[1] == "correct"))
+        return cls(in_sample_or_held_out(items)[0])
 
     def precision(self, status: Optional[str]) -> Optional[float]:
         answered, correct = self.table.get(str(status), (0, 0))

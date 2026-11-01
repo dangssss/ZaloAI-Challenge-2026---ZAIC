@@ -500,6 +500,67 @@ class LotCountSpecTests(unittest.TestCase):
         self.assertTrue(any("group_by" in e for e in errors))
 
 
+class HeldOutTrustTests(unittest.TestCase):
+    def test_a_signature_counts_only_on_shops_it_was_not_learned_from(self):
+        from demo_lab.guard.router import held_out_counts
+        items = [("a", "one shop", True)] * 9                                  # never seen elsewhere
+        items += [(shop, "every shop", True) for shop in "abc" for _ in range(5)]
+        items += [("a", "half", True)] * 6 + [("b", "half", False)] * 2        # right only where learned
+        table, unknown = held_out_counts(items)
+        self.assertNotIn("one shop", table)
+        self.assertEqual(table["every shop"], [15, 15])
+        self.assertEqual(table["half"], [2, 0])        # b's answers, judged by what a taught
+        self.assertEqual(unknown, [9 + 6, 9 + 6])      # a's answers: b alone gave too few
+
+    def test_trust_table_prior_is_the_precision_of_unknown_signatures(self):
+        records = [{"business_id": shop, "prediction": {"type": "number", "answer": 1},
+                    "reason": reason, "status": status}
+                   for shop, reason, status in [("a", "total revenue", "correct")] * 5
+                   + [("b", "total revenue", "correct")] * 5 + [("b", "bia tiger sold", "incorrect")] * 6]
+        trust = TrustTable.learn(records)
+        self.assertEqual(trust.precision(signature("total revenue", "number")), 1.0)
+        self.assertIsNone(trust.precision(signature("bia tiger sold", "number")))
+        self.assertEqual(trust.prior, 0.0)
+
+    def test_llm_trust_is_held_out_by_shop_too(self):
+        from demo_lab.guard.llm_trust import LLMTrust
+        def row(shop, status, right):
+            return {"business_id": shop, "llm": {}, "llm_status": status,
+                    "llm_prediction": {"type": "number", "answer": 1}, "truth": {"type": "number", "answer": 1 if right else 2}}
+        rows = [row("a", "dpc:value:revenue", True)] * 6 + [row("b", "dpc:value:revenue", False)] * 6
+        trust = LLMTrust.learn(rows)
+        self.assertEqual(trust.table["dpc:value:revenue"], [12, 6])
+        self.assertFalse(trust.passes("dpc:value:revenue"))
+
+
+class CrossCheckTests(unittest.TestCase):
+    def _pipeline(self, llm_answer):
+        from types import SimpleNamespace
+        from demo_lab.pipeline import Pipeline
+        pipeline = object.__new__(Pipeline)
+        pipeline.policy = "router"
+        pipeline._llm = lambda question, normalized, ws, trace: llm_answer
+        pipeline.llm_trust = SimpleNamespace(passes=lambda status: True)
+        pipeline.arbiter = SimpleNamespace(prefers_p0=lambda p0, llm, reason: False)
+        pipeline._fallback_ok = lambda p0, reason: True
+        return pipeline
+
+    def _run(self, llm_answer):
+        from types import SimpleNamespace
+        p0 = {"id": "q", "type": "number", "answer": 100}
+        trace = SimpleNamespace(normalized="q", llm_status="dpc:value:revenue", p0_reason="planner E5")
+        return self._pipeline(llm_answer)._trusted_p0({"id": "q"}, p0, None, trace)
+
+    def test_a_trusted_p0_answer_stands_when_the_llm_agrees_or_has_none(self):
+        self.assertEqual(self._run({"id": "q", "type": "number", "answer": 100}), (
+            {"id": "q", "type": "number", "answer": 100}, "p0_agreed"))
+        self.assertEqual(self._run({"id": "q", "type": "abstain"})[1], "p0")
+
+    def test_the_llm_decides_when_it_disagrees_with_a_trusted_p0(self):
+        final, branch = self._run({"id": "q", "type": "number", "answer": 7})
+        self.assertEqual((final["answer"], branch), (7, "llm_over_p0"))
+
+
 class ParallelTests(unittest.TestCase):
     def _pipeline(self, backend):
         import threading
