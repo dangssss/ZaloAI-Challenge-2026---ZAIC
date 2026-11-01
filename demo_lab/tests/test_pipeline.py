@@ -500,6 +500,61 @@ class LotCountSpecTests(unittest.TestCase):
         self.assertTrue(any("group_by" in e for e in errors))
 
 
+class ParallelTests(unittest.TestCase):
+    def _pipeline(self, backend):
+        import threading
+        import time
+        from types import SimpleNamespace
+        from demo_lab.llm.local_model import LocalModel
+        model = LocalModel("fake", "qwen")
+        model.active_backend = backend
+        state = {"inside": 0, "most_inside": 0, "waiting": 0, "most_waiting": 0}
+        guard = threading.Lock()
+
+        def server(messages):
+            with guard:
+                state["waiting"] += 1
+                state["most_waiting"] = max(state["most_waiting"], state["waiting"])
+            time.sleep(0.05)
+            with guard:
+                state["waiting"] -= 1
+            return "{}", 1, 1, 0.05
+
+        def answer(question):
+            with guard:
+                state["inside"] += 1
+                state["most_inside"] = max(state["most_inside"], state["inside"])
+            time.sleep(0.005)  # P0 work
+            with guard:
+                state["inside"] -= 1
+            if question["id"] == "bad":
+                raise ValueError("broken question")
+            model.generate([{"role": "user", "content": question["id"]}])
+            return {"id": question["id"]}, None
+
+        model._generate_vllm_api = server
+        model._generate_hf = lambda messages, stop_on_json=True: server(messages)
+        return SimpleNamespace(parser=SimpleNamespace(model=model), answer=answer), state
+
+    def test_vllm_questions_wait_on_the_server_together_but_run_p0_one_at_a_time(self):
+        from demo_lab.pipeline import answer_all
+        pipeline, state = self._pipeline("vllm_api")
+        questions = [{"id": f"q{i}"} for i in range(12)] + [{"id": "bad"}]
+        results = list(answer_all(pipeline, questions, workers=6))
+        self.assertEqual([r[0]["id"] for r in results[:-1]], [q["id"] for q in questions[:-1]])
+        self.assertIsInstance(results[-1], ValueError)
+        self.assertEqual(state["most_inside"], 1)
+        self.assertGreater(state["most_waiting"], 1)
+        self.assertIsNone(pipeline.parser.model.outside)
+
+    def test_other_backends_answer_one_by_one(self):
+        from demo_lab.pipeline import answer_all
+        pipeline, state = self._pipeline("hf")
+        results = list(answer_all(pipeline, [{"id": f"q{i}"} for i in range(4)], workers=6))
+        self.assertEqual(len(results), 4)
+        self.assertEqual(state["most_waiting"], 1)
+
+
 class EmptyListTests(unittest.TestCase):
     def test_an_empty_list_is_never_submitted(self):
         prediction, verdict = check({"id": "q", "type": "list", "answer": []}, "liệt kê các món", None)

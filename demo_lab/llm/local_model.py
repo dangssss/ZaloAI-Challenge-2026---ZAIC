@@ -213,6 +213,9 @@ class LocalModel:
         self.gpu_memory_utilization = gpu_memory_utilization
         
         self.active_backend = "hf"
+        # Held by the question being answered when several run at once (pipeline.answer_all):
+        # released while this question waits on the vLLM server, so the others can run P0.
+        self.outside: Optional[Any] = None
         self.model: Any = None
         self.tokenizer: Any = None
         self.assistant_model: Any = None
@@ -347,7 +350,13 @@ class LocalModel:
     def generate(self, messages: list[dict[str, str]], stop_on_json: bool = True) -> tuple[str, int, int, float]:
         """Dispatch generation to active backend."""
         if self.active_backend == "vllm_api":
-            return self._generate_vllm_api(messages)
+            if self.outside is None:
+                return self._generate_vllm_api(messages)
+            self.outside.release()
+            try:
+                return self._generate_vllm_api(messages)
+            finally:
+                self.outside.acquire()
         elif self.active_backend == "vllm":
             return self._generate_vllm_local(messages, stop_on_json=stop_on_json)
         else:

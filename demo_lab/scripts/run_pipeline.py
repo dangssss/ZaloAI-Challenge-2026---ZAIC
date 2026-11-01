@@ -21,7 +21,7 @@ if str(ROOT) not in sys.path:
 from demo_lab.evaluation.runner import run_split  # noqa: E402
 from demo_lab.evaluation.runs import SPLITS  # noqa: E402
 from demo_lab.llm.local_model import BACKENDS, DEFAULT_BACKEND, DEFAULT_MODEL, MODELS  # noqa: E402
-from demo_lab.pipeline import DEFAULT_LORA, POLICIES, build_pipeline, load_model  # noqa: E402
+from demo_lab.pipeline import DEFAULT_LORA, POLICIES, WORKERS, build_pipeline, load_model  # noqa: E402
 
 
 def main() -> None:
@@ -37,10 +37,13 @@ def main() -> None:
     args.add_argument("--backend", default=DEFAULT_BACKEND, choices=BACKENDS,
                       help="hf (default, what every measured score used), vllm, vllm_api or auto")
     args.add_argument("--vllm-url", type=str, default=None, help="URL of a running vLLM API server")
+    args.add_argument("--workers", type=int, default=WORKERS,
+                      help="questions in flight on a vLLM server (vllm_api only; other backends: one at a time)")
     options = args.parse_args()
     model = None if options.policy == "p0_only" else load_model(
         options.model, lora_path=None if options.no_lora else options.lora_path, backend=options.backend, vllm_url=options.vllm_url)
-    report, run_dir = run_split(build_pipeline(policy=options.policy, model=model), options.split, options.limit)
+    report, run_dir = run_split(build_pipeline(policy=options.policy, model=model), options.split, options.limit,
+                                workers=options.workers)
     metrics = report["metrics"]
     print(json.dumps({k: v for k, v in report.items() if k != "metrics"}, ensure_ascii=False))
     print(f"PA {metrics['PA']} correct {metrics['Correct']} wrong {metrics['Incorrect']} abstain {metrics['Abstain']}")

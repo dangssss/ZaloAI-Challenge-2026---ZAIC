@@ -26,8 +26,10 @@ passes the verifier.
 from __future__ import annotations
 
 import json
+import threading
 import time
 from collections import Counter
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Optional
@@ -259,8 +261,44 @@ def read_questions(path: Path) -> list[dict[str, Any]]:
     return [json.loads(line) for line in Path(path).read_text(encoding="utf-8").splitlines() if line.strip()]
 
 
+WORKERS = 8  # questions in flight on a vLLM server: 8 at once took ~0.6 s each, one at a time ~4.7 s
+
+
+def answer_all(pipeline: Pipeline, questions: list[dict[str, Any]], workers: int = 1):
+    """(final, trace), or the exception it raised, for each question in order.
+
+    With a vLLM server (backend vllm_api) and workers > 1, up to `workers` questions are in
+    flight: one at a time does P0, workspaces and DuckDB (none of them is shared safely
+    between threads), the others wait on the server. Any other backend answers one by one.
+    """
+    model = pipeline.parser.model if pipeline.parser else None
+
+    def attempt(question: dict[str, Any]):
+        try:
+            return pipeline.answer(question)
+        except Exception as error:
+            return error
+
+    if workers <= 1 or model is None or model.active_backend != "vllm_api":
+        for question in questions:
+            yield attempt(question)
+        return
+    lock = threading.Lock()
+
+    def locked(question: dict[str, Any]):
+        with lock:
+            return attempt(question)
+
+    model.outside = lock
+    try:
+        with ThreadPoolExecutor(workers) as pool:
+            yield from pool.map(locked, questions)
+    finally:
+        model.outside = None
+
+
 def write_submission(pipeline: Pipeline, questions: list[dict[str, Any]], out: Path,
-                     progress_every: int = 25) -> Counter:
+                     progress_every: int = 25, workers: int = 1) -> Counter:
     """Answer every question; one {"id","type","answer"} line each in `out`, a trace line each in <out>.log.jsonl.
 
     A failure on one question writes an abstain for it and the run continues.
@@ -269,13 +307,13 @@ def write_submission(pipeline: Pipeline, questions: list[dict[str, Any]], out: P
     out.parent.mkdir(parents=True, exist_ok=True)
     counts, started = Counter(), time.perf_counter()
     with out.open("w", encoding="utf-8") as answers, out.with_suffix(".log.jsonl").open("w", encoding="utf-8") as log:
-        for index, question in enumerate(questions, start=1):
-            try:
-                final, trace = pipeline.answer(question)
-                row = trace_row(question, final, trace)
-            except Exception as error:  # one broken question must not stop the submission
+        for index, (question, result) in enumerate(zip(questions, answer_all(pipeline, questions, workers)), start=1):
+            if isinstance(result, Exception):  # one broken question must not stop the submission
                 final = {"id": question["id"], "type": "abstain"}
-                row = {"id": question["id"], "error": f"{type(error).__name__}: {error}", "final": final}
+                row = {"id": question["id"], "error": f"{type(result).__name__}: {result}", "final": final}
+            else:
+                final, trace = result
+                row = trace_row(question, final, trace)
             answers.write(json.dumps(final, ensure_ascii=False) + "\n")
             log.write(json.dumps(row, ensure_ascii=False, default=str) + "\n")
             answers.flush()

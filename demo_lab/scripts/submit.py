@@ -29,7 +29,8 @@ if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
 from demo_lab.llm.local_model import BACKENDS, DEFAULT_BACKEND, DEFAULT_MODEL, MODELS  # noqa: E402
-from demo_lab.pipeline import DEFAULT_LORA, POLICIES, build_pipeline, load_model, read_questions, write_submission  # noqa: E402
+from demo_lab.pipeline import (DEFAULT_LORA, POLICIES, WORKERS, build_pipeline, load_model,  # noqa: E402
+                               read_questions, write_submission)
 
 
 def main() -> None:
@@ -47,6 +48,8 @@ def main() -> None:
     args.add_argument("--vllm-url", type=str, default=None, help="URL of a running vLLM API server")
     args.add_argument("--limit", type=int, default=None)
     args.add_argument("--progress-every", type=int, default=25)
+    args.add_argument("--workers", type=int, default=WORKERS,
+                      help="questions in flight on a vLLM server (vllm_api only; other backends: one at a time)")
     options = args.parse_args()
     for name in ("questions.jsonl", "rulebook.md", "calendar.csv", "data"):
         if not (options.set_dir / name).exists():
@@ -55,7 +58,8 @@ def main() -> None:
     model = None if options.policy == "p0_only" else load_model(
         options.model, lora_path=None if options.no_lora else options.lora_path, backend=options.backend, vllm_url=options.vllm_url
     )
-    write_submission(build_pipeline(options.set_dir, options.policy, model), questions, options.out, progress_every=options.progress_every)
+    write_submission(build_pipeline(options.set_dir, options.policy, model), questions, options.out,
+                     progress_every=options.progress_every, workers=options.workers)
     print("WROTE", options.out, "and", options.out.with_suffix(".log.jsonl"))
 
 

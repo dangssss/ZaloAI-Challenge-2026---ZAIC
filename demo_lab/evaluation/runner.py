@@ -17,13 +17,13 @@ from typing import Any, Optional
 from demo_lab.evaluation.runs import SPLITS, LabConfig, load_split, percentile, prepare_run, split_by_shop, write_json
 from demo_lab.evaluation.scoring import compute_pa_metrics, score_answer
 from demo_lab.paths import ROOT, RUNS_DIR
-from demo_lab.pipeline import Pipeline, trace_row
+from demo_lab.pipeline import Pipeline, answer_all, trace_row
 
 SAMPLE_SEED = 20261030  # the same --limit sample every time
 
 
 def run_split(pipeline: Pipeline, split: str = "train", limit: Optional[int] = None,
-              progress_every: int = 25) -> tuple[dict[str, Any], Path]:
+              progress_every: int = 25, workers: int = 1) -> tuple[dict[str, Any], Path]:
     """(report, run folder). The report holds aggregates; train runs also write trace.jsonl."""
     if split not in ("train", *SPLITS):
         raise ValueError(f"split must be train or one of {SPLITS}")
@@ -43,8 +43,11 @@ def run_split(pipeline: Pipeline, split: str = "train", limit: Optional[int] = N
     overruled = Counter()  # how the LLM's answer would have scored where the arbiter kept P0's
     log = None if held_out else (config.run_dir / "trace.jsonl").open("w", encoding="utf-8")
     try:
-        for index, (question, truth) in enumerate(pairs, start=1):
-            final, trace = pipeline.answer(question)
+        results = answer_all(pipeline, [question for question, _ in pairs], workers)
+        for index, ((question, truth), result) in enumerate(zip(pairs, results), start=1):
+            if isinstance(result, Exception):
+                raise result
+            final, trace = result
             status = score_answer(final, truth)[1]
             predictions.append(final)
             statuses.append(status)
