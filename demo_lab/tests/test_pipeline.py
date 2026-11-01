@@ -471,6 +471,23 @@ if __name__ == "__main__":
 
 
 class IntentTests(unittest.TestCase):
+    def test_total_revenue_is_withheld_for_a_product_group_but_not_a_customer_group(self):
+        from demo_lab.p0.intent import contradiction
+        reason = "planner E5. Total Revenue"
+        self.assertEqual(contradiction("Tháng 3/2025 nhóm mắt mũi họng bán được bao nhiêu tiền?", "number", reason),
+                         "category_vs_total_revenue")
+        self.assertIsNone(contradiction("Tháng 3/2025 khách nhóm sỉ mua bao nhiêu tiền?", "number", reason))
+        self.assertIsNone(contradiction("Tháng 3/2025 cửa hàng bán được bao nhiêu tiền?", "number", reason))
+
+    def test_a_named_window_the_planner_read_as_all_data_is_withheld(self):
+        from app.temporal import TemporalEngine
+        from demo_lab.p0.planner import LabPlanner
+        from demo_lab.paths import TRAIN_DIR
+        planner = LabPlanner(TemporalEngine(str(TRAIN_DIR / "calendar.csv")))
+        self.assertTrue(planner._open_period("doanh thu tuan trước cua cua hang la bao nhiêu", "2026-04-30"))
+        self.assertFalse(planner._open_period("Doanh thu tuần trước là bao nhiêu?", "2026-04-30"))
+        self.assertFalse(planner._open_period("Đến hết ngày 15/04/2026 có bao nhiêu khách còn nợ?", "2026-04-30"))
+
     def test_p0_answers_that_answer_another_question_are_withheld(self):
         from demo_lab.p0.intent import contradiction
         self.assertEqual(contradiction("tính doanh thu các đơn trả bằng chuyển khoản tháng 5/2025", "number",

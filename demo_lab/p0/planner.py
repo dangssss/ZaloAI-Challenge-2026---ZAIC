@@ -21,6 +21,7 @@ from typing import Any, Optional
 
 from app.planner import SemanticPlanner, detect_expected_type
 from app.temporal import TemporalEngine
+from demo_lab.engine.plan_context import UNRESOLVED_START, resolve_period
 from demo_lab.p0.intent import contradiction
 
 PlannerResult = tuple[str, Any, float, Optional[str]]
@@ -105,6 +106,24 @@ class LabPlanner:
         if why:  # the branch answered another question than the one asked (p0/intent.py)
             return "abstain", None, 0.0, f"intent {why}: {reason}"
         return answer_type, value, confidence, reason
+
+    def _open_period(self, question: str, as_of_date: str) -> bool:
+        """app.planner read everything up to the as-of date where the question names a window.
+
+        Only app.planner's answers are checked: the lab solvers read the period with
+        resolve_period themselves. app.temporal matches whole keywords, so a half-repaired phrase ("tuan trước" from
+        "tuan trc") leaves its start unresolved and the planner sums all the data: 2.7 billion
+        for a week's 34 million on train. plan_context.resolve_period reads both spellings;
+        when it finds a bounded window the planner did not, the answer is withheld. A question
+        that asks up to a day ("đến hết ngày 15/04") is open in both and keeps its answer.
+        """
+        if str(self.temporal_engine.resolve(question, as_of_date).start_date or "") > UNRESOLVED_START:
+            return False
+        try:
+            resolve_period(self.temporal_engine, question, as_of_date)
+        except Exception:
+            return False
+        return True
 
     def _answer(self, question: str, as_of_date: str, ws: Any) -> PlannerResult:
         if self.use_view_solvers:
@@ -206,7 +225,10 @@ class LabPlanner:
             if result:
                 # Same type/sanity guard the planner applies to its own solvers.
                 return self.planner._enforce_type_guard(*result, detect_expected_type(question), ws, question)
-        return self._planner_answer(question, as_of_date, ws)
+        answer_type, value, confidence, reason = self._planner_answer(question, as_of_date, ws)
+        if answer_type not in (None, "abstain", "unanswerable") and self._open_period(question, as_of_date):
+            return "abstain", None, 0.0, f"intent open_period: {reason}"
+        return answer_type, value, confidence, reason
 
     def _planner_answer(self, question: str, as_of_date: str, ws: Any) -> PlannerResult:
         """The planner's answer; a branch that gives no reason is named by its section."""

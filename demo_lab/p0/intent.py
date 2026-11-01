@@ -34,6 +34,9 @@ STOCK_IN_WAREHOUSE = re.compile(r"\b(ton kho|nam trong kho|trong kho|ton cuoi|lu
 DEBT_WORDS = re.compile(r"\b(cong no|khoan no|tuoi no|khach tra no|thu hoi.*no|no qua.*ngay|con no bn|con no bao nhieu)\b")
 PRESCRIPTION_WORDS = re.compile(r"\b(ke don|khong ke don|hok ke don|hong ke don|khong can don|don bac si)\b")
 TOTAL_REVENUE_REASON = re.compile(r"total revenue|planner e5", re.IGNORECASE)
+# "nhóm mắt mũi họng", "nhóm vitamin": a product group the total revenue branch does not
+# filter by (it filters customer groups: sỉ, thân thiết, lẻ). It summed the whole shop on train.
+PRODUCT_GROUP = re.compile(r"\bnhom (?!khach\b|si\b|le\b|than thiet\b|vip\b|ban si\b)[a-z]")
 SEQUENCE_WORDS = re.compile(r"3 thang|tung thang|moi thang|lan luot theo thu tu|theo thu tu do")
 PRODUCT_RANKING_REASON = re.compile(r"product ranking|planner d2", re.IGNORECASE)
 EXPIRY_WORDS = re.compile(r"het han|han dung|lo thuoc|lo hang")
@@ -82,7 +85,7 @@ def contradiction(question: str, answer_type: Optional[str], reason: Optional[st
         return "customer_group_vs_category_share"
     if answer_type == "list" and PRODUCT_RANKING_REASON.search(reason) and re.search(r"\b(bao nhieu|may)\s+(cai|chiec|hop|goi|ly|lon|noi|cuc|chai|don)\b|\bban (?:duoc|dc|ra)\s+(?:tong cong\s+)?(?:bao nhieu|bn|may)\b", words):
         return "scalar_quantity_vs_ranking"
-    if re.search(r"nhom hang|danh muc|loai hang", words) and TOTAL_REVENUE_REASON.search(reason):
+    if (re.search(r"nhom hang|danh muc|loai hang", words) or PRODUCT_GROUP.search(words)) and TOTAL_REVENUE_REASON.search(reason):
         return "category_vs_total_revenue"
     if re.search(r"\b(bao nhieu|may)\s+(noi|lon|ly|chai|hop|goi)\b", words) and TOTAL_REVENUE_REASON.search(reason):
         return "unit_quantity_vs_total_revenue"
