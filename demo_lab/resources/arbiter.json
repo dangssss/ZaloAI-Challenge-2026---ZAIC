@@ -6,195 +6,55 @@
   "neither"
  ],
  "signatures": {
-  "boolean:planner b# tang truong thay doi": [
-   0,
+  "list:# # doanh thu cac thang": [
    2,
+   0,
    0
   ],
-  "date:lo gan het han nhat con": [
-   0,
+  "list:danh sach hang het han tu": [
    1,
-   0
-  ],
-  "date:planner unlabelled branch": [
    0,
-   1,
-   0
-  ],
-  "list:dual payment method revenue comparison": [
-   0,
-   2,
-   0
-  ],
-  "list:no them va tra no cua": [
-   0,
-   1,
    0
   ],
   "list:planner d# customer ranking": [
    1,
-   1,
+   0,
    0
   ],
-  "list:planner d# product ranking": [
-   0,
-   9,
-   2
-  ],
-  "list:planner d# three consecutive months revenue": [
+  "list:tuoi no khach den het ngay": [
    1,
    0,
    0
   ],
-  "list:view": [
-   4,
-   0,
-   0
-  ],
-  "number:doanh thu hang khong ke don": [
-   2,
-   0,
-   1
-  ],
-  "number:doanh thu hoat chat cetirizin": [
-   0,
-   1,
-   0
-  ],
-  "number:doanh thu hoat chat ibuprofen": [
-   0,
-   1,
-   0
-  ],
-  "number:doanh thu hoat chat vitamin c": [
-   0,
-   2,
-   0
-  ],
-  "number:doanh thu nhom si #": [
-   0,
-   1,
-   0
-  ],
-  "number:doanh thu thuoc ke don": [
-   0,
-   2,
-   0
-  ],
-  "number:excel pos cashbook reconciliation debt customer": [
-   0,
-   2,
-   0
-  ],
-  "number:excel pos cashbook reconciliation debt sum": [
-   0,
-   2,
-   0
-  ],
-  "number:generic order level debt customer count": [
-   0,
-   1,
-   0
-  ],
-  "number:generic order level debt sum": [
-   0,
-   8,
-   2
-  ],
-  "number:lai gop toan tiem #": [
-   0,
-   3,
-   0
-  ],
-  "number:order threshold": [
-   0,
-   1,
-   0
-  ],
-  "number:planner e# cancelled orders count": [
-   0,
-   2,
-   0
-  ],
-  "number:planner e# customer order threshold count": [
-   0,
-   1,
-   0
-  ],
-  "number:planner e# order count": [
-   0,
-   1,
-   0
-  ],
-  "number:planner e# product unit price": [
+  "number:# # doanh thu hang khong": [
    3,
    0,
-   1
+   0
+  ],
+  "number:# # doanh thu thuoc ke": [
+   1,
+   0,
+   0
+  ],
+  "number:# # so luong don hang": [
+   1,
+   0,
+   0
+  ],
+  "number:# # tong so luong tinh": [
+   1,
+   0,
+   0
   ],
   "number:planner e# specific product category revenue": [
-   1,
-   8,
-   1
-  ],
-  "number:planner e# total revenue": [
-   0,
-   47,
-   1
-  ],
-  "number:planner e# unsold products count": [
-   0,
    2,
-   0
-  ],
-  "number:planner e#b general average order value": [
-   0,
-   6,
-   0
-  ],
-  "number:planner e#c order bill count": [
-   0,
-   2,
-   0
-  ],
-  "number:planner e#d drink size count": [
-   4,
    0,
    0
   ],
-  "number:planner e#e specific product sold weight": [
-   0,
+  "number:planner e# staff sales orders": [
    1,
+   0,
    0
-  ],
-  "number:planner e#h orders with revenue": [
-   0,
-   2,
-   1
-  ],
-  "number:so khach mua": [
-   0,
-   3,
-   0
-  ],
-  "number:sqlite pos reconciliation debt sum": [
-   0,
-   1,
-   0
-  ],
-  "number:unit quantity sold": [
-   0,
-   4,
-   0
-  ],
-  "number:unit quantity sold for salonpas cao": [
-   0,
-   0,
-   1
-  ],
-  "number:unit quantity sold for smecta hop": [
-   0,
-   0,
-   1
   ],
   "percent:# # don huy # don": [
    2,
@@ -202,7 +62,7 @@
    0
   ],
   "percent:# so luong don vi co": [
-   4,
+   3,
    0,
    0
   ],
@@ -212,32 +72,7 @@
    0
   ],
   "percent:# ti trong category": [
-   2,
-   0,
-   0
-  ],
-  "percent:channel share": [
-   0,
-   1,
-   0
-  ],
-  "string:planner d# customer ranking": [
-   0,
-   5,
-   0
-  ],
-  "string:planner d# product ranking": [
-   0,
-   3,
-   0
-  ],
-  "table:generic customer debt ranking": [
-   0,
-   3,
-   2
-  ],
-  "unanswerable:shop khong ghi ton kho": [
-   1,
+   4,
    0,
    0
   ]

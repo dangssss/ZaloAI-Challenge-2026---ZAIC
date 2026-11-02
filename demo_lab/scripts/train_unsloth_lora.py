@@ -44,8 +44,9 @@ def main() -> None:
     parser.add_argument("--model-name", default=BASE_MODEL)
     parser.add_argument("--max-seq-len", type=int, default=6400)
     parser.add_argument("--epochs", type=float, default=2)
+    # 1 x 32 = the batch of 32 finetune-20261101T085548Z was trained with (4 x 8), a quarter of the VRAM per step.
     parser.add_argument("--batch-size", type=int, default=1)
-    parser.add_argument("--grad-accum", type=int, default=8)
+    parser.add_argument("--grad-accum", type=int, default=32)
     parser.add_argument("--lr", type=float, default=1e-4)
     parser.add_argument("--rank", type=int, default=16)
     # 16: train on the same bf16 weights the pipeline serves; 4 (QLoRA) only if VRAM runs out.
@@ -71,8 +72,8 @@ def main() -> None:
     dataset = Dataset.from_list(read_examples(opts.dataset))
     print(f"{len(dataset)} examples from {opts.dataset}", flush=True)
     config = SFTConfig(
-        output_dir=str(opts.dataset.parent / "trainer"),  # trainer scratch stays beside the data per_device_train_batch_size=opts.batch_size,
-        gradient_accumulation_steps=opts.grad_accum, num_train_epochs=opts.epochs, learning_rate=opts.lr,
+        output_dir=str(opts.dataset.parent / "trainer"),  # trainer scratch stays beside the data
+        per_device_train_batch_size=opts.batch_size, gradient_accumulation_steps=opts.grad_accum, num_train_epochs=opts.epochs, learning_rate=opts.lr,
         lr_scheduler_type="cosine", warmup_ratio=0.05, weight_decay=0.0, optim="adamw_8bit", bf16=True,
         logging_steps=5, save_strategy="no", report_to=[], seed=3407,
         max_length=opts.max_seq_len, completion_only_loss=True)

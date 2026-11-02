@@ -26,7 +26,7 @@ case "${1:-serve}" in
     "$ENV/bin/python" -c "import vllm, torch; print('vllm', vllm.__version__, 'cuda', torch.cuda.is_available())"
     ;;
   serve)
-    ADAPTER="${2:-$REPO/demo_lab/checkpoints/finetune-20261101T085548Z}"
+    ADAPTER="${2:-$REPO/demo_lab/checkpoints/finetune-20261102T021257Z}"
     WIN_HOME="$(wslpath "$(cmd.exe /c 'echo %USERPROFILE%' 2>/dev/null | tr -d '\r')")"
     # Weights read from the Windows drive (9P) can stall for many minutes; a copy in WSL loads in ~1 min.
     LOCAL_CACHE="$HOME/hf-cache"

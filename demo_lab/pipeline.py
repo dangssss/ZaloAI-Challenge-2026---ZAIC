@@ -268,7 +268,7 @@ def load_trust(path: Optional[Path] = None) -> TrustTable:
 # LoRA on the default model (llm/finetune.py), trained on the 21-example prompt. internal_test,
 # router, after merging hieple241's solvers (f982010): 0.9221; the earlier adapter 0.913 before
 # the merge. Validation is no longer a clean measure: hieple241 tuned solvers on it.
-DEFAULT_LORA = CHECKPOINTS / "finetune-20261101T085548Z"
+DEFAULT_LORA = CHECKPOINTS / "finetune-20261102T021257Z"
 
 
 def adapter(name: str, lora_path: Optional[Path]) -> Optional[str]:

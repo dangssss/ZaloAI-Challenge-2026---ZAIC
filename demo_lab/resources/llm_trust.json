@@ -23,8 +23,8 @@
    110
   ],
   "dpc:count_groups:order_count": [
-   13,
-   11
+   10,
+   10
   ],
   "dpc:count_groups:revenue": [
    18,
@@ -35,12 +35,16 @@
    10
   ],
   "dpc:list_values:revenue": [
-   19,
-   16
+   21,
+   19
   ],
   "dpc:share:revenue": [
    79,
-   79
+   78
+  ],
+  "dpc:share_of_groups:order_count": [
+   3,
+   3
   ],
   "dpc:top_k:quantity": [
    33,
@@ -63,32 +67,28 @@
    62
   ],
   "dpc:value:debt_outstanding": [
-   4,
+   2,
    2
   ],
   "dpc:value:debt_repaid": [
-   20,
-   20
+   21,
+   21
   ],
   "dpc:value:debtor_count": [
    13,
    13
   ],
-  "dpc:value:gross_profit": [
-   3,
-   0
-  ],
   "dpc:value:order_count": [
-   87,
-   87
+   95,
+   95
   ],
   "dpc:value:quantity": [
-   83,
-   82
+   93,
+   92
   ],
   "dpc:value:revenue": [
-   476,
-   468
+   480,
+   474
   ],
   "dpc:value:stock_quantity": [
    26,
@@ -99,19 +99,19 @@
    15
   ],
   "rulebook:not_recorded": [
-   2,
-   0
+   9,
+   5
   ],
   "rulebook:table:debt_outstanding": [
-   10,
-   8
+   11,
+   10
   ],
   "rulebook:value:avg_import_price": [
    44,
    44
   ],
   "rulebook:value:price_change_effect": [
-   38,
+   36,
    33
   ],
   "rulebook:value:purchase_amount": [
@@ -119,16 +119,20 @@
    27
   ],
   "rulebook:value:unit_price_on_day": [
-   19,
-   18
+   34,
+   34
   ],
   "rulebook:value:unsold_item_count": [
-   4,
-   4
+   14,
+   14
+  ],
+  "sql:count_groups": [
+   2,
+   2
   ],
   "sql:value": [
-   48,
-   43
+   27,
+   26
   ]
  }
 }

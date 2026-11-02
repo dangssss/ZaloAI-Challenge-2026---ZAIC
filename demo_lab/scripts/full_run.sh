@@ -42,7 +42,8 @@ serve() {  # serve [adapter dir]: start vLLM in WSL and wait until it answers
   done
   return 1
 }
-stop() { wsl.exe -d Ubuntu -- bash -c "pkill -9 -f '[E]ngineCore'; pkill -f '[v]llm serve'; true"; sleep 5; }
+# Shutting WSL down also hands its RAM back to Windows: LoRA training needs it (16 GB machine).
+stop() { wsl.exe -d Ubuntu -- bash -c "pkill -9 -f '[E]ngineCore'; pkill -f '[v]llm serve'; true"; wsl.exe --shutdown; sleep 5; }
 held_out() {  # held_out <split> [extra args]
   local split="$1"; shift
   $PY demo_lab/scripts/run_pipeline.py --split "$split" --policy router --backend vllm_api --vllm-url "$URL" --workers 8 "$@"
@@ -68,8 +69,9 @@ step 06_relearn_tables bash -c "$PY demo_lab/scripts/learn_arbiter.py --run $RUN
 stop
 step 07_rft_data $PY demo_lab/scripts/rejection_sample_rft.py --run "$RUN" --candidates 12
 DATA=$(newest "finetune-*")/data.jsonl
-step 08_lora .cache/venv-train/Scripts/python.exe demo_lab/scripts/train_unsloth_lora.py --dataset "$DATA" --max-seq-len 6912
-ADAPTER=$(ls -td demo_lab/checkpoints/finetune-* | head -1)
+step 08_lora .cache/venv-train/Scripts/python.exe demo_lab/scripts/train_unsloth_lora.py --dataset "$DATA" --max-seq-len 6912 \
+  || { echo "LoRA training failed: $LOG/08_lora.log"; exit 1; }
+ADAPTER=demo_lab/checkpoints/$(basename "$(dirname "$DATA")")
 echo "$ADAPTER" > "$LOG/adapter.txt"
 step 09_vllm_new_adapter serve "${WSL_REPO:-/mnt/b/THIZALO_ZAIC}/$ADAPTER" || { echo "vLLM did not start"; exit 1; }
 step 10_internal_test_relearned held_out internal_test --lora-path "$ADAPTER"
