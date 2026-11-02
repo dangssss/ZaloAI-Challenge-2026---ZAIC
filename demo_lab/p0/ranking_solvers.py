@@ -38,13 +38,23 @@ Result = tuple[str, Any, float, Optional[str]]
 # A top-k count is a small number; anything larger is a year glued to "tháng".
 MAX_TOP_K = 50
 # "5 khách mua nhiều tiền nhất", "top 3 khách", "tuần rồi 3 khách nào mua nhiều nhất".
+# "nhiều" is typed as nhìu / nhiu / nhiều as well, so the amount words are spelled loosely.
+_AMOUNT_WORDS = r"(?:nh(?:ieu|iu|jeu)|nhi|tie?n+|tie+n+)"
 TOP_K_CUSTOMERS = re.compile(
     r"(?:\b(\d+)\s*khach\b|\btop\s*(\d+)\b|\b(\d+)\s*nguoi\b)[^.]{0,40}?"
-    r"(?:mua nhieu tien|nhieu tien nhat|mua nhieu nhat|nhieu don nhat|mua nhieu lan)")
+    rf"(?:mua {_AMOUNT_WORDS}(?:{_AMOUNT_WORDS})?|{_AMOUNT_WORDS} (?:tie+n+|tien) nhat|"
+    rf"mua {_AMOUNT_WORDS} nhat|{_AMOUNT_WORDS} don nhat|mua {_AMOUNT_WORDS} lan)")
 TOP_K_PRODUCTS = re.compile(
     r"(?:\btop\s*(\d+)\b|\b(\d+)\s*(?:best\s*seller|bestseller)\b|"
     r"(?:\b(\d+)\s*(?:mon|hang|san pham|mat hang)\b[^.]{0,40}?(?:ban chay|ban duoc nhieu|hot nhat|ban nhieu nhat|ua chuong|best\s*seller|bestseller))|"
     r"(?:(?:ban chay|ban duoc nhieu|hot nhat|ban nhieu nhat|ua chuong)\b[^.]{0,40}?\btop\s*(\d+)\b))")
+# "... top 3 khách ...": the ranked thing is a customer, whatever else the words say.
+# A debt table ("top 3 khách có công nợ lớn nhất") is a table answer, not this ranking.
+# The count is captured so the ranking knows how many names to show; a year glued
+# to the word ("tháng 4/2026 khách ở đường ... mua tổng cộng bao nhiêu tiền") is
+# not a count, and `_limit` rejects it for being out of range.
+TOP_K_CUSTOMER_NAME = re.compile(r"\b(?:top\s*(\d+)|(\d+))\s*(?:khach|nguoi mua)\b")
+NOT_A_CUSTOMER_RANKING = re.compile(r"\b(?:cong no|so no|con no|no lon|no nhieu|tuoi no|no qua han)\b")
 
 
 def _q(question: str) -> str:
@@ -71,9 +81,11 @@ def family(question: str) -> Optional[str]:
     # single-customer families: both use the same words otherwise.  A match whose
     # only number is a year ("tháng 6/2025 khách nào mua nhiều tiền nhất") is not a
     # top-k question at all, so it falls through to the single-answer families.
-    if _limit(TOP_K_CUSTOMERS.search(q)):
+    if _limit(TOP_K_CUSTOMERS.search(q)) or (
+            _limit(TOP_K_CUSTOMER_NAME.search(q)) and "khach" in words
+            and not NOT_A_CUSTOMER_RANKING.search(q) and not re.search(r"cong no|\bno\b", q)):
         return "top_customers"
-    if _limit(TOP_K_PRODUCTS.search(q)):
+    if _limit(TOP_K_PRODUCTS.search(q)) and not re.search(r"\bkhach\b", q):
         return "top_products"
     # §3 "Xác định khách" last sentence: "Khách mua nhiều tiền nhất xếp theo doanh
     # thu (§1)".  That is total revenue, NOT the average order value — the AOV
@@ -213,7 +225,9 @@ def answer(kind: str, question: str, period, context: SalesContext) -> Result:
 
     if kind == "top_customers":
         revenue = customers.groupby("customer_key")["amount"].sum()
-        k = _limit(TOP_K_CUSTOMERS.search(q)) or 5
+        # The count can sit in either pattern: "3 khách chi tiêu nhiều nhất" names
+        # no amount word, so only the "N khách" prefix recognises it.
+        k = _limit(TOP_K_CUSTOMERS.search(q)) or _limit(TOP_K_CUSTOMER_NAME.search(q)) or 5
         return "list", [customer_display(context, key) for key in _by_code(context, revenue)[:k]], CONFIDENCE, \
             f"§3 top {k} khách mua nhiều tiền nhất"
 

@@ -47,6 +47,13 @@ def solve_specific_product(question: str, as_of_date: str, ws: Any, engine: Any)
     if re.search(r"\b(?:nao|ai|ten|la ai|khi nao|ngay nao|thang nao|ma don|hoa don nao)\b", q):
         return None
 
+    # Don't hijack on-hand stock ("tồn kho X cuối ngày còn bao nhiêu"): this solver answers
+    # how much was *sold*, the question asks how much is *left*. view_solvers.stock_on_day and
+    # the inventory views own that family.
+    if re.search(r"\bt[oô]n\b|trong kho|con (?:lai|ton)\b|con (?:may|bao nhieu|bnhiu|bn)\b", q) \
+            and re.search(r"cuoi ngay|hom nay|hnay|het (?:hom )?nay|den het|bua nay|bua qua|tinh den|toi nay", q):
+        return None
+
     if "sales" not in ws.tables:
         return None
 

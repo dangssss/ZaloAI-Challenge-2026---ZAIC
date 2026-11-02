@@ -389,9 +389,32 @@ def _comparison(question: str, period: Period) -> Period:
         return compare_period(period, "same_days_previous_month")
     months = _explicit_months(q)
     if len(months) >= 2 and re.search(r"so voi|so vs|hon hay kem|hon|kem", q):
-        # "doanh thu tháng 8/2026 so với tháng 8/2025": the second month is the base.
-        return _month_period(months[1])
+        # "doanh thu tháng 8/2026 so với tháng 8/2025": the comparison month is the one
+        # that is not the month being asked about — the base can be written first
+        # ("So với tháng 5/2025, doanh thu tháng 5/2026 ...") as well as second.
+        others = [_month_period(pair) for pair in months
+                  if (_month_period(pair).start, _month_period(pair).end) != (period.start, period.end)]
+        if others:
+            return min(others, key=lambda p: p.start)
+        return _month_period(months[-1])
     return compare_period(period, "previous_period")
+
+
+def _comparison_pair(question: str, period: Period) -> tuple[Period, Period]:
+    """(the period being reported, the period it is compared against).
+
+    Two months in a change question are the two sides of the ratio; `resolve_period`
+    takes the first one it reads, which is the *base* when the question is worded
+    "So với tháng 5/2025, doanh thu tháng 5/2026 ...". The reported month is always the
+    later of the two and the base the earlier, whatever the word order.
+    """
+    q = _q(question)
+    months = _explicit_months(q)
+    if len(months) >= 2 and re.search(r"so voi|so vs|hon hay kem|hon|kem", q) \
+            and not re.search(r"cung ky nam|cung thang nam|nam ngoai|nam truoc", q):
+        spans = sorted((_month_period(pair) for pair in months), key=lambda p: p.start)
+        return spans[-1], spans[0]
+    return period, _comparison(question, period)
 
 
 def _revenue_change_answer(question: str, period: Period, context: SalesContext,
@@ -401,7 +424,8 @@ def _revenue_change_answer(question: str, period: Period, context: SalesContext,
     base = None
     if TET.search(_q(question)):
         base = _tet_comparison(question, period, _calendar(engine))
-    base = base or _comparison(question, period)
+    period, compared = _comparison_pair(question, period)
+    base = base or compared
     check_coverage(context, period)
     check_coverage(context, base)
     metric = _metric(question)

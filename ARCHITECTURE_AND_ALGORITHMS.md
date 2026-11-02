@@ -214,12 +214,12 @@ $$
 **Tên kỹ thuật**: *Temporal Window & Calendar Disambiguation*
 
 #### 1. Định nghĩa toán học
-Cho thời điểm mốc phân tích $T_{\text{as\_of}} = (Y_0, M_0, D_0)$ (theo tệp `calendar.csv` hoặc ngày lớn nhất trong cơ sở dữ liệu).
-Hàm ánh xạ thời gian $\Psi(q, T_{\text{as\_of}})$ chuyển đổi các đại từ thời gian tương đối sang khoảng ngày đóng $[D_{\text{start}}, D_{\text{end}}]$:
-- *"tháng này"* $\implies [Y_0\text{-}M_0\text{-}01, \, T_{\text{as\_of}}]$
-- *"tháng trước"* $\implies [Y_{-1}\text{-}M_{-1}\text{-}01, \, \text{LastDay}(Y_{-1}, M_{-1})]$
-- *"tuần trước"* $\implies [T_{\text{as\_of}} - 7 - \text{DayOfWeek}, \, T_{\text{as\_of}} - 1 - \text{DayOfWeek}]$
-- *"Tết năm nay vs Tết năm trước"* $\implies$ Ánh xạ từ bảng `calendar.csv` lấy chính xác kỳ nghỉ Tết Âm lịch: $[D_{\text{Tet\_Start}}^{(Y)}, D_{\text{Tet\_End}}^{(Y)}]$.
+Cho thời điểm mốc phân tích $T_{\text{as-of}} = (Y_0, M_0, D_0)$ (theo tệp `calendar.csv` hoặc ngày lớn nhất trong cơ sở dữ liệu).
+Hàm ánh xạ thời gian $\Psi(q, T_{\text{as-of}})$ chuyển đổi các đại từ thời gian tương đối sang khoảng ngày đóng $[D_{\text{start}}, D_{\text{end}}]$:
+- *"tháng này"* $\implies [Y_0\text{-}M_0\text{-}01, T_{\text{as-of}}]$
+- *"tháng trước"* $\implies [Y_{-1}\text{-}M_{-1}\text{-}01, \text{LastDay}(Y_{-1}, M_{-1})]$
+- *"tuần trước"* $\implies [T_{\text{as-of}} - 7 - \text{DayOfWeek}, T_{\text{as-of}} - 1 - \text{DayOfWeek}]$
+- *"Tết năm nay vs Tết năm trước"* $\implies$ Ánh xạ từ bảng `calendar.csv` lấy chính xác kỳ nghỉ Tết Âm lịch: $[D_{\text{Tet-Start}}^{(Y)}, D_{\text{Tet-End}}^{(Y)}]$.
 
 Tỷ lệ tăng trưởng tương đối giữa kỳ hiện tại $C_1$ và kỳ đối chiếu $C_0$:
 $$
@@ -228,7 +228,7 @@ $$
 
 #### 2. Bài toán thực tế tiêu biểu
 - **Câu hỏi**: *"Cho mình hỏi so với cùng kỳ tháng trước, doanh thu từ đầu tháng này đến hết hôm nay tăng hay giảm bao nhiêu %?"*
-- **Đầu vào**: $T_{\text{as\_of}} = \text{2026-05-25}$.
+- **Đầu vào**: $T_{\text{as-of}} = \text{2026-05-25}$.
 - **Khoảng thời gian tính toán**:
   - Kỳ này: Từ `2026-05-01` đến `2026-05-25` (25 ngày).
   - Cùng kỳ tháng trước: Từ `2026-04-01` đến `2026-04-25` (25 ngày).
@@ -254,7 +254,7 @@ $$
 #### 2. Bài toán thực tế tiêu biểu
 - **Câu hỏi**: *"trong tháng 1/2025, khách nghiêm mai hiếu mua chiuj thêm bao nhiêu và trả bớt nợ được bao nhiêu? trả lời hai số: nợ thêm, trả dduwowcj"* (`biz_124`)
 - **Phân rã mục tiêu**:
-  - $q^{(1)}$: Tổng tiền nợ mới phát sinh trong tháng 1/2025 của khách Nghiêm Mai Hiếu ($\sum \text{con\_no}$ của các đơn hàng mới).
+  - $q^{(1)}$: Tổng tiền nợ mới phát sinh trong tháng 1/2025 của khách Nghiêm Mai Hiếu ($\sum \text{công-nợ}$ của các đơn hàng mới).
   - $q^{(2)}$: Tổng tiền đã thanh toán bớt nợ trong tháng 1/2025 ($\sum \text{sotienthu}$ từ phiếu thu công nợ).
 - **Kết quả trả về**: Danh sách 2 số nguyên chính xác `[nợ_thêm, trả_được]`.
 
@@ -290,13 +290,13 @@ WHERE ngay_nhap >= '2025-08-01' AND ngay_nhap <= '2025-08-31'
 **Tên kỹ thuật**: *Multi-Source Debt Reconciliation & Debt Aging Bucket Analysis*
 
 #### 1. Định nghĩa toán học
-Công nợ tồn đọng thực tế của từng hóa đơn $h$ tính đến thời điểm $T_{\text{as\_of}}$ được xác định bằng hiệu số giữa tổng tiền đơn hàng sau giảm giá và lũy kế số tiền khách đã trả (thông qua thanh toán ban đầu và các phiếu thu nợ bổ sung):
+Công nợ tồn đọng thực tế của từng hóa đơn $h$ tính đến thời điểm $T_{\text{as-of}}$ được xác định bằng hiệu số giữa tổng tiền đơn hàng sau giảm giá và lũy kế số tiền khách đã trả (thông qua thanh toán ban đầu và các phiếu thu nợ bổ sung):
 $$
-\text{RemainingDebt}(h) = \text{TotalAmount}(h) - \text{InitialPaid}(h) - \sum_{t \in \text{Receipts}, \, \text{Date}(t) \le T_{\text{as\_of}}} \text{Amount}(t)
+\text{RemainingDebt}(h) = \text{TotalAmount}(h) - \text{InitialPaid}(h) - \sum_{t \in \text{Receipts}, \text{Date}(t) \le T_{\text{as-of}}} \text{Amount}(t)
 $$
 Tuổi nợ của hóa đơn được tính bằng số ngày trôi qua kể từ ngày tạo hóa đơn:
 $$
-\text{Age}(h) = T_{\text{as\_of}} - \text{Date}(h) \quad (\text{đơn vị: ngày})
+\text{Age}(h) = T_{\text{as-of}} - \text{Date}(h) \quad (\text{đơn vị: ngày})
 $$
 Phân loại tuổi nợ vào 3 nhóm tiêu chuẩn kinh doanh:
 $$
@@ -324,14 +324,14 @@ $$
 **Tên kỹ thuật**: *Batch Shelf-Life Monitoring & First-Expired-First-Out (FEFO)*
 
 #### 1. Định nghĩa toán học
-Cho tập hợp các lô hàng còn tồn kho $\mathcal{L} = \{l_1, l_2, \dots, l_k\}$ của sản phẩm $p$ tại thời điểm $T_{\text{as\_of}}$. Mỗi lô $l_i$ có số lượng tồn $S_i > 0$ và hạn sử dụng $\text{HSD}(l_i)$.
+Cho tập hợp các lô hàng còn tồn kho $\mathcal{L} = \{l_1, l_2, \dots, l_k\}$ của sản phẩm $p$ tại thời điểm $T_{\text{as-of}}$. Mỗi lô $l_i$ có số lượng tồn $S_i > 0$ và hạn sử dụng $\text{HSD}(l_i)$.
 Lô hàng gần hết hạn nhất (First-Expired) được xác định bằng bài toán tối ưu:
 $$
-l^* = \arg\min_{l_i \in \mathcal{L}} \Big( \text{HSD}(l_i) - T_{\text{as\_of}} \Big), \quad \text{điều kiện: } S_i > 0 \land \text{HSD}(l_i) \ge T_{\text{as\_of}}
+l^* = \arg\min_{l_i \in \mathcal{L}} \Big( \text{HSD}(l_i) - T_{\text{as-of}} \Big), \quad \text{điều kiện: } S_i > 0 \land \text{HSD}(l_i) \ge T_{\text{as-of}}
 $$
-Tập hợp các sản phẩm cận hạn trong khoảng thời gian $[T_{\text{as\_of}}, T_{\text{as\_of}} + \Delta t]$:
+Tập hợp các sản phẩm cận hạn trong khoảng thời gian $[T_{\text{as-of}}, T_{\text{as-of}} + \Delta t]$:
 $$
-\mathcal{P}_{\text{expiring}} = \Big\{ p \mid \exists l \in \mathcal{L}_p, \, S(l) > 0 \land T_{\text{as\_of}} \le \text{HSD}(l) \le T_{\text{as\_of}} + \Delta t \Big\}
+\mathcal{P}_{\text{expiring}} = \Big\{ p \mid \exists l \in \mathcal{L}_p, S(l) > 0 \land T_{\text{as-of}} \le \text{HSD}(l) \le T_{\text{as-of}} + \Delta t \Big\}
 $$
 
 #### 2. Bài toán thực tế tiêu biểu
@@ -378,7 +378,7 @@ $$
 $$
 - **Tỷ trọng doanh thu thuốc kê đơn (Rx Share %)**:
 $$
-\text{RxShare}(\mathcal{T}) = \frac{\sum_{d \in \text{Sales}(\mathcal{T}), \, \text{IsRx}(d) = \text{true}} \text{Amount}(d)}{\sum_{d \in \text{Sales}(\mathcal{T})} \text{Amount}(d)} \times 100\%
+\text{RxShare}(\mathcal{T}) = \frac{\sum_{d \in \text{Sales}(\mathcal{T}), \text{IsRx}(d) = \text{true}} \text{Amount}(d)}{\sum_{d \in \text{Sales}(\mathcal{T})} \text{Amount}(d)} \times 100\%
 $$
 - **Doanh thu không cần đơn bác sĩ (OTC Revenue)**:
 $$
@@ -402,7 +402,7 @@ Phân bổ thời gian hoạt động của cửa hàng thành các ca làm vi�
 - **Ca Chiều/Tối**: $14:00 \le \text{Hour} \le 21:59$
 - **Khung giờ cao điểm**: Khung 1 giờ $h^* \in [0, 23]$ có tổng doanh thu hoặc số lượng đơn hàng cực đại:
 $$
-h^* = \arg\max_{h \in [0, 23]} \sum_{d \in \text{Sales}, \, \lfloor\text{Hour}(d)\rfloor = h} \text{Amount}(d)
+h^* = \arg\max_{h \in [0, 23]} \sum_{d \in \text{Sales}, \lfloor\text{Hour}(d)\rfloor = h} \text{Amount}(d)
 $$
 Độ hỗn loạn (Entropy) phân bố đơn hàng theo các khung giờ trong ngày:
 $$
@@ -469,8 +469,8 @@ $$
 #### 1. Định nghĩa toán học
 Cho sự kiện tăng/giảm giá của mặt hàng $p$ tại thời điểm $T_{\text{event}}$ lên mức giá mới $P_{\text{new}}$.
 Xét cửa sổ thời gian đối xứng độ dài $W$ ngày:
-- Cửa sổ trước sự kiện: $\mathcal{W}_{\text{pre}} = [T_{\text{event}} - W, \, T_{\text{event}} - 1]$
-- Cửa sổ sau sự kiện: $\mathcal{W}_{\text{post}} = [T_{\text{event}}, \, T_{\text{event}} + W - 1]$
+- Cửa sổ trước sự kiện: $\mathcal{W}_{\text{pre}} = [T_{\text{event}} - W, T_{\text{event}} - 1]$
+- Cửa sổ sau sự kiện: $\mathcal{W}_{\text{post}} = [T_{\text{event}}, T_{\text{event}} + W - 1]$
 
 Tỷ lệ thay đổi sản lượng bán ra (tính theo số viên/gói/hộp):
 $$
@@ -492,8 +492,8 @@ $$
 \text{NetLineAmount}_i = \text{LineAmount}_i - \text{Disc}_{\text{order}} \times \left( \frac{\text{LineAmount}_i}{\sum_{j} \text{LineAmount}_j} \right)
 $$
 Thuật toán phân biệt rõ ràng giữa hai khái niệm:
-- **Tiền hàng trước giảm**: $\sum \text{tien\_hang\_truoc\_giam}$
-- **Khách phải trả (Doanh thu thực thu)**: $\sum \text{tong\_tien} = \sum (\text{tien\_hang\_truoc\_giam} - \text{ck} + \text{phi\_ship})$
+- **Tiền hàng trước giảm**: $\sum \text{Tiền-hàng-trước-giảm}$
+- **Khách phải trả (Doanh thu thực thu)**: $\sum \text{Tổng-tiền} = \sum (\text{Tiền-hàng-trước-giảm} - \text{ck} + \text{Phí-ship})$
 
 ---
 
@@ -503,7 +503,7 @@ Thuật toán phân biệt rõ ràng giữa hai khái niệm:
 #### 1. Định nghĩa toán học
 Doanh số của nhân viên bán hàng $u$ trong kỳ $\mathcal{T}$:
 $$
-\text{Revenue}(u, \mathcal{T}) = \sum_{d \in \text{Sales}(\mathcal{T}), \, \text{Seller}(d) = u} \text{Amount}(d)
+\text{Revenue}(u, \mathcal{T}) = \sum_{d \in \text{Sales}(\mathcal{T}), \text{Seller}(d) = u} \text{Amount}(d)
 $$
 Nhân viên xuất sắc nhất kỳ:
 $$

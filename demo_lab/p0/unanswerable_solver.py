@@ -71,11 +71,16 @@ def solve_unanswerable(question: str, as_of_date: str, ws: Any, engine: Any) -> 
             all_cols = [c for tbl in ws.tables.values() for c in tbl.columns]
             has_group = any(k in fold(c).replace("_", "") for c in all_cols for k in ["nhomkhach", "loaikhachhang", "loaihinhkh", "hangthanhvien", "hangkhachhang"])
         if not has_group and "sales" in ws.tables:
-            group_list = [g[0] for g in ws.duckdb_conn.execute("""
-                SELECT DISTINCT LOWER(_customer_group)
-                FROM sales
-                WHERE _customer_group IS NOT NULL AND TRIM(_customer_group) != ''
-            """).fetchall()]
+            group_list = []
+            cols = [c[1] for c in ws.duckdb_conn.execute("PRAGMA table_info(sales)").fetchall()]
+            # A shop whose customer list records no group has no `_customer_group` column
+            # at all; DuckDB then fails the query instead of answering it (BinderException).
+            if any(c.lower() == "_customer_group" for c in cols):
+                group_list = [g[0] for g in ws.duckdb_conn.execute("""
+                    SELECT DISTINCT LOWER(_customer_group)
+                    FROM sales
+                    WHERE _customer_group IS NOT NULL AND TRIM(_customer_group) != ''
+                """).fetchall()]
             all_groups = " ".join(fold(g) for g in group_list)
             if re.search(r"than thiet|vip|vang|bac|kim cuong", q):
                 has_group = any(k in all_groups for k in ["than thiet", "vip", "vang", "bac", "kim cuong"])
@@ -181,8 +186,14 @@ def solve_unanswerable(question: str, as_of_date: str, ws: Any, engine: Any) -> 
                 return "unanswerable", None, CONFIDENCE, "§7 dữ liệu không có thông tin quản lý khách hàng"
 
     # 9. Subjective / qualitative attributes not tracked in SME tabular databases (Rulebook §7)
-    # Note: "bán giỏi nhất" / "nhân viên giỏi nhất" is a quantitative sales ranking (§3)
-    if re.search(r"\b(?:tay nghe|tham nien|uy tin|ngon nhat|cham chi|xinh nhat|chat luong nhat|hai long|yeu thich nhat|quy men|than thien|vui ve nhat|nhiet tinh|de thuong)\b", q) or (
+    # Note: "bán giỏi nhất" / "nhân viên giỏi nhất" is a quantitative sales ranking (§3).
+    # Note: rulebook §3 also defines "chăm chỉ nhất" (most working days) and "mặt hàng
+    # ưa chuộng nhất" (present in most orders), so those words must reach ranking_solvers
+    # instead of being withheld — killing them here cost the whole §3 family.
+    subjective_favourite = re.search(r"yeu thich nhat|ua chuong nhat", q) and not re.search(
+        r"\b(?:hang|mon|san pham|mat hang)\b", q)
+    if re.search(r"\b(?:tay nghe|tham nien|uy tin|ngon nhat|xinh nhat|chat luong nhat|hai long|quy men|than thien|vui ve nhat|nhiet tinh|de thuong)\b", q) \
+            or subjective_favourite or (
         re.search(r"\bgioi nhat\b", q) and not re.search(r"\b(?:ban|nhan vien|nv|doanh so)\b", q)
     ):
         return "unanswerable", None, CONFIDENCE, "§7 dữ liệu không có thông tin đánh giá chủ quan/tay nghề"
