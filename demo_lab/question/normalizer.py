@@ -41,7 +41,7 @@ TOKEN_MAP: dict[str, str] = {
     "cko": "cho", "jum": "giùm", "jup": "giúp", "trog": "trong", "tog": "tổng", "cog": "cộng",
     "dag": "đang", "tih": "tính", "bih": "bình", "bit": "biết", "mun": "muốn", "wan": "quán",
     "wa": "qua", "sop": "shop", "lne": "lên", "lenn": "lên", "nhug": "những", "rui": "rồi",
-    "thg": "tháng", "nguog": "ngưỡng", "thags": "tháng",
+    "thg": "tháng", "nguog": "ngưỡng", "thags": "tháng", "nayf": "này", "leen": "lên", "thangs": "tháng", "xuaats": "xuất", "its": "ít", "nhìu": "nhiều",
     "gaanf": "gần", "hangf": "hàng", "tuafn": "tuần", "khoog": "không", "cuwar": "của",
     # domain abbreviations
     "sp": "sản phẩm", "ncc": "nhà cung cấp", "nv": "nhân viên", "kh": "khách hàng",

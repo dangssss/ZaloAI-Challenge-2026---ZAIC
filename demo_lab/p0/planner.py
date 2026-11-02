@@ -177,6 +177,7 @@ class LabPlanner:
             from demo_lab.p0.stock_value_solver import solve_stock_value
             from demo_lab.p0.unit_solvers import solve_unit_quantity, solve_product_quantity
             from demo_lab.p0.category_revenue_solver import solve_category_revenue
+            from demo_lab.p0.product_solvers import solve_specific_product
             from demo_lab.p0.customer_solvers import (
                 solve_customer_threshold, solve_product_threshold,
                 solve_customer_group_revenue, solve_customer_debt_changes,
@@ -191,7 +192,9 @@ class LabPlanner:
             from demo_lab.p0.view_solvers import solve
 
             from demo_lab.p0.shift_solvers import solve_shift
-            from demo_lab.p0.order_solvers import solve_order_threshold
+            from demo_lab.p0.order_solvers import solve_order_threshold, solve_day_count, solve_aov
+            from demo_lab.p0.category_revenue_solver import solve_category_revenue
+            from demo_lab.p0.product_solvers import solve_specific_product
 
             unans = solve_unanswerable(question, as_of_date, ws, self.temporal_engine)
             if unans:
@@ -213,9 +216,25 @@ class LabPlanner:
             if shift:
                 return self.planner._enforce_type_guard(*shift, shift[0], ws, question)
 
+            day_cnt = solve_day_count(question, as_of_date, ws, self.temporal_engine)
+            if day_cnt:
+                return self.planner._enforce_type_guard(*day_cnt, "number", ws, question)
+
+            cat_rev = solve_category_revenue(question, as_of_date, ws, self.temporal_engine)
+            if cat_rev:
+                return self.planner._enforce_type_guard(*cat_rev, "number", ws, question)
+
+            prod_sol = solve_specific_product(question, as_of_date, ws, self.temporal_engine)
+            if prod_sol:
+                return self.planner._enforce_type_guard(*prod_sol, "number", ws, question)
+
             ot = solve_order_threshold(question, as_of_date, ws, self.temporal_engine)
             if ot:
                 return self.planner._enforce_type_guard(*ot, "number", ws, question)
+
+            aov = solve_aov(question, as_of_date, ws, self.temporal_engine)
+            if aov:
+                return self.planner._enforce_type_guard(*aov, "number", ws, question)
 
             shared = solve_shares(question, as_of_date, ws, self.temporal_engine)
             if shared:

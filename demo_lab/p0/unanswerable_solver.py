@@ -160,4 +160,45 @@ def solve_unanswerable(question: str, as_of_date: str, ws: Any, engine: Any) -> 
         if not has_pm:
             return "unanswerable", None, CONFIDENCE, "§7 dữ liệu không có thông tin phương thức thanh toán"
 
+    # 8. Customer metrics in shops without customer tracking (Rulebook §7)
+    if re.search(r"\b(?:khach|khach hang|nguoi mua|ai la khach)\b", q):
+        is_cust_q = any(k in q for k in ["bao nhieu khach", "may khach", "bn khach", "so khach", "so nguoi", "ai la khach", "khach nao", "khach hang nao", "ti le khach", "ty le khach", "nhieu lan nhat"])
+        if is_cust_q:
+            has_cust = any("khach" in fold(tbl) for tbl in ws.tables if tbl != "sales")
+            if not has_cust and "sales" in ws.tables:
+                anon = "('lẻ', 'le', 'khách lẻ', 'khach le', 'khach_le', 'khách vãng lai', 'khach vang lai', 'khach_vang_lai', 'kl', 'vl', 'nan', 'none', 'null', 'khách', 'khach', '')"
+                cust_cnt = ws.duckdb_conn.execute(f"""
+                    SELECT COUNT(DISTINCT _customer)
+                    FROM sales
+                    WHERE _customer IS NOT NULL AND TRIM(_customer) != ''
+                      AND LOWER(TRIM(_customer)) NOT IN {anon}
+                      AND LOWER(_customer) NOT LIKE '%khách lẻ%'
+                      AND LOWER(_customer) NOT LIKE '%khach le%'
+                      AND LOWER(_customer) NOT LIKE '%vang lai%'
+                """).fetchone()[0] or 0
+                has_cust = (cust_cnt > 0)
+            if not has_cust:
+                return "unanswerable", None, CONFIDENCE, "§7 dữ liệu không có thông tin quản lý khách hàng"
+
+    # 9. Subjective / qualitative attributes not tracked in SME tabular databases (Rulebook §7)
+    # Note: "bán giỏi nhất" / "nhân viên giỏi nhất" is a quantitative sales ranking (§3)
+    if re.search(r"\b(?:tay nghe|tham nien|uy tin|ngon nhat|cham chi|xinh nhat|chat luong nhat|hai long|yeu thich nhat)\b", q) or (
+        re.search(r"\bgioi nhat\b", q) and not re.search(r"\b(?:ban|nhan vien|nv|doanh so)\b", q)
+    ):
+        return "unanswerable", None, CONFIDENCE, "§7 dữ liệu không có thông tin đánh giá chủ quan/tay nghề"
+
+    # 10. Purchase / Import in shops without purchase / import tracking (Rulebook §7)
+    if re.search(r"\b(?:nhap|mua vao|gia nhap|nhap hang|phieu nhap|nhap kho)\b", q):
+        has_imports = any(
+            any(k in fold(tbl).replace("_", "") for k in ["nhaphang", "phieunhap", "nhapkho", "muahang", "hoadonnhap"])
+            for tbl in ws.tables
+        )
+        if not has_imports and "sales" in ws.tables:
+            cols = [c[1] for c in ws.duckdb_conn.execute("PRAGMA table_info(sales)").fetchall()]
+            if "_cost" in cols:
+                val = ws.duckdb_conn.execute("SELECT SUM(_cost) FROM sales WHERE _cost > 0").fetchone()[0]
+                has_imports = val is not None and val > 0
+        if not has_imports:
+            return "unanswerable", None, CONFIDENCE, "§7 dữ liệu không có thông tin nhập hàng"
+
     return None

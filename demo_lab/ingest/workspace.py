@@ -63,6 +63,22 @@ def _unprotect(frame: pd.DataFrame) -> None:
 class LabWorkspace(BusinessWorkspace):
     """BusinessWorkspace that keeps rows whose text merely starts with Tổng / Cộng / Total."""
 
+    def _standardize_sales_table(self, df: pd.DataFrame) -> None:
+        df = df.copy()
+        has_id = any(c in df.columns for c in ["don_so", "ma_don", "ma_hoa_don", "so_hd", "so_chung_tu", "madonhang", "mahoadon", "ma_don_hang", "ma_donhang", "ma_hd", "so_hoa_don", "ma_phieu", "so_phieu", "ma_bill", "so_phieu_thu", "hd", "stt", "id"])
+        if not has_id:
+            for alt in ["ma_gd", "magd", "ma_giao_dich", "magiaodich", "so_gd", "sogiaodich", "so_ct", "sochungtu", "ma_ct", "machungtu", "order_code", "order_number", "order_no", "bill_id", "bill_code"]:
+                if alt in df.columns:
+                    df["ma_don"] = df[alt]
+                    break
+        has_base = any(c in df.columns for c in ["sl_dv_co_ban", "slquydoi", "quy_ra_dv_le", "quy_doi"])
+        if not has_base:
+            for alt_base in ["so_luong_quy_doi", "so_luong_qd", "sl_quy_doi", "slqd", "soluongquydoi"]:
+                if alt_base in df.columns:
+                    df["sl_dv_co_ban"] = df[alt_base]
+                    break
+        super()._standardize_sales_table(df)
+
     def _process_and_register(self, tbl_name: str, df: pd.DataFrame, sales_dfs: list) -> None:
         df = df.copy()
         rows = _data_rows(df)
