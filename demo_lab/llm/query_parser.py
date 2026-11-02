@@ -147,6 +147,7 @@ def system_prompt() -> str:
         "câu không nói ngày tăng giá thì ghi giá mới vào params new_price, không tự đặt ngày.",
         "Câu hỏi hai số trong một câu (nợ thêm và trả được bao nhiêu): operation list_values, measures theo đúng thứ tự hỏi.",
         "Giá trị hàng tồn kho theo giá vốn: metric stock_value (expiring_stock_value chỉ cho lô sắp hết hạn).",
+        "Lãi ròng, lợi nhuận ròng, 'trừ hết chi phí': metric net_profit; lãi gộp: gross_profit.",
         "So Tết năm nay với Tết năm trước (hoặc hai dịp có ngày khác nhau): compare explicit_period với period text "
         "chép từ câu ('Tết năm trước'), không dùng same_period_last_year.",
         "Chỉ trả unanswerable khi lược đồ không có bảng, cột hay metric nào chứa thông tin cần; có thì phải dùng.",

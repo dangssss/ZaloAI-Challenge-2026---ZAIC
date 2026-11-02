@@ -7,6 +7,7 @@ not executed. Anything not implemented abstains instead of guessing.
 
 from __future__ import annotations
 
+import re
 from datetime import date, timedelta
 from dataclasses import replace
 from decimal import ROUND_HALF_UP, Decimal
@@ -48,7 +49,7 @@ def not_answerable(reason: str) -> Optional[str]:
     if reason in UNANSWERABLE_REASONS:
         return UNANSWERABLE_REASONS[reason]
     return UNANSWERABLE_REASONS["not_recorded"] if reason.endswith("_not_recorded") else None
-MONEY_MEASURES = {"revenue", "avg_order_value", "gross_profit", "purchase_amount", "avg_import_price"}
+MONEY_MEASURES = {"revenue", "avg_order_value", "gross_profit", "net_profit", "purchase_amount", "avg_import_price"}
 PERCENT_MEASURES = {"cancel_rate"}
 GROUP_COLUMNS = {"day": "day", "hour": "hour", "month": "month", "weekday": "weekday",
                  "product": "product_key", "category": "category",
@@ -113,6 +114,30 @@ def _sales_by_group(measure: str, rows: pd.DataFrame, keys: pd.Series) -> pd.Ser
         profit = rows["amount"] - rows["qty"] * rows["cost"].fillna(0.0)
         return profit[valid].groupby(keys[valid]).sum()
     raise PlanError(f"measure_{measure}_unsupported")
+
+
+EXPENSE_TABLE = re.compile(r"chi\s*phi|chiphi|expense")
+EXPENSE_AMOUNT = ("so_tien", "amount", "thanh_tien", "so_tien_chi", "tien")
+EXPENSE_DATE = ("ngay_chi", "ngay", "date", "thoi_gian", "ngay_ghi")
+
+
+def expenses(ws: Any, period: Period) -> float:
+    """Sum of the shop's expense ledger in the period (§5 "sổ chi phí"); §7 when there is none."""
+    for name, table in getattr(ws, "tables", {}).items():
+        if not EXPENSE_TABLE.search(fold(name.replace("_", " "))):
+            continue
+        amount = next((c for c in EXPENSE_AMOUNT if c in table.columns), None)
+        day = next((c for c in EXPENSE_DATE if c in table.columns), None)
+        if amount is None or day is None:
+            continue
+        text = table[day].astype(str).str[:10]
+        parsed = pd.to_datetime(text, errors="coerce", format="%Y-%m-%d")  # ISO first: dayfirst reads 2025-01-05 as May
+        if parsed.isna().mean() > 0.5:
+            parsed = pd.to_datetime(text, errors="coerce", dayfirst=True)
+        days = parsed.dt.strftime("%Y-%m-%d")
+        inside = (days >= period.start) & (days <= period.end)
+        return float(pd.to_numeric(table.loc[inside, amount], errors="coerce").fillna(0.0).sum())
+    raise PlanError("expenses_not_recorded")
 
 
 def _sales_value(measure: str, rows: pd.DataFrame) -> Optional[float]:
@@ -193,6 +218,12 @@ class PlanExecutor:
         if period is None:
             raise PlanError("period_missing")
         check_coverage(self.context, period)
+        if measure == "net_profit":
+            # §5: gross profit of the period minus every line of the expense ledger in it.
+            if filters:
+                raise PlanError("net_profit_filters_unsupported")
+            gross = self.value("gross_profit", period, filters, plan) or 0.0
+            return _finish(measure, gross - expenses(self.ws, period))
         if measure in PURCHASE_MEASURES:
             rows = _purchase_rows(self.context, period, filters, plan)
             by_line = any(item.field == "product" for item in filters)

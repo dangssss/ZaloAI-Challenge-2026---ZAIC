@@ -22,7 +22,7 @@ from typing import Any, Optional
 from app.planner import SemanticPlanner, detect_expected_type
 from app.temporal import TemporalEngine
 from demo_lab.engine.plan_context import UNRESOLVED_START, build_sales_context, product_key, resolve_period
-from demo_lab.p0.intent import contradiction
+from demo_lab.p0.intent import EXPIRY_WORDS, contradiction
 from demo_lab.question.normalizer import fold_tokens
 
 # What a "which ..." question asks for, on folded words; first match wins.
@@ -123,6 +123,8 @@ class LabPlanner:
         why = contradiction(question, answer_type, reason)
         if not why and answer_type == "string" and self._wrong_kind(question, value, ws):
             why = "wrong_kind"
+        if not why and answer_type == "date" and self._date_outside(question, as_of_date, value):
+            why = "date_outside_period"
         if why:  # the branch answered another question than the one asked (p0/intent.py)
             return "abstain", None, 0.0, f"intent {why}: {reason}"
         return answer_type, value, confidence, reason
@@ -148,6 +150,22 @@ class LabPlanner:
         if not names.get(asked) or answer in names[asked]:
             return False
         return any(answer in known for kind, known in names.items() if kind != asked)
+
+    def _date_outside(self, question: str, as_of_date: str, value: Any) -> bool:
+        """A day or month answer outside the window the question names ("ngày nào cao nhất tháng 6 2025" -> 2026-06-07).
+
+        Expiry questions are left alone: a lot's expiry date lies after the window by nature.
+        On train no date answer falls outside its window.
+        """
+        if EXPIRY_WORDS.search(" ".join(fold_tokens(question))):
+            return False
+        try:
+            period = resolve_period(self.temporal_engine, question, as_of_date)
+        except Exception:
+            return False
+        answer = str(value)
+        start, end = (period.start[:7], period.end[:7]) if len(answer) == 7 else (period.start, period.end)
+        return not start <= answer <= end
 
     def _open_period(self, question: str, as_of_date: str) -> bool:
         """app.planner read everything up to the as-of date where the question names a window.

@@ -68,7 +68,9 @@ def main() -> None:
     rows = read_jsonl(run / "trace.jsonl")
     questions = {q["id"]: q for q in read_jsonl(TRAIN_DIR / "questions.jsonl")}
 
-    pipeline = build_pipeline(policy="llm_first", model=load_model())
+    # The base model samples the rescues: the default adapter learned these train questions,
+    # so its "rescues" would be recall, not specs the base model can be taught to find.
+    pipeline = build_pipeline(policy="llm_first", model=load_model(lora_path=None))
     rescuer = Rescuer(pipeline.parser, str(TRAIN_DIR / "calendar.csv"), TRAIN_DIR / "data", options.candidates)
 
     def example(row: dict, source: str, messages: list, spec: dict) -> dict:

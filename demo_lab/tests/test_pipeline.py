@@ -495,6 +495,28 @@ class IntentTests(unittest.TestCase):
         self.assertFalse(planner._wrong_kind("Ai là nhân viên bán giỏi nhất tháng 7?", "Lan", ws))
         self.assertFalse(planner._wrong_kind("Món nào bán chạy nhất tháng 7?", "Mì Hảo Hảo", ws))
 
+    def test_expenses_sum_the_ledger_inside_the_period_and_need_a_ledger(self):
+        from types import SimpleNamespace
+        import pandas as pd
+        from demo_lab.engine.plan_context import Period, PlanError
+        from demo_lab.engine.plan_executor import expenses, not_answerable
+        ledger = pd.DataFrame({"ngay_chi": ["2025-01-01", "2025-01-05", "2025-02-01"], "so_tien": [100.0, 50.0, 7.0]})
+        ws = SimpleNamespace(tables={"sotay_chiphi": ledger})
+        self.assertEqual(expenses(ws, Period("2025-01-01", "2025-01-31")), 150.0)
+        with self.assertRaises(PlanError) as error:
+            expenses(SimpleNamespace(tables={"sales": ledger}), Period("2025-01-01", "2025-01-31"))
+        self.assertIsNotNone(not_answerable(error.exception.reason))
+
+    def test_a_date_answer_outside_the_asked_window_is_withheld(self):
+        from app.temporal import TemporalEngine
+        from demo_lab.p0.planner import LabPlanner
+        from demo_lab.paths import TRAIN_DIR
+        planner = LabPlanner(TemporalEngine(str(TRAIN_DIR / "calendar.csv")))
+        question = "doanh thu ngày nào cao nhất tháng 6 2025?"
+        self.assertTrue(planner._date_outside(question, "2026-05-25", "2026-06-07"))
+        self.assertFalse(planner._date_outside(question, "2026-05-25", "2025-06-07"))
+        self.assertFalse(planner._date_outside("lô gần hết hạn nhất tháng 6/2025 có hạn dùng ngày nào", "2026-05-25", "2029-04-20"))
+
     def test_a_named_window_the_planner_read_as_all_data_is_withheld(self):
         from app.temporal import TemporalEngine
         from demo_lab.p0.planner import LabPlanner
