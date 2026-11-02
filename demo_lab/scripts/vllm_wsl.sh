@@ -28,7 +28,12 @@ case "${1:-serve}" in
   serve)
     ADAPTER="${2:-$REPO/demo_lab/checkpoints/finetune-20261101T085548Z}"
     WIN_HOME="$(wslpath "$(cmd.exe /c 'echo %USERPROFILE%' 2>/dev/null | tr -d '\r')")"
-    export HF_HUB_CACHE="${HF_HUB_CACHE:-$WIN_HOME/.cache/huggingface/hub}" HF_HUB_OFFLINE=1
+    # Weights read from the Windows drive (9P) can stall for many minutes; a copy in WSL loads in ~1 min.
+    LOCAL_CACHE="$HOME/hf-cache"
+    if [ ! -d "$LOCAL_CACHE/models--Qwen--Qwen3-4B-Instruct-2507" ]; then
+      mkdir -p "$LOCAL_CACHE" && cp -r "$WIN_HOME/.cache/huggingface/hub/models--Qwen--Qwen3-4B-Instruct-2507" "$LOCAL_CACHE/"
+    fi
+    export HF_HUB_CACHE="${HF_HUB_CACHE:-$LOCAL_CACHE}" HF_HUB_OFFLINE=1
     export CC="$ENV/cc/cc" TRITON_LIBCUDA_PATH=/usr/lib/wsl/lib
     # FlashInfer's sampler JIT-compiles with nvcc, which WSL lacks; greedy decoding does not need it.
     export VLLM_USE_FLASHINFER_SAMPLER=0

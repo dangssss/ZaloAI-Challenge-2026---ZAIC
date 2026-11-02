@@ -15,6 +15,7 @@ LOG="${1:?log dir}"
 mkdir -p "$LOG"
 cd "$(dirname "$0")/../.."
 export PYTHONIOENCODING=utf-8 HF_HUB_OFFLINE=1 PYTHONPATH=.
+export MSYS_NO_PATHCONV=1  # Git Bash would turn /mnt/b/... into C:/Program Files/Git/mnt/b/... for wsl.exe
 PY=.venv/Scripts/python.exe
 URL=http://localhost:8000/v1
 TIMES="$LOG/times.tsv"
@@ -41,7 +42,7 @@ serve() {  # serve [adapter dir]: start vLLM in WSL and wait until it answers
   done
   return 1
 }
-stop() { wsl.exe -d Ubuntu -- bash -c "pkill -f 'vllm serve'; true"; sleep 5; }
+stop() { wsl.exe -d Ubuntu -- bash -c "pkill -9 -f '[E]ngineCore'; pkill -f '[v]llm serve'; true"; sleep 5; }
 held_out() {  # held_out <split> [extra args]
   local split="$1"; shift
   $PY demo_lab/scripts/run_pipeline.py --split "$split" --policy router --backend vllm_api --vllm-url "$URL" --workers 8 "$@"
@@ -56,7 +57,7 @@ shops = sorted(p.name for p in (TRAIN_DIR / 'data').iterdir() if p.is_dir())
 for shop in shops:
     build_sales_context(load_lab_workspace(shop, TRAIN_DIR / 'data'))
 print(len(shops), 'shops')"
-step 02_vllm_current serve
+step 02_vllm_current serve || { echo "vLLM did not start: $LOG/vllm_serve.log"; exit 1; }
 step 03_internal_test_committed held_out internal_test
 cp demo_lab/resources/p0_trust.json "$LOG/p0_trust_kept.json"
 step 04_p0_train_trust $PY demo_lab/scripts/p0_records.py --split train
@@ -70,7 +71,7 @@ DATA=$(newest "finetune-*")/data.jsonl
 step 08_lora .cache/venv-train/Scripts/python.exe demo_lab/scripts/train_unsloth_lora.py --dataset "$DATA" --max-seq-len 6912
 ADAPTER=$(ls -td demo_lab/checkpoints/finetune-* | head -1)
 echo "$ADAPTER" > "$LOG/adapter.txt"
-step 09_vllm_new_adapter serve "${WSL_REPO:-/mnt/b/THIZALO_ZAIC}/$ADAPTER"
+step 09_vllm_new_adapter serve "${WSL_REPO:-/mnt/b/THIZALO_ZAIC}/$ADAPTER" || { echo "vLLM did not start"; exit 1; }
 step 10_internal_test_relearned held_out internal_test --lora-path "$ADAPTER"
 cp "$LOG/p0_trust_kept.json" demo_lab/resources/p0_trust.json
 step 11_internal_test_kept_p0_table held_out internal_test --lora-path "$ADAPTER"
