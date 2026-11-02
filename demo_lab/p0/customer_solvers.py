@@ -234,30 +234,38 @@ def solve_product_threshold(question: str, as_of_date: str, ws: Any, engine: Any
     if not re.search(r"\b(?:mat hang|san pham|sp|mon)\b", q):
         return None
 
-    m = re.search(r"(?:co mat (?:o|trong)\s*(?:>=|tu|it nhat|≥)?\s*|it nhat\s+|>=?\s*|≥\s*)(\d+)\s*(?:don|bill|hoa don)", q)
+    m = re.search(
+        r"(?:co mat|xuat hien|duoc mua|dc mua|ban ra)?\s*(?:o|trong)?\s*(?:tu|it nhat|>=?|≥)?\s*(\d+)\s*(?:don|bill|hoa don)\s*(?:khac nhau)?\s*(?:tro len)?",
+        q
+    )
     if not m:
         return None
 
     k_val = int(m.group(1))
 
-    if not any(k in q for k in ["dem so", "bao nhieu", "may", "bn", "so mat hang", "so sp"]):
+    if not any(k in q for k in ["dem so", "bao nhieu", "may", "bn", "so mat hang", "so sp", "so san pham"]):
         return None
 
     try:
         period = resolve_period(engine, question, as_of_date)
         query = f"""
-        SELECT COUNT(*) FROM (
-            SELECT _product
-            FROM sales
-            WHERE CAST(_order_date AS DATE) >= '{period.start}'
-              AND CAST(_order_date AS DATE) <= '{period.end}'
-              AND _is_valid_order = true
-              AND _product IS NOT NULL AND TRIM(_product) != ''
-            GROUP BY _product
-            HAVING COUNT(DISTINCT _order_id) >= {k_val}
-        )
+        SELECT _order_id, _product, _category
+        FROM sales
+        WHERE CAST(_order_date AS DATE) >= '{period.start}'
+          AND CAST(_order_date AS DATE) <= '{period.end}'
+          AND _is_valid_order = true
+          AND _product IS NOT NULL AND TRIM(_product) != ''
         """
-        cnt = ws.duckdb_conn.execute(query).fetchone()[0] or 0
+        rows = ws.duckdb_conn.execute(query).fetchall()
+        from collections import defaultdict
+        prod_orders = defaultdict(set)
+        for oid, prod_name, cat in rows:
+            p_f = fold(prod_name or "")
+            c_f = fold(cat or "")
+            if any(k in p_f or k in c_f for k in ["phi dich vu", "phi phuc vu", "phu phi", "dich vu"]):
+                continue
+            prod_orders[p_f].add(oid)
+        cnt = sum(1 for prod_name, oids in prod_orders.items() if len(oids) >= k_val)
         return "number", int(cnt), CONFIDENCE, f"§1/§2 số sản phẩm có mặt trong ít nhất {k_val} đơn"
     except Exception:
         return None

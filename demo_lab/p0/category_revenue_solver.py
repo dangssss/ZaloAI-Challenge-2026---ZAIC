@@ -25,7 +25,7 @@ def solve_category_revenue(question: str, as_of_date: str, ws: Any, engine: Any)
     q = _q(question)
     
     # Must ask for revenue of a category / group
-    if not (re.search(r"doanh thu|dthu|tien ban|thu duoc", q) and re.search(r"nhom hang|danh muc|loai hang|nhom san pham", q)):
+    if not (re.search(r"doanh thu|dthu|tien ban|thu duoc|thu dc|tong cong bao nhieu tien", q) and re.search(r"nhom hang|danh muc|loai hang|nhom san pham|nhom", q)):
         return None
 
     # Don't hijack percentage share questions
@@ -33,20 +33,21 @@ def solve_category_revenue(question: str, as_of_date: str, ws: Any, engine: Any)
         return None
 
     # Extract target category phrase
-    m = re.search(r"(?:nhom hang|danh muc|loai hang|nhom san pham)\s+([a-z0-9\s]+?)(?:\s+thang|\s+nam|\s+tu|\s+den|\s+la|\s+bn|\s+bao nhieu|$)", q)
-    if not m:
-        return None
-
-    target_cat = m.group(1).strip()
-    if len(target_cat) < 2:
-        return None
+    m = re.search(r"(?:nhom hang|danh muc|loai hang|nhom san pham|nhom|cac mat hang nhom)\s+([a-z0-9\s]+?)(?:\s+thang|\s+nam|\s+tu|\s+den|\s+la|\s+bn|\s+bao nhieu|\s+thu dc|\s+thu duoc|\s+mang ve|\s+mang lai|\s+dat|$)", q)
+    target_cat = m.group(1).strip() if m else ""
 
     try:
         period = resolve_period(engine, question, as_of_date)
         cats = ws.duckdb_conn.execute("SELECT DISTINCT _category FROM sales WHERE _category IS NOT NULL AND _category != ''").fetchall()
+        sorted_cats = sorted(cats, key=lambda x: -len(str(x[0])))
         matched = None
-        for (c,) in cats:
-            if fold(str(c)).strip() == target_cat:
+        for (c,) in sorted_cats:
+            if not c:
+                continue
+            c_fold = fold(str(c)).strip()
+            if not c_fold:
+                continue
+            if (target_cat and c_fold == target_cat) or re.search(r"\b" + re.escape(c_fold) + r"\b", q):
                 matched = c
                 break
 

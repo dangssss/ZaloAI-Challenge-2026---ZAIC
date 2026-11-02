@@ -33,7 +33,7 @@ def _q(text: str) -> str:
 def solve_order_threshold(question: str, as_of_date: str, ws: Any, engine: Any) -> Optional[Result]:
     """Solve order count with monetary threshold (e.g. tiền hàng đạt >= 41.000, doanh thu >= 55.000)."""
     q = _q(question)
-    if not re.search(r"\b(?:so don|bao nhieu don|may don|bn don)\b", q):
+    if not re.search(r"\b(?:so don|so bill|bao nhieu don|bao nhieu bill|may don|may bill|bn don|bn bill)\b", q):
         return None
 
     # Must ask for monetary threshold on order
@@ -109,5 +109,90 @@ def solve_order_count(question: str, as_of_date: str, ws: Any, engine: Any) -> O
         """
         val = ws.duckdb_conn.execute(query).fetchone()[0] or 0
         return "number", int(val), CONFIDENCE, f"§1/§2 số lượng {'đơn hủy' if is_cancel else 'đơn hàng'}"
+    except Exception:
+        return None
+
+
+def solve_day_count(question: str, as_of_date: str, ws: Any, engine: Any) -> Optional[Result]:
+    """Solve day count meeting a monetary revenue threshold (e.g. có bao nhiêu ngày đạt dthu >= 12.000.000)."""
+    q = _q(question)
+    if not re.search(r"\b(?:bao nhieu ngay|may ngay|nhieu ngay|so ngay|bn ngay)\b", q):
+        return None
+    if not re.search(r"\b(?:dat|dthu|doanh thu|tien hang|thu duoc)\b", q):
+        return None
+
+    m_money = re.search(r"(?:dat|>=|≥|tu)\s*(?:dthu\s*(?:tu|>=|≥)?\s*)?(\d+(?:[\.,]\d+)*)\s*(?:dong|d|trieu|tr)?", q)
+    if not m_money:
+        m_money = re.search(r"(\d{1,3}(?:[\.,]\d{3})+)\s*(?:dong|d)?", q)
+    if not m_money:
+        return None
+
+    raw_num = m_money.group(1).replace(".", "").replace(",", "")
+    try:
+        threshold = float(raw_num)
+        if "trieu" in q or "tr" in q:
+            if threshold < 1000:
+                threshold *= 1000000
+    except ValueError:
+        return None
+
+    if threshold < 100000:
+        return None
+
+    try:
+        period = resolve_period(engine, question, as_of_date)
+        if "sales" not in ws.tables:
+            return None
+        query = f"""
+        SELECT COUNT(*) FROM (
+            SELECT CAST(_order_date AS DATE) as d, SUM(_amount) as day_rev
+            FROM sales
+            WHERE CAST(_order_date AS DATE) >= '{period.start}' AND CAST(_order_date AS DATE) <= '{period.end}'
+              AND _is_valid_order = true
+            GROUP BY CAST(_order_date AS DATE)
+            HAVING day_rev >= {threshold}
+        )
+        """
+        cnt = ws.duckdb_conn.execute(query).fetchone()[0] or 0
+        return "number", int(cnt), CONFIDENCE, f"§1/§2 số ngày đạt doanh thu >= {int(threshold)}"
+    except Exception:
+        return None
+
+
+def solve_aov(question: str, as_of_date: str, ws: Any, engine: Any) -> Optional[Result]:
+    """Solve average order value (AOV - giá trị trung bình 1 đơn trong kỳ)."""
+    q = _q(question)
+    if not (any(k in q for k in ["trung binh moi don", "trung binh 1 don", "trung binh mot don", "tb moi don", "tb 1 don", "tb mot don", "gia tri trung binh mot don", "gia tri tb mot don", "binh quan mot don", "binh quan 1 don", "binh quan moi order", "dthu binh quan moi don"]) or
+            (any(k in q for k in ["trung binh", "binh quan"]) and any(k in q for k in ["moi don", "mot don", "1 don", "moi order", "mot order"]))):
+        return None
+
+    if "sales" not in ws.tables:
+        return None
+
+    try:
+        period = resolve_period(engine, question, as_of_date)
+        grp_filter = ""
+        cols = [c[1] for c in ws.duckdb_conn.execute("PRAGMA table_info(sales)").fetchall()]
+        if "_customer_group" in cols:
+            if any(k in q for k in ["than thiet", "khach than thiet", "nhom than thiet"]):
+                grp_filter = "AND LOWER(_customer_group) LIKE '%thiet%'"
+            elif any(k in q for k in ["khach si", "nhom si", "ban si"]):
+                grp_filter = "AND LOWER(_customer_group) LIKE '%si%'"
+            elif any(k in q for k in ["khach le", "nhom le"]):
+                grp_filter = "AND (LOWER(_customer_group) LIKE '%le%' OR _customer_group = 'lẻ')"
+
+        query = f"""
+        SELECT SUM(_amount), COUNT(DISTINCT _order_id)
+        FROM sales
+        WHERE CAST(_order_date AS DATE) >= '{period.start}' AND CAST(_order_date AS DATE) <= '{period.end}'
+          AND _is_valid_order = true {grp_filter}
+        """
+        row = ws.duckdb_conn.execute(query).fetchone()
+        tot_rev = row[0] or 0.0
+        tot_ord = row[1] or 0
+        if tot_ord == 0:
+            return None
+        aov = round(tot_rev / tot_ord)
+        return "number", int(aov), CONFIDENCE, "§1/§2 giá trị trung bình một đơn hàng"
     except Exception:
         return None

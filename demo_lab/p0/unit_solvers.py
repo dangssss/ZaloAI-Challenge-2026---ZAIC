@@ -33,13 +33,14 @@ UNITS_MAP = {
     "can": ("can", "can"),
     "thung": ("thùng", "thung"),
     "cuc": ("cục", "cuc"),
+    "cai": ("cái", "cai"),
 }
 
 AGGREGATE_UNIT_PATTERN = re.compile(
     r"cong moi (?:mon|mat hang|hang|san pham) tinh theo|"
-    r"tinh theo (?:lon|ly|noi|chai|hop|goi|bat|dia|to|chen|coc|bich|can|thung|cuc)|"
-    r"(?:tuan trc|tuan truoc|hom qua|bua qua|hqua|hom nay|thang nay|thang trc|thang truoc)\s+(?:cua hang\s+)?(?:tong cong\s+)?ban (?:duoc|dc|ra)\s+(?:tong cong\s+)?(?:may|bao nhieu|bn|bnhiu)\s+(?:lon|ly|noi|chai|hop|goi|bat|dia|to|chen|coc|bich|can|thung|cuc)|"
-    r"so (?:lon|ly|noi|chai|hop|goi|bat|dia|to|chen|coc|bich|can|thung|cuc)\s+ban (?:duoc|dc)\s+(?:hom qua|bua qua|hqua|tuan trc|tuan truoc|thang nay)",
+    r"tinh theo (?:lon|ly|noi|chai|hop|goi|bat|dia|to|chen|coc|bich|can|thung|cuc|cai)|"
+    r"(?:tuan nay|tuan trc|tuan truoc|hom qua|bua qua|hqua|hom nay|thang nay|thang trc|thang truoc)\s+(?:cua hang\s+)?(?:tong cong\s+)?ban (?:duoc|dc|ra)\s+(?:tong cong\s+)?(?:may|bao nhieu|bn|bnhiu)\s+(?:lon|ly|noi|chai|hop|goi|bat|dia|to|chen|coc|bich|can|thung|cuc|cai)|"
+    r"so (?:lon|ly|noi|chai|hop|goi|bat|dia|to|chen|coc|bich|can|thung|cuc|cai)\s+ban (?:duoc|dc)\s+(?:hom qua|bua qua|hqua|tuan nay|tuan trc|tuan truoc|thang nay)",
 )
 
 
@@ -176,7 +177,7 @@ def solve_product_quantity(question: str, as_of_date: str, ws: Any, engine: Any)
         WHERE CAST(_order_date AS DATE) >= '{period.start}' 
           AND CAST(_order_date AS DATE) <= '{period.end}' 
           AND _is_valid_order = true 
-          AND _product = '{safe_p}'
+          AND LOWER(TRIM(_product)) = LOWER(TRIM('{safe_p}'))
         """
         val = ws.duckdb_conn.execute(query).fetchone()[0]
         if val is None:
