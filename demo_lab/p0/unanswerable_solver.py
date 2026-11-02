@@ -7,6 +7,8 @@ Rulebook §7 & §9:
 - Sales Channels in shops with no sales channel column -> unanswerable
 - Return / cancellation reasons in shops without return reason logs -> unanswerable
 - Debt / outstanding balance in shops with no credit / debt records -> unanswerable
+- Gross / net profit in shops without cost tracking -> unanswerable
+- Payment methods in shops without payment tracking -> unanswerable
 """
 
 from __future__ import annotations
@@ -50,9 +52,12 @@ def solve_unanswerable(question: str, as_of_date: str, ws: Any, engine: Any) -> 
     # 1. Expiry / Lots
     if re.search(r"\b(?:het han|han dung|lo hang|lo thuoc|con han|qua han|hsd)\b", q):
         has_expiry = any(
-            any(k in fold(tbl) for k in ["lohang", "so_lo", "thekho", "han_dung"])
+            any(k in fold(tbl) or k in fold(tbl).replace("_", "") for k in ["lohang", "so_lo", "thekho", "han_dung", "lo_hang", "the_kho"])
             for tbl in ws.tables
         )
+        if not has_expiry:
+            all_cols = [c for tbl in ws.tables.values() for c in tbl.columns]
+            has_expiry = any(k in fold(c).replace("_", "") for c in all_cols for k in ["malo", "handung", "hansudung", "solo", "ngayhethan"])
         if not has_expiry and "sales" in ws.tables:
             cols = [c[1] for c in ws.duckdb_conn.execute("PRAGMA table_info(sales)").fetchall()]
             has_expiry = any(k in cols for k in ["_expiry", "han_dung", "ngay_het_han", "so_lo"])
@@ -60,8 +65,11 @@ def solve_unanswerable(question: str, as_of_date: str, ws: Any, engine: Any) -> 
             return "unanswerable", None, CONFIDENCE, "§7 dữ liệu không có thông tin hạn dùng/lô hàng"
 
     # 2. Customer groups / loyalty tiers
-    if re.search(r"\b(?:nhom than thiet|nhom khach|khach nhom|hang khach hang|hang thanh vien|khach vip)\b", q):
+    if re.search(r"\b(?:nhom than thiet|nhom khach|khach nhom|hang khach hang|hang thanh vien|khach vip|nhom si|khach si)\b", q):
         has_group = any("nhom_khach" in fold(tbl) or "nhomkhach" in fold(tbl) for tbl in ws.tables)
+        if not has_group:
+            all_cols = [c for tbl in ws.tables.values() for c in tbl.columns]
+            has_group = any(k in fold(c).replace("_", "") for c in all_cols for k in ["nhomkhach", "loaikhachhang", "loaihinhkh", "hangthanhvien", "hangkhachhang"])
         if not has_group and "sales" in ws.tables:
             group_list = [g[0] for g in ws.duckdb_conn.execute("""
                 SELECT DISTINCT LOWER(_customer_group)
@@ -71,6 +79,8 @@ def solve_unanswerable(question: str, as_of_date: str, ws: Any, engine: Any) -> 
             all_groups = " ".join(fold(g) for g in group_list)
             if re.search(r"than thiet|vip|vang|bac|kim cuong", q):
                 has_group = any(k in all_groups for k in ["than thiet", "vip", "vang", "bac", "kim cuong"])
+            elif re.search(r"si\b", q):
+                has_group = any("si" in fold(g) for g in group_list)
             else:
                 has_group = len(group_list) > 0
         if not has_group and _groups(ws):
@@ -79,8 +89,8 @@ def solve_unanswerable(question: str, as_of_date: str, ws: Any, engine: Any) -> 
         if not has_group:
             return "unanswerable", None, CONFIDENCE, "§7 dữ liệu không có phân nhóm khách hàng này"
 
-    # 3. Sales channels (phone, online, shopee, etc.)
-    if re.search(r"\b(?:dien thoai|qua dien thoai|ban qua dien thoai|kenh ban|kenh online|kenh shopee|kenh facebook)\b", q):
+    # 3. Sales channels (phone, online, shopee, zalo, etc.)
+    if re.search(r"\b(?:dien thoai|qua dien thoai|ban qua dien thoai|kenh ban|kenh online|kenh shopee|kenh facebook|zalo oa|kenh zalo)\b", q):
         has_channel = False
         if "sales" in ws.tables:
             cols = [c[1] for c in ws.duckdb_conn.execute("PRAGMA table_info(sales)").fetchall()]
@@ -90,17 +100,23 @@ def solve_unanswerable(question: str, as_of_date: str, ws: Any, engine: Any) -> 
                     FROM sales
                     WHERE _channel IS NOT NULL AND TRIM(_channel) != ''
                 """).fetchone()[0] > 0
+        if not has_channel and "don_hang" in ws.tables and "kenhbanhang" in ws.tables["don_hang"].columns:
+            has_channel = ws.duckdb_conn.execute("""
+                SELECT COUNT(DISTINCT kenhbanhang)
+                FROM don_hang
+                WHERE kenhbanhang IS NOT NULL AND TRIM(kenhbanhang) != ''
+            """).fetchone()[0] > 0
         if not has_channel:
             return "unanswerable", None, CONFIDENCE, "§7 dữ liệu không có thông tin kênh bán hàng"
 
     # 4. Return / cancel reasons
-    if re.search(r"tra (?:hang )?vi|ly do (?:tra|huy)|tai sao (?:huy|tra)|vi loi va tra vi", q):
+    if re.search(r"tra (?:hang )?vi|ly do (?:tra|huy)|tai sao (?:huy|tra)|vi loi va tra vi|giao tre|vi giao tre", q):
         has_reason = False
         all_cols = [c for tbl in ws.tables.values() for c in tbl.columns]
-        if any(k in fold(c) for c in all_cols for k in ["ly_do", "nguyen_nhan", "reason"]):
+        if any(k in fold(c) for c in all_cols for k in ["ly_do", "nguyen_nhan", "nguyennhan", "reason"]):
             has_reason = True
         if not has_reason:
-            return "unanswerable", None, CONFIDENCE, "§7 dữ liệu không có lý do đổi trả hàng"
+            return "unanswerable", None, CONFIDENCE, "§7 dữ liệu không có lý do đổi trả/huỷ hàng"
 
     # 5. Customer debt in non-credit shops
     if re.search(r"\b(?:con thieu|con no|so tien con thieu|so tien con no|so no|cong no)\b", q):
@@ -115,5 +131,33 @@ def solve_unanswerable(question: str, as_of_date: str, ws: Any, engine: Any) -> 
                 has_debt = val is not None and val > 0
         if not has_debt:
             return "unanswerable", None, CONFIDENCE, "§7 dữ liệu không có theo dõi công nợ"
+
+    # 6. Profit in shops without cost tracking
+    if re.search(r"\b(?:lai gop|loi nhuan gop|lai rong)\b", q):
+        has_cost = any(
+            any(k in fold(tbl) for k in ["nhaphang", "nhap_hang", "phieu_nhap", "gia_von", "chiphi"])
+            for tbl in ws.tables
+        )
+        if not has_cost and "sales" in ws.tables:
+            cols = [c[1] for c in ws.duckdb_conn.execute("PRAGMA table_info(sales)").fetchall()]
+            if "_cost" in cols:
+                val = ws.duckdb_conn.execute("SELECT SUM(_cost) FROM sales WHERE _cost > 0").fetchone()[0]
+                has_cost = val is not None and val > 0
+        if not has_cost:
+            return "unanswerable", None, CONFIDENCE, "§7 dữ liệu không có thông tin giá vốn/lãi gộp"
+
+    # 7. Payment methods in shops without payment tracking
+    if re.search(r"\b(?:tra bang|thanh toan bang|chuyen khoan|vi dien tu|tien mat|cod|thu ho)\b", q):
+        has_pm = False
+        if "sales" in ws.tables:
+            cols = [c[1] for c in ws.duckdb_conn.execute("PRAGMA table_info(sales)").fetchall()]
+            if "_payment_method" in cols:
+                has_pm = True
+        if not has_pm:
+            all_cols = [c for tbl in ws.tables.values() for c in tbl.columns]
+            if any(k in fold(c).replace("_", "") for c in all_cols for k in ["phuongthuc", "hinhthuctt", "phuongthuctt", "hinhthucthanhtoan"]):
+                has_pm = True
+        if not has_pm:
+            return "unanswerable", None, CONFIDENCE, "§7 dữ liệu không có thông tin phương thức thanh toán"
 
     return None

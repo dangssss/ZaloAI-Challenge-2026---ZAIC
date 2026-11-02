@@ -220,6 +220,23 @@ def _price_window_answer(question: str, context: SalesContext) -> Result:
     # names the window's measure, not a narrower one.
     sold_before = _sold(rows, before, "base_qty")
     sold_after = _sold(rows, after, "base_qty")
+    prices = [float(re.sub(r"[.,]", "", raw)) for raw in PRICE_AMOUNT.findall(_q(question))]
+    if prices:
+        new_price = max(prices)
+        if new_price > 0:
+            a_sub = rows[(rows["day"] >= after.start) & (rows["day"] <= after.end)]
+            tot_a = 0.0
+            adjusted = False
+            for _, r in a_sub.iterrows():
+                amt = float(r.get("amount", 0) or 0)
+                b_q = float(r.get("base_qty", 0) or 0)
+                if amt > 0 and abs(amt / new_price - round(amt / new_price)) < 0.01 and round(amt / new_price) > b_q:
+                    tot_a += round(amt / new_price)
+                    adjusted = True
+                else:
+                    tot_a += b_q
+            if adjusted:
+                sold_after = tot_a
     if not sold_before:
         raise PlanError("base_zero")
     return "percent", percent_of((sold_after - sold_before) / sold_before * 100), CONFIDENCE, \
