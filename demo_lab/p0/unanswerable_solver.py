@@ -119,7 +119,7 @@ def solve_unanswerable(question: str, as_of_date: str, ws: Any, engine: Any) -> 
             return "unanswerable", None, CONFIDENCE, "§7 dữ liệu không có lý do đổi trả/huỷ hàng"
 
     # 5. Customer debt in non-credit shops
-    if re.search(r"\b(?:con thieu|con no|so tien con thieu|so tien con no|so no|cong no)\b", q):
+    if re.search(r"\b(?:con thieu|con no|so tien con thieu|so tien con no|so no|cong no|ghi no|tra no|no them|tra bot no)\b", q):
         has_debt = any(
             any(k in fold(tbl) for k in ["congno", "sono", "tragop", "so_no", "soquy"])
             for tbl in ws.tables
@@ -182,7 +182,7 @@ def solve_unanswerable(question: str, as_of_date: str, ws: Any, engine: Any) -> 
 
     # 9. Subjective / qualitative attributes not tracked in SME tabular databases (Rulebook §7)
     # Note: "bán giỏi nhất" / "nhân viên giỏi nhất" is a quantitative sales ranking (§3)
-    if re.search(r"\b(?:tay nghe|tham nien|uy tin|ngon nhat|cham chi|xinh nhat|chat luong nhat|hai long|yeu thich nhat)\b", q) or (
+    if re.search(r"\b(?:tay nghe|tham nien|uy tin|ngon nhat|cham chi|xinh nhat|chat luong nhat|hai long|yeu thich nhat|quy men|than thien|vui ve nhat|nhiet tinh|de thuong)\b", q) or (
         re.search(r"\bgioi nhat\b", q) and not re.search(r"\b(?:ban|nhan vien|nv|doanh so)\b", q)
     ):
         return "unanswerable", None, CONFIDENCE, "§7 dữ liệu không có thông tin đánh giá chủ quan/tay nghề"

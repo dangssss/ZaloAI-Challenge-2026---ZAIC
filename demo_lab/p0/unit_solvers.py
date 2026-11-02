@@ -39,8 +39,8 @@ UNITS_MAP = {
 AGGREGATE_UNIT_PATTERN = re.compile(
     r"cong moi (?:mon|mat hang|hang|san pham) tinh theo|"
     r"tinh theo (?:lon|ly|noi|chai|hop|goi|bat|dia|to|chen|coc|bich|can|thung|cuc|cai)|"
-    r"(?:tuan trc|tuan truoc|hom qua|bua qua|hqua|hom nay|thang nay|thang trc|thang truoc)\s+(?:cua hang\s+)?(?:tong cong\s+)?ban (?:duoc|dc|ra)\s+(?:tong cong\s+)?(?:may|bao nhieu|bn|bnhiu)\s+(?:lon|ly|noi|chai|hop|goi|bat|dia|to|chen|coc|bich|can|thung|cuc|cai)|"
-    r"so (?:lon|ly|noi|chai|hop|goi|bat|dia|to|chen|coc|bich|can|thung|cuc|cai)\s+ban (?:duoc|dc)\s+(?:hom qua|bua qua|hqua|tuan trc|tuan truoc|thang nay)",
+    r"(?:tuan nay|tuan trc|tuan truoc|hom qua|bua qua|hqua|hom nay|thang nay|thang trc|thang truoc)\s+(?:cua hang\s+)?(?:tong cong\s+)?ban (?:duoc|dc|ra)\s+(?:tong cong\s+)?(?:may|bao nhieu|bn|bnhiu)\s+(?:lon|ly|noi|chai|hop|goi|bat|dia|to|chen|coc|bich|can|thung|cuc|cai)|"
+    r"so (?:lon|ly|noi|chai|hop|goi|bat|dia|to|chen|coc|bich|can|thung|cuc|cai)\s+ban (?:duoc|dc)\s+(?:hom qua|bua qua|hqua|tuan nay|tuan trc|tuan truoc|thang nay)",
 )
 
 

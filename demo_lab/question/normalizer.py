@@ -45,7 +45,7 @@ TOKEN_MAP: dict[str, str] = {
     "gaanf": "gần", "hangf": "hàng", "tuafn": "tuần", "khoog": "không", "cuwar": "của",
     # domain abbreviations
     "sp": "sản phẩm", "ncc": "nhà cung cấp", "nv": "nhân viên", "kh": "khách hàng",
-    "dh": "đơn hàng", "hsd": "hạn sử dụng", "sl": "số lượng",
+    "dh": "đơn hàng", "hsd": "hạn sử dụng", "sl": "số lượng", "cos": "có", "ddown": "đơn", "ddon": "đơn", "ddh": "đơn hàng", "đdown": "đơn",
 }
 # Lower-case original token -> replacement, where the folded form is ambiguous
 # ("mô" means nào, but "mo" may be mỡ or mơ in a product name).

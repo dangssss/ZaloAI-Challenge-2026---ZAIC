@@ -234,13 +234,16 @@ def solve_product_threshold(question: str, as_of_date: str, ws: Any, engine: Any
     if not re.search(r"\b(?:mat hang|san pham|sp|mon)\b", q):
         return None
 
-    m = re.search(r"(?:co mat (?:o|trong)\s*(?:>=|tu|it nhat|≥)?\s*|it nhat\s+|>=?\s*|≥\s*)(\d+)\s*(?:don|bill|hoa don)", q)
+    m = re.search(
+        r"(?:co mat|xuat hien|duoc mua|dc mua|ban ra)?\s*(?:o|trong)?\s*(?:tu|it nhat|>=?|≥)?\s*(\d+)\s*(?:don|bill|hoa don)\s*(?:khac nhau)?\s*(?:tro len)?",
+        q
+    )
     if not m:
         return None
 
     k_val = int(m.group(1))
 
-    if not any(k in q for k in ["dem so", "bao nhieu", "may", "bn", "so mat hang", "so sp"]):
+    if not any(k in q for k in ["dem so", "bao nhieu", "may", "bn", "so mat hang", "so sp", "so san pham"]):
         return None
 
     try:

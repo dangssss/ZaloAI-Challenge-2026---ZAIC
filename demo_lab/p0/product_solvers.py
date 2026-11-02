@@ -52,7 +52,11 @@ def solve_specific_product(question: str, as_of_date: str, ws: Any, engine: Any)
 
     is_unit_price = bool(re.search(r"\b(?:don gia|gia ban|bao nhieu tien (?:mot|1)\b|bao nhieu 1 (?:cay|vien|hop|cai|lon|chai|ly|thung|kg|bao))\b", q))
     is_revenue = bool(re.search(r"\b(?:bao nhieu tien|dthu|doanh thu|thu ve|thu dc|thu duoc|tien hang|kiem duoc)\b", q)) and not is_unit_price
-    is_quantity = bool(re.search(r"\b(?:bao nhieu kg|so kg|may kg|bn kg|ban ra bao nhieu|ban duoc bao nhieu|ban dc bao nhieu|so luong)\b", q))
+    is_quantity = bool(re.search(
+        r"\b(?:bao nhieu kg|so kg|may kg|bn kg|so luong|bao nhieu|may|nhieu|bn)\s+(?:kg|binh|chai|lon|hop|vi|vien|cai|cay|ly|thung|bao|chiec|tup|lo|don vi)\b|"
+        r"\b(?:ban ra|ban duoc|ban dc|tieu thu|xuat ban)\s*(?:tong cong)?\s*(?:bao nhieu|nhieu|bn|may)\b",
+        q
+    ))
 
     if not is_unit_price and not is_revenue and not is_quantity:
         return None
