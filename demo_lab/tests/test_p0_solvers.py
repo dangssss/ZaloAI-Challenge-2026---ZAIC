@@ -60,6 +60,17 @@ class SolverTests(unittest.TestCase):
             with self.subTest(question=question):
                 self.assertIsNone(solve_order_count(question, AS_OF, self.ws, self.engine))
 
+    def test_specific_product_sums_sales_and_leaves_stock_alone(self):
+        from demo_lab.p0.product_solvers import solve_specific_product
+        ws = _workspace(_sales().assign(_qty=1.0))
+        result = solve_specific_product("Tháng 3/2026 bánh mì bán ra bao nhiêu?", AS_OF, ws, self.engine)
+        self.assertEqual(result[:2], ("number", 5))
+        for question in ["Tồn kho bánh mì cuối ngày hôm nay là bao nhiêu cái?",
+                         "Cuối ngày hôm nay bánh mì còn bao nhiêu cái?",
+                         "bánh mì trong kho còn mấy hộp chẵn, lẻ bao nhiêu cái"]:
+            with self.subTest(question=question):
+                self.assertIsNone(solve_specific_product(question, AS_OF, ws, self.engine))
+
     def test_customer_threshold_skips_walk_ins_and_shares(self):
         from demo_lab.p0.customer_solvers import solve_customer_threshold
         result = solve_customer_threshold("Tháng 3/2026 có bao nhiêu khách mua ít nhất 2 đơn?", AS_OF, self.ws, self.engine)

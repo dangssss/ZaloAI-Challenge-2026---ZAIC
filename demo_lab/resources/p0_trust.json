@@ -2,6 +2,10 @@
  "prior": 0.9591100420926038,
  "min_support": 5,
  "signatures": {
+  "boolean:# # xu huong doanh thu": [
+   10,
+   10
+  ],
   "boolean:planner b# tang truong thay doi": [
    10,
    10
@@ -21,6 +25,10 @@
   "date:planner unlabelled branch": [
    82,
    82
+  ],
+  "list:# # doanh thu cac thang": [
+   11,
+   11
   ],
   "list:# top # ban chay nhat": [
    29,
@@ -69,6 +77,66 @@
   "list:view": [
    6,
    6
+  ],
+  "number:# # doanh thu ca chieu": [
+   14,
+   14
+  ],
+  "number:# # doanh thu ca sang": [
+   12,
+   12
+  ],
+  "number:# # doanh thu hang khong": [
+   13,
+   13
+  ],
+  "number:# # doanh thu san pham": [
+   47,
+   47
+  ],
+  "number:# # doanh thu thuoc ke": [
+   4,
+   4
+  ],
+  "number:# # don gia san pham": [
+   31,
+   31
+  ],
+  "number:# # gia tri trung binh": [
+   87,
+   87
+  ],
+  "number:# # so don co doanh": [
+   2,
+   2
+  ],
+  "number:# # so luong don hang": [
+   105,
+   105
+  ],
+  "number:# # so luong don huy": [
+   62,
+   62
+  ],
+  "number:# # so luong san pham": [
+   54,
+   54
+  ],
+  "number:# # so ngay dat doanh": [
+   8,
+   8
+  ],
+  "number:# # so san pham co": [
+   2,
+   2
+  ],
+  "number:# so khach mua it nhat": [
+   4,
+   4
+  ],
+  "number:# so mat hang e khong": [
+   4,
+   4
   ],
   "number:day count with rev": [
    10,
@@ -290,6 +358,10 @@
    96,
    96
   ],
+  "percent:# # chenh lech doanh thu": [
+   11,
+   11
+  ],
   "percent:# # don huy # don": [
    77,
    77
@@ -354,6 +426,10 @@
    8,
    8
   ],
+  "string:# nha cung cap nhap nhieu": [
+   1,
+   1
+  ],
   "string:planner d# customer ranking": [
    14,
    9
@@ -377,6 +453,10 @@
   "string:top seller": [
    4,
    4
+  ],
+  "table:# bang top khach no": [
+   8,
+   8
   ],
   "unanswerable:du lieu doanh nghiep khong co": [
    1,

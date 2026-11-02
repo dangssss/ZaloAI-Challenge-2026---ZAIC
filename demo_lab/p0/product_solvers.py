@@ -39,6 +39,10 @@ def solve_specific_product(question: str, as_of_date: str, ws: Any, engine: Any)
     if re.search(r"\b(?:cong moi|tinh theo|moi mat hang|tat ca cac mat hang)\b", q):
         return None
 
+    # Don't hijack stock-on-hand questions ("cuối ngày còn bao nhiêu viên trong kho"): not sales
+    if re.search(r"\b(?:ton kho|ton|trong kho|con lai|con (?:bao nhieu|may|bn|bnhiu)|hop chan|le bao nhieu)\b", q):
+        return None
+
     # Don't hijack purchase/import questions
     if re.search(r"\b(?:nhap|mua vao|gia von|nhap hang|phieu nhap)\b", q):
         return None

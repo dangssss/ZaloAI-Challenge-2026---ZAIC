@@ -5,6 +5,10 @@ On the train split it writes the records and learns the router's trust table
 metrics are written.
 
     python demo_lab/scripts/p0_records.py --split train
+    python demo_lab/scripts/p0_records.py --split train --keep-known   # add new solvers only
+
+--keep-known keeps every signature the current table has and adds only the new ones
+(e.g. solvers from a merge): relearning the known signatures has lowered held-out scores.
 """
 
 from __future__ import annotations
@@ -27,6 +31,7 @@ OUT_DIR = ROOT / ".cache/datamate_lab/p0"
 def main() -> None:
     args = argparse.ArgumentParser()
     args.add_argument("--split", default="train", choices=["train", *SPLITS])
+    args.add_argument("--keep-known", action="store_true", help="add new signatures, keep the known ones")
     options = args.parse_args()
     config = LabConfig(root=ROOT, run_dir=OUT_DIR)
     OUT_DIR.mkdir(parents=True, exist_ok=True)
@@ -41,7 +46,14 @@ def main() -> None:
     with (OUT_DIR / f"{options.split}_records.jsonl").open("w", encoding="utf-8") as stream:
         for record in result["records"]:
             stream.write(json.dumps(record, ensure_ascii=False, default=str) + "\n")
-    TrustTable.learn(result["records"]).save(TRUST_PATH)
+    table = TrustTable.learn(result["records"])
+    if options.keep_known and TRUST_PATH.exists():
+        known = TrustTable.load(TRUST_PATH)
+        added = {k: v for k, v in table.table.items() if k not in known.table}
+        for key, trust in sorted(added.items()):
+            print(f"   + {key} {trust.correct}/{trust.answered}")
+        table = TrustTable({**known.table, **added}, known.prior)
+    table.save(TRUST_PATH)
     print("trust table ->", TRUST_PATH)
 
 
