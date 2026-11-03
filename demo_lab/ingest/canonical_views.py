@@ -135,7 +135,8 @@ FALLBACK_SECTIONS: dict[str, dict[str, str]] = {
                         "gia_le": "giá bán hiện tại", "gia_von_hien_tai": "giá vốn",
                         "don_vi": "đơn vị cơ bản", "dvt": "đơn vị cơ bản"},
     "banhang_khachhang": {"customer_id": "mã khách", "ma_kh_mua": "mã khách", "ten_kh": "tên",
-                          "khach_hang_mua": "tên", "hang": "nhóm khách", "doi_tuong_kh": "nhóm khách"},
+                          "khach_hang_mua": "tên", "hang": "nhóm khách", "doi_tuong_kh": "nhóm khách",
+                          "kieu_khach": "nhóm khách"},
     "banhang_hoadon": {"order_id": "mã đơn", "tong_tien": "số khách phải trả cho cả đơn", "ma_kh_mua": "mã khách"},
     "banhang_tonghop_2025_banhang": {"don_so": "mã đơn", "tong_thanh_toan": "số khách phải trả cho cả đơn"},
     "banhang_tonghop_2026": {"don_so": "mã đơn", "tong_thanh_toan": "số khách phải trả cho cả đơn"},
@@ -270,6 +271,11 @@ class CanonicalViews:
         return sorted(names)
 
 
+def _labels_count(column: pd.Series) -> int:
+    values = column.dropna().astype(str).str.strip()
+    return int(values[values != ""].nunique())
+
+
 def _section_frame(ws: Any, section: ColumnSection) -> tuple[Optional[pd.DataFrame], str, list[str]]:
     """Locate the loaded table of a README section and rename columns to roles."""
     table_name = next((key for key in section.table_keys if key in ws.tables), None)
@@ -293,7 +299,10 @@ def _section_frame(ws: Any, section: ColumnSection) -> tuple[Optional[pd.DataFra
         if column not in frame.columns:
             missing.append(raw)
             continue
-        if role in renamed:
+        if role in renamed and _labels_count(renamed[role]) < 2 <= _labels_count(frame[column]):
+            # one constant label ("Cá nhân" on every customer) groups nothing; a column that does wins
+            renamed[role] = frame[column].where(frame[column].notna(), renamed[role])
+        elif role in renamed:
             renamed[role] = renamed[role].where(renamed[role].notna(), frame[column])
         else:
             renamed[role] = frame[column]

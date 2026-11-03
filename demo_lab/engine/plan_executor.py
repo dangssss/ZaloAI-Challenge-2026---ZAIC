@@ -18,6 +18,11 @@ import pandas as pd
 from app.output import OutputFormatter
 from app.temporal import TemporalEngine
 from demo_lab.engine.cash import cash_received
+from demo_lab.engine.catalog_attributes import catalog_answer
+from demo_lab.engine.instalments import instalment_answer
+from demo_lab.engine.phone_shop import phone_answer
+from demo_lab.engine.repair_shop import repair_answer
+from demo_lab.ingest.shop_readme import load_shop_readme
 from demo_lab.engine.debt import DEBT_MEASURES, aged_debt, debt_by_customer, debt_value
 from demo_lab.ingest.canonical_views import name_key
 from demo_lab.question.entity_linker import link
@@ -29,7 +34,7 @@ from demo_lab.engine.plan_context import (
     Period, PlanError, SalesContext, build_sales_context, check_coverage, compare_period,
     customer_display, filter_mask, period_mask, product_key, resolve_day, resolve_name, resolve_period,
 )
-from demo_lab.question.normalizer import fold, fold_tokens
+from demo_lab.question.normalizer import fold, fold_tokens, normalize_question
 from demo_lab.engine.query_plan import Filter, QueryPlan, validate_plan
 
 SALES_MEASURES = {"revenue", "order_count", "cancelled_order_count", "cancel_rate", "avg_order_value",
@@ -117,8 +122,8 @@ def _sales_by_group(measure: str, rows: pd.DataFrame, keys: pd.Series) -> pd.Ser
 
 
 EXPENSE_TABLE = re.compile(r"chi\s*phi|chiphi|expense")
-EXPENSE_AMOUNT = ("so_tien", "amount", "thanh_tien", "so_tien_chi", "tien")
-EXPENSE_DATE = ("ngay_chi", "ngay", "date", "thoi_gian", "ngay_ghi")
+EXPENSE_AMOUNT = ("so_tien", "amount", "thanh_tien", "so_tien_chi", "tien_chi", "tien")
+EXPENSE_DATE = ("ngay_chi", "ngay", "date", "thoi_gian", "ngay_ghi", "ngay_mua")
 
 
 def expenses(ws: Any, period: Period) -> float:
@@ -687,10 +692,105 @@ def _repair(plan: QueryPlan) -> QueryPlan:
     return plan
 
 
+# Words of the repair-shop rules (§6 sửa xe); the shop must also be one (engine/repair_shop.py).
+REPAIR_WORDS = (r"\bphieu\b", r"\bluot xe\b", r"\bbao hanh\b", r"\bhoa hong\b", r"\bxe\b", r"\btho\b")
+
+
+PHONE_WORDS = re.compile("|".join(chr(92) + "b" + w + chr(92) + "b" for w in (
+    "may cu", "khach phai tra", "phai tra", "bao hanh", "dong may", "may moi", "phu kien", "dien thoai", "chiec", "may")))
+# Words of the brand / size and fee-line rules (engine/catalog_attributes.py).
+CATALOG_WORDS = re.compile(r"\bsize\b|\bso \d\b|\bhang\b|\bchiem\b|%|\bphan tram\b|\bphi (?:ship|giao|van chuyen)\b|\bship\b|\bvoucher\b|\bdiem\b")
+
+
+_AGE_RANGE = re.compile(r"(\d+)\s*(?:-|–|—|den|toi)\s*(\d+)")
+_AGE_ABOVE = re.compile(r"(?:tren|qua|hon|lon hon)\s+(\d+)")
+_AGE_FROM = re.compile(r"tu\s+(\d+)\s+(?:ngay\s+)?tro len")
+
+
+def age_buckets(question: str) -> list:
+    """Age groups a debt question lists, in its order ("0–7, 8–15 và trên 15 ngày"), as tests on the age
+    in days; [] unless it asks debt by age (tuổi nợ) with two groups or more."""
+    text = fold(question)
+    if not re.search(r"(?<![a-z])tuoi no(?![a-z])", text):
+        return []
+    found = []
+    for match in _AGE_RANGE.finditer(text):
+        low, high = int(match.group(1)), int(match.group(2))
+        found.append((match.start(), lambda age, _, lo=low, hi=high: lo <= age <= hi))
+    for match in _AGE_ABOVE.finditer(text):
+        n = int(match.group(1))
+        found.append((match.start(), lambda age, _, n=n: age > n))
+    for match in _AGE_FROM.finditer(text):
+        n = int(match.group(1))
+        found.append((match.start(), lambda age, _, n=n: age >= n))
+    found.sort(key=lambda item: item[0])
+    return [test for _, test in found] if len(found) >= 2 else []
+
+
+def _readme(ws: Any) -> Any:
+    """The shop's README, or None for a workspace read from no folder."""
+    return load_shop_readme(ws.dir_path) if getattr(ws, "dir_path", None) else None
+
+
+WORD_RULES = ("instalments", "repair_shop", "phone_shop", "catalog_attributes")
+
+
+def word_rule_answer(question: dict[str, Any], ws: Any,
+                     engine: Optional[TemporalEngine] = None) -> Optional[tuple[dict[str, Any], str]]:
+    """(prediction, rule) when a rule read from the question's words answers it, else None.
+
+    These rules cover what no plan can say (an industry's own records: instalments, repair
+    tickets, trade-ins, a product list's brand and size, fee lines), so they come before the
+    plan, and a plan the parser could not write does not stop them.
+    """
+    qid = question["id"]
+    # The rules read the normalised question ("nhìu ... nhứt" -> "nhiều ... nhất").
+    text = normalize_question(question.get("question", "")).text
+    folded, as_of, engine = fold(text), question["as_of_date"], engine or TemporalEngine()
+    if "góp" in text.lower() or " gop" in folded:
+        # Instalment periods, overdue instalments (§6 phones).
+        executor = PlanExecutor(ws, as_of, engine)
+        found = instalment_answer(text, executor.as_of_date, executor.context.views)
+        if found is not None:
+            return OutputFormatter.format(qid, found[0], found[1]), "instalments"
+    if any(re.search(pattern, folded) for pattern in REPAIR_WORDS):
+        # Repair tickets (§6 sửa xe): warranty, jobs, weekday averages, commission ...
+        found = repair_answer(text, as_of, ws, _readme(ws), engine)
+        if found is not None:
+            return OutputFormatter.format(qid, found[0], found[1]), "repair_shop"
+    if PHONE_WORDS.search(folded):
+        # Trade-ins, what the customer pays, phones, model lines, warranty (§6 phones).
+        found = phone_answer(text, as_of, ws, _readme(ws), engine)
+        if found is not None and found[1] is not None:
+            return OutputFormatter.format(qid, found[0], found[1]), "phone_shop"
+    if CATALOG_WORDS.search(folded):
+        # Brand / size of the product list, fee lines (ship, voucher, points).
+        found = catalog_answer(text, as_of, ws, _readme(ws), engine)
+        if found is not None and found[1] is not None:
+            return OutputFormatter.format(qid, found[0], found[1]), "catalog_attributes"
+    return None
+
+
 def execute_plan(question: dict[str, Any], raw_plan: Optional[dict[str, Any]], ws: Any,
                  engine: Optional[TemporalEngine] = None) -> tuple[dict[str, Any], str]:
     """Answer one question from its plan; abstains with a reason when it cannot."""
     qid = question["id"]
+    ruled = word_rule_answer(question, ws, engine)
+    if ruled is not None:
+        return ruled
+    question = {**question, "question": normalize_question(question.get("question", "")).text}
+    buckets = age_buckets(question.get("question", ""))
+    if buckets and any(measure in str(raw_plan) for measure in DEBT_MEASURES):
+        # "nợ chia theo tuổi nợ 0–7, 8–15, trên 15 ngày": one amount per age group (§4), however
+        # the parser shaped the plan (a list, a share by group, a table ...).
+        executor = PlanExecutor(ws, question["as_of_date"], engine or TemporalEngine())
+        try:
+            amounts = [_round_half_up(aged_debt(executor.context, executor.as_of_date, test, 0)) for test in buckets]
+        except PlanError as error:
+            reason = not_answerable(error.reason)
+            return (OutputFormatter.format(qid, "unanswerable", None, reason) if reason
+                    else OutputFormatter.format(qid, "abstain", None)), error.reason
+        return OutputFormatter.format(qid, "list", amounts), "debt_age_groups"
     plan, errors = validate_plan(raw_plan)
     if plan is None:
         return OutputFormatter.format(qid, "abstain", None), "invalid_plan"

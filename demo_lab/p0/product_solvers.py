@@ -14,6 +14,7 @@ from typing import Any, Optional
 
 from demo_lab.engine.plan_context import resolve_period
 from demo_lab.question.normalizer import fold
+from demo_lab.p0.rounding import half_up, quantity
 
 CONFIDENCE = 0.95
 Result = tuple[str, Any, float, Optional[str]]
@@ -154,7 +155,7 @@ def solve_specific_product(question: str, as_of_date: str, ws: Any, engine: Any)
                   AND _product IN ({escaped_prods})
                 """
                 val = ws.duckdb_conn.execute(query2).fetchone()[0] or 0.0
-            return "number", int(round(val)), CONFIDENCE, f"§1/§2 đơn giá sản phẩm {best_match}"
+            return "number", half_up((val)), CONFIDENCE, f"§1/§2 đơn giá sản phẩm {best_match}"
 
         elif is_revenue:
             query = f"""
@@ -165,7 +166,7 @@ def solve_specific_product(question: str, as_of_date: str, ws: Any, engine: Any)
               AND _product IN ({escaped_prods})
             """
             val = ws.duckdb_conn.execute(query).fetchone()[0] or 0.0
-            return "number", int(round(val)), CONFIDENCE, f"§1/§2 doanh thu sản phẩm {best_match}"
+            return "number", half_up((val)), CONFIDENCE, f"§1/§2 doanh thu sản phẩm {best_match}"
         else:
             cols = [c[1] for c in ws.duckdb_conn.execute("PRAGMA table_info(sales)").fetchall()]
             qty_col = "_base_qty" if "_base_qty" in cols else "_qty"
@@ -177,6 +178,6 @@ def solve_specific_product(question: str, as_of_date: str, ws: Any, engine: Any)
               AND _product IN ({escaped_prods})
             """
             val = ws.duckdb_conn.execute(query).fetchone()[0] or 0.0
-            return "number", int(round(val)), CONFIDENCE, f"§1/§2 số lượng sản phẩm {best_match}"
+            return "number", quantity((val)), CONFIDENCE, f"§1/§2 số lượng sản phẩm {best_match}"
     except Exception:
         return None

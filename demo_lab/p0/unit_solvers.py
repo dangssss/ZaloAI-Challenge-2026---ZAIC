@@ -13,6 +13,7 @@ from typing import Any, Optional
 
 from demo_lab.engine.plan_context import resolve_period
 from demo_lab.question.normalizer import fold
+from demo_lab.p0.rounding import quantity
 
 CONFIDENCE = 0.95
 Result = tuple[str, Any, float, Optional[str]]
@@ -125,7 +126,7 @@ def solve_unit_quantity(question: str, as_of_date: str, ws: Any, engine: Any) ->
         val = ws.duckdb_conn.execute(query).fetchone()[0]
         if val is None or val == 0:
             return None
-        return "number", int(round(val)), CONFIDENCE, f"§1/§2 tổng số lượng tính theo đơn vị {unit_vn}"
+        return "number", quantity((val)), CONFIDENCE, f"§1/§2 tổng số lượng tính theo đơn vị {unit_vn}"
     except Exception:
         return None
 
@@ -182,6 +183,6 @@ def solve_product_quantity(question: str, as_of_date: str, ws: Any, engine: Any)
         val = ws.duckdb_conn.execute(query).fetchone()[0]
         if val is None:
             val = 0.0
-        return "number", int(round(val)), CONFIDENCE, f"§1/§2 số lượng sản phẩm {matched_prod} bán ra"
+        return "number", quantity((val)), CONFIDENCE, f"§1/§2 số lượng sản phẩm {matched_prod} bán ra"
     except Exception:
         return None

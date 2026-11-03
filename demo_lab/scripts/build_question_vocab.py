@@ -21,8 +21,10 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
 
 from demo_lab.question.normalizer import TOKEN_MAP, _split_glued, fold, fold_tokens, telex_decode  # noqa: E402
+from demo_lab.runlog import logged_run  # noqa: E402
 
 
+@logged_run("build_question_vocab")
 def main() -> None:
     counts: Counter[str] = Counter()
     for line in (ROOT / "train/questions.jsonl").read_text(encoding="utf-8").splitlines():

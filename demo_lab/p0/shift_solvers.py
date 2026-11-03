@@ -14,6 +14,7 @@ from typing import Any, Optional
 
 from demo_lab.engine.plan_context import resolve_period
 from demo_lab.question.normalizer import fold
+from demo_lab.p0.rounding import half_up
 
 CONFIDENCE = 0.95
 Result = tuple[str, Any, float, Optional[str]]
@@ -58,7 +59,7 @@ def solve_shift(question: str, as_of_date: str, ws: Any, engine: Any) -> Optiona
             """).fetchone()[0] or 0
             if rev_sang == 0:
                 return None
-            diff = round((rev_chieu - rev_sang) / rev_sang * 100, 2)
+            diff = half_up((rev_chieu - rev_sang) / rev_sang * 100, 2)
             return "percent", diff, CONFIDENCE, "§1/§2 chênh lệch doanh thu ca chiều so với ca sáng"
         else:
             # Order count percentage difference between shifts
@@ -88,7 +89,7 @@ def solve_shift(question: str, as_of_date: str, ws: Any, engine: Any) -> Optiona
 
             if cnt_sang == 0:
                 return None
-            diff = round((cnt_chieu - cnt_sang) / cnt_sang * 100, 2)
+            diff = half_up((cnt_chieu - cnt_sang) / cnt_sang * 100, 2)
             return "percent", diff, CONFIDENCE, "§1/§2 chênh lệch số đơn ca chiều so với ca sáng"
 
     if is_rev:
@@ -98,7 +99,7 @@ def solve_shift(question: str, as_of_date: str, ws: Any, engine: Any) -> Optiona
             WHERE _is_valid_order AND SUBSTR(_order_date, 1, 10) >= '{period.start}' AND SUBSTR(_order_date, 1, 10) <= '{period.end}'
               AND {h_cond}
         """).fetchone()[0] or 0
-        return "number", int(round(val)), CONFIDENCE, f"§1/§2 doanh thu {'ca chiều' if is_chieu else 'ca sáng'}"
+        return "number", half_up((val)), CONFIDENCE, f"§1/§2 doanh thu {'ca chiều' if is_chieu else 'ca sáng'}"
 
     # Order count for a single shift
     if has_macalam:

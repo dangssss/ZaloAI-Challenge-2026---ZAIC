@@ -14,6 +14,7 @@ from typing import Any, Optional
 from demo_lab.engine.debt import debt_by_customer
 from demo_lab.engine.plan_context import build_sales_context, customer_display
 from demo_lab.question.normalizer import fold
+from demo_lab.p0.rounding import half_up
 
 Result = tuple[str, Any, float, Optional[str]]
 CONFIDENCE = 0.95
@@ -70,7 +71,7 @@ def solve_table(question: str, as_of_date: str, ws: Any, engine: Any) -> Optiona
 
         ordered = sorted(series.index, key=lambda key: (-round(series[key]), str(key)))
         top = ordered[:k]
-        rows = [[customer_display(ctx, key), int(round(series[key]))] for key in top]
+        rows = [[customer_display(ctx, key), half_up((series[key]))] for key in top]
         return "table", {"columns": ["khach_hang", "so_tien_no"], "rows": rows}, CONFIDENCE, "§4 bảng top khách nợ"
     except Exception:
         return None

@@ -28,7 +28,8 @@ from demo_lab.engine.plan_context import (
     RECORDED_COLUMNS, Period, PlanError, check_coverage, coded_values, compare_period, customer_display, item_key,
     product_key, require_recorded, resolve_name, resolve_period,
 )
-from demo_lab.engine.plan_executor import COMPARISONS, _round_half_up, _split, execute_plan, not_answerable
+from demo_lab.engine.plan_executor import (COMPARISONS, _round_half_up, _split, execute_plan, not_answerable,
+                                           word_rule_answer)
 from demo_lab.llm.query_spec import Condition, Measure, QuerySpec
 from demo_lab.question.normalizer import fold, fold_tokens
 from demo_lab.ingest.canonical_views import name_key as view_key
@@ -490,6 +491,11 @@ def execute_spec(question: dict[str, Any], spec: Optional[QuerySpec], ws: Any,
     """Answer one question from its spec; abstains with a reason when it cannot."""
     qid = question["id"]
     engine = engine or TemporalEngine()
+    # A rule read from the question's words answers what the spec cannot express; the SQL of
+    # the spec computes something else, so it does not check it.
+    ruled = word_rule_answer(question, ws, engine)
+    if ruled is not None:
+        return ruled[0], f"rule:{ruled[1]}"
     if spec is None:
         return OutputFormatter.format(qid, "abstain", None), "invalid_spec"
     if not spec.answerable:

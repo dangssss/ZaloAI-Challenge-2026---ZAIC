@@ -16,6 +16,28 @@ from app.planner import detect_expected_type
 from app.verifier import DPCVerifier
 
 STRICT_TYPES = ("date", "percent", "boolean", "table")
+EACH_AMOUNT = r"\b(?:tung|tug|moi) (?:nguoi|khach|mon|mat hang|san pham|nhan vien|tho|nha cung cap)\b.*\b(?:bao nhieu|bn|bnhiu)\b"
+
+
+ONE_AMOUNT = r"\b(?:bao nhieu|bn|bnhiu|may)\b"
+SEVERAL = r"\b(?:nao|nhung|liet ke|ke ten|top|lan luot|moi|tung|tug|theo|cac thang|cac ngay|cac tuan)\b"
+
+
+def asks_one_amount(question: str) -> bool:
+    """The question asks one amount: one "bao nhiêu", and no word asking several values or names."""
+    import re
+    from demo_lab.p0.intent import TWO_VALUES
+    from demo_lab.question.normalizer import fold, fold_tokens, normalize_question
+    text = fold(normalize_question(question).text)
+    return bool(re.search(ONE_AMOUNT, text)) and not re.search(SEVERAL, text) \
+        and not TWO_VALUES.search(" ".join(fold_tokens(text)))
+
+
+def asks_each_amount(question: str) -> bool:
+    """The question asks an amount for each entity it lists ("từng người còn nợ bao nhiêu")."""
+    import re
+    from demo_lab.question.normalizer import fold, normalize_question
+    return any(re.search(EACH_AMOUNT, fold(text)) for text in (question, normalize_question(question).text))
 
 
 def check(prediction: dict[str, Any], question: str, ws: Any) -> tuple[dict[str, Any], str]:
@@ -39,6 +61,10 @@ def check(prediction: dict[str, Any], question: str, ws: Any) -> tuple[dict[str,
         return OutputFormatter.format(qid, "abstain", None), f"type {answer_type} but question asks {expected}"
     if expected == "string" and answer_type == "list" and isinstance(value, list) and len(value) == 1:
         answer_type, value = "string", value[0]  # "which item ...": one name, not a one-item list
+    if expected == "list" and answer_type in ("number", "percent") and asks_one_amount(question):
+        expected = answer_type  # "các mặt hàng nhóm trà sữa bán ra tổng cộng bao nhiêu ly": one amount
+    if expected == "list" and answer_type == "table" and asks_each_amount(question):
+        expected = "table"  # "3 khách nợ nhiều nhất là ai, từng người còn nợ bao nhiêu": names with amounts
     if expected == "list" and answer_type != "list":
         if answer_type == "string":
             answer_type, value = "list", [value]

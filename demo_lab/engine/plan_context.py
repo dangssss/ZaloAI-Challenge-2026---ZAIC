@@ -20,9 +20,11 @@ from typing import Any, Optional
 import pandas as pd
 
 from app.ingestion import strip_accents
+from demo_lab.ingest.ledgers import ledgers
 from demo_lab.ingest.canonical_views import CanonicalViews, get_canonical_views, name_key
 from demo_lab.question.entity_linker import link
 from demo_lab.question.normalizer import fold, fold_tokens, telex_decode
+from demo_lab.question.synonyms import variants
 
 UNRESOLVED_START = "1970-01-01"
 WALK_IN_NAMES = {"", "khach le", "khach vang lai", "vang lai", "nan", "none", "khach", "le", "kl", "kh le"}
@@ -82,9 +84,19 @@ def product_key(name: Any) -> str:
     return " ".join(fold_tokens(str(name))) if name is not None else ""
 
 
+# A phone number written after the name: "Lan 0909545691", "Lan - 0971 746 686", "Lan (0702646808)".
+_TRAILING_PHONE = re.compile(r"[\s\-–:,;]*\(?\+?\d[\d\s.\-]{7,}\d\)?\s*$")
+
+
+def customer_name_key(name: Any) -> str:
+    """§3: spellings of one name are one customer, but "Anh An 1" and "Anh An 2" are two;
+    only a phone number written after the name is dropped."""
+    return " ".join(fold_tokens(_TRAILING_PHONE.sub("", str(name)))) if name is not None else ""
+
+
 def _customer_keys(sales: pd.DataFrame) -> tuple[pd.Series, pd.Series]:
     names = sales["_customer"].fillna("").astype(str).str.strip()
-    folded_names = names.map(lambda n: " ".join(t for t in fold_tokens(n) if not t.isdigit()))
+    folded_names = names.map(customer_name_key)
     walk_in = folded_names.isin(WALK_IN_NAMES)
     if "_customer_id" in sales and sales["_customer_id"].notna().any():
         ids = sales["_customer_id"].astype("string").str.strip()
@@ -207,6 +219,18 @@ def build_sales_context(ws: Any) -> SalesContext:
         return cached
     views = get_canonical_views(ws)
     sales = ws.tables["sales"].drop_duplicates().copy()
+    if "payments" not in views.views:
+        # Credit orders written in an instalment book, a debt book or the notes (ingest/ledgers.py).
+        found = ledgers(ws, sales, views.readme)
+        if found is not None:
+            payments, due, plans, known_from = found
+            views.views["payments"] = payments
+            info = views.views.get("order_info")
+            if info is None or "order_due" not in info:
+                views.views["order_info"] = pd.DataFrame({"order_id": due.index, "order_due": due.values})
+            if not plans.empty:
+                views.views["instalments"] = plans
+            views.meta["debt_known_from"] = known_from
     days = pd.to_datetime(sales["_order_date"], errors="coerce")
     order_ids = sales["_order_id"].astype(str).str.strip()
     cancelled = set(order_ids[sales["_is_cancelled"].astype(bool)])
@@ -234,7 +258,9 @@ def build_sales_context(ws: Any) -> SalesContext:
         "category": text("_category"),
         "customer_key": customer_key,
         "customer_name": customer_name,
-        "staff": text("_seller"),
+        # The staff list's full name when the book writes a code or a nickname (ingest/attributes.py).
+        "staff": text("_seller_name").where(text("_seller_name") != "", text("_seller")),
+        "staff_code": text("_seller"),
         "channel": text("_channel"),
         "payment": text("_payment_method"),
         "customer_group": text("_customer_group"),
@@ -271,8 +297,9 @@ def build_sales_context(ws: Any) -> SalesContext:
             groups = dict(zip(customers["customer_code"].astype(str), customers["customer_group"]))
             mapped = lines["customer_key"].map(groups)
             if mapped.isna().all():  # some exports put names, not codes, in the order's customer field
-                by_name = dict(zip(customers["customer_name"].map(product_key), customers["customer_group"]))
-                mapped = lines["customer_name"].map(product_key).map(by_name)
+                # the customer list may write a phone after the name ("Đàm Mai Duy (0902768534)")
+                by_name = dict(zip(customers["customer_name"].map(customer_name_key), customers["customer_group"]))
+                mapped = lines["customer_name"].map(customer_name_key).map(by_name)
             lines["customer_group"] = mapped.fillna("").astype(str)
     product_codes = {}
     if catalog is not None and {"product", "product_code"} <= set(catalog.columns):
@@ -348,6 +375,10 @@ def repair_telex(text: str, accents: bool = True) -> str:
     return repaired
 
 
+# "từ mùng 1 (tháng này) đến hết hôm nay", "từ đầu tháng tới nay": the month so far (not "ngày 1/3")
+MONTH_TO_DATE = re.compile(r"\btu (?:dau thang|mung 1|mong 1|ngay 1)(?: thang (?:nay|ni))? (?:den|toi) (?:het )?(?:hom nay|nay)\b")
+
+
 def resolve_period(engine: Any, text: str, as_of_date: str) -> Period:
     """Period of a span copied from the question; raises when it cannot be read.
 
@@ -357,7 +388,8 @@ def resolve_period(engine: Any, text: str, as_of_date: str) -> Period:
     way leaves a mixed phrase ("tuan trước") that matches neither.
     """
     timed = _timed_text(repair_telex(text, accents=True), as_of_date)
-    if re.search(r"(?:tu|từ)?\s*đầu tháng (?:này|nay|ni)|dau thang (?:nay|ni)", fold(timed) + " " + timed.lower()):
+    if re.search(r"(?:tu|từ)?\s*đầu tháng (?:này|nay|ni)|dau thang (?:nay|ni)", fold(timed) + " " + timed.lower()) \
+            or MONTH_TO_DATE.search(fold(text)):
         return _month_to_date(as_of_date)
     for candidate in (timed, _timed_text(repair_telex(text, accents=False), as_of_date), fold(timed)):
         scope = engine.resolve(candidate, as_of_date)
@@ -428,6 +460,11 @@ def _match_codes(value: Any, column: pd.Series, words: dict[str, str]) -> set[st
         name = _code_name(stored)
         if any(alias <= phrase for alias in aliases.get(name, [])):
             hits.add(stored)  # one code, two spellings of it
+            continue
+        # a label written out ("Tại tiệm") that is itself one of a code's words: its other words match it
+        code = words.get(" ".join(telex_decode(t) for t in fold_tokens(stored)))
+        if code and any(alias <= phrase for alias in aliases.get(_code_name(code), [])):
+            hits.add(stored)
     return hits
 
 
@@ -461,10 +498,40 @@ def resolve_name(value: Any, names: list[str], label: str) -> str:
         return exact[0]
     result = link(wanted, names)
     if result.name is None:
+        # The other region's word for the same thing: "lạc" / "đậu phộng", "rán" / "chiên" ...
+        for variant in variants(wanted):
+            exact = [name for name in names if product_key(name) == variant]
+            if exact:
+                return exact[0]
+            result = link(variant, names)
+            if result.name is not None:
+                break
+    if result.name is None:
         raise PlanError(f"{label}_unresolved")
     if result.ambiguous:
         raise PlanError(f"{label}_ambiguous")
     return result.name
+
+
+_CAPACITY = re.compile(r"\s\d+\s?(?:gb|tb)(?![a-z])")
+
+
+def model_line(key: str) -> str:
+    """§6 phones: the model line is the name before its capacity ("…GB"); without one, the whole name."""
+    return _CAPACITY.split(key)[0].strip()
+
+
+def model_line_mask(lines: pd.DataFrame, value: Any) -> Optional[pd.Series]:
+    """Lines of every item of the model line a question names ("iPhone 13": every capacity and colour,
+    new and used), or None when no item has that line."""
+    wanted = product_key(value)
+    keys = lines["product_key"]
+    with_capacity = keys[keys.str.contains(_CAPACITY, regex=True)]
+    if with_capacity.empty:
+        return None
+    lines_of = keys.map(model_line)
+    mask = (lines_of == wanted) & keys.str.contains(_CAPACITY, regex=True)
+    return mask if mask.any() else None
 
 
 # Filter fields whose sales column a shop may leave empty everywhere: then it does not record them (§7).
@@ -486,7 +553,12 @@ def filter_mask(context: SalesContext, item: Any) -> pd.Series:
         column = RECORDED_COLUMNS[field_name]
         require_recorded(lines[column] if column in lines else pd.Series(dtype=object))
     if field_name == "product":
-        mask = lines["product_key"] == item_key(context, value)
+        try:
+            mask = lines["product_key"] == item_key(context, value)
+        except PlanError as error:
+            mask = model_line_mask(lines, value)
+            if mask is None:
+                raise error
     elif field_name in ("category", "customer_group"):
         name = resolve_name(value, [n for n in lines[field_name].unique() if n], field_name)
         mask = lines[field_name].map(product_key) == product_key(name)
@@ -509,7 +581,10 @@ def filter_mask(context: SalesContext, item: Any) -> pd.Series:
         mask = lines["customer_key"].isin(keys)
     elif field_name == "staff":
         wanted = product_key(value)
-        mask = lines["staff"].map(product_key).map(lambda s: bool(s) and (s == wanted or s in wanted or wanted in s))
+        same = lambda s: bool(s) and (s == wanted or s in wanted or wanted in s)
+        mask = lines["staff"].map(product_key).map(same)
+        if not mask.any() and "staff_code" in lines:
+            mask = lines["staff_code"].map(product_key).map(same)
         if not mask.any():
             raise PlanError("staff_unresolved")
     elif field_name in ("payment_method", "channel"):

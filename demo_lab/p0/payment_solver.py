@@ -13,6 +13,7 @@ from typing import Any, Optional
 
 from demo_lab.engine.plan_context import resolve_period
 from demo_lab.question.normalizer import fold
+from demo_lab.p0.rounding import half_up
 
 Result = tuple[str, Any, float, Optional[str]]
 CONFIDENCE = 0.95
@@ -97,7 +98,7 @@ def solve_payment_revenue(question: str, as_of_date: str, ws: Any, engine: Any) 
                   AND {cond}
                 """
                 val = ws.duckdb_conn.execute(query).fetchone()[0]
-                vals.append(int(round(val or 0.0)))
+                vals.append(half_up((val or 0.0)))
             return "list", vals, CONFIDENCE, f"§1/§2 doanh thu theo phương thức thanh toán {[m[0] for m in methods[:2]]}"
         else:
             name, cond = methods[0]
@@ -112,6 +113,6 @@ def solve_payment_revenue(question: str, as_of_date: str, ws: Any, engine: Any) 
             val = ws.duckdb_conn.execute(query).fetchone()[0]
             if val is None:
                 val = 0.0
-            return "number", int(round(val)), CONFIDENCE, f"§1/§2 doanh thu phương thức thanh toán {name}"
+            return "number", half_up((val)), CONFIDENCE, f"§1/§2 doanh thu phương thức thanh toán {name}"
     except Exception:
         return None

@@ -15,6 +15,7 @@ from typing import Any, Optional
 from demo_lab.ingest.canonical_views import get_canonical_views
 from demo_lab.engine.plan_context import resolve_period
 from demo_lab.question.normalizer import fold
+from demo_lab.p0.rounding import quantity
 
 CONFIDENCE = 0.95
 Result = tuple[str, Any, float, Optional[str]]
@@ -91,7 +92,7 @@ def solve_stock_change(question: str, as_of_date: str, ws: Any, temporal_engine:
         ]
         s_qty = float(s_sub["_base_qty"].sum()) if not s_sub.empty else 0.0
 
-        diff = int(round(p_qty - s_qty))
+        diff = quantity((p_qty - s_qty))
         return "number", diff, CONFIDENCE, f"§1/§2/§5 purchase số nhập trừ số bán {matched_product}"
     except Exception:
         return None

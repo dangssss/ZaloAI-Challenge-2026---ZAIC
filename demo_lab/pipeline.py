@@ -44,8 +44,11 @@ from demo_lab.p0.intent import unread
 from demo_lab.p0.planner import LabPlanner
 from demo_lab.ingest.workspace import get_lab_workspace, load_lab_workspace
 from demo_lab.engine.plan_context import PlanError, build_sales_context, resolve_period
+from demo_lab.engine.plan_executor import word_rule_answer
+from demo_lab.evaluation.run_monitor import timed
+from demo_lab.runlog import current
 from demo_lab.engine.query_engine import execute_spec
-from demo_lab.question.normalizer import normalize_question, shop_vocabulary
+from demo_lab.question.normalizer import fold_tokens, normalize_question, shop_vocabulary
 from demo_lab.guard.llm_trust import LLMTrust
 from demo_lab.guard.router import TIERED_TRUST_MIN, TRUST_MIN, TRUST_PATH, Route, TrustTable, route, signature
 from demo_lab.guard.schema_guard import missing_information
@@ -85,6 +88,7 @@ class Trace:
     guard: Optional[str] = None
     final_branch: str = ""
     seconds: float = 0.0
+    steps: dict[str, float] = field(default_factory=dict)  # seconds per step (evaluation/run_monitor.py)
     extra: dict[str, Any] = field(default_factory=dict)
 
 
@@ -132,19 +136,31 @@ class Pipeline:
         prediction, verdict = check(prediction, question["question"], ws)
         return prediction, reason if verdict == "ok" else f"{reason} [withheld: {verdict}]"
 
+    def _rule(self, question: dict[str, Any], ws: Any) -> Optional[tuple[dict[str, Any], str]]:
+        try:
+            return word_rule_answer(question, ws, self.engine)
+        except Exception:  # noqa: BLE001  a rule bug leaves the question to P0 and the LLM
+            return None
+
     def _llm(self, question: dict[str, Any], normalized: str, ws: Any, trace: Trace) -> dict[str, Any]:
         try:
             layer = get_layer(ws)
-            parsed = self.parser.parse(layer, normalized, question["as_of_date"])
+            # llm_parse includes the wait for the server and, with several workers, for the
+            # shared lock taken back after it (answer_all)
+            with timed(trace, "llm_parse"):
+                parsed = self.parser.parse(layer, normalized, question["as_of_date"])
             trace.llm = llm_record(parsed)
-            prediction, status = execute_spec(question, parsed["spec"], ws, self.engine)
+            with timed(trace, "execute"):
+                prediction, status = execute_spec(question, parsed["spec"], ws, self.engine)
             for _ in range(REPAIR_TRIES):  # the engine could not run the spec: show the model why, run its rewrite
-                revised = self.parser.revise(layer, parsed, status) if prediction.get("type") == "abstain" else None
+                with timed(trace, "llm_parse"):
+                    revised = self.parser.revise(layer, parsed, status) if prediction.get("type") == "abstain" else None
                 if revised is None:
                     break
                 parsed = revised
                 trace.llm = llm_record(parsed)
-                prediction, status = execute_spec(question, parsed["spec"], ws, self.engine)
+                with timed(trace, "execute"):
+                    prediction, status = execute_spec(question, parsed["spec"], ws, self.engine)
         except Exception as error:  # a parser or engine bug is an abstain, counted in the trace, never a stop
             prediction, status = OutputFormatter.format(question["id"], "abstain", None), f"llm_error:{type(error).__name__}"
         trace.llm_status = status
@@ -153,7 +169,8 @@ class Pipeline:
             # The parser saying "not recorded" is a guess about the data; alone it is not worth a ±1 answer.
             prediction, status = OutputFormatter.format(question["id"], "abstain", None), "unanswerable_unconfirmed"
             trace.llm_status = status
-        prediction, trace.guard = check(prediction, question["question"], ws)
+        with timed(trace, "guard"):
+            prediction, trace.guard = check(prediction, question["question"], ws)
         trace.extra["llm_prediction"] = prediction
         return prediction
 
@@ -165,18 +182,41 @@ class Pipeline:
         return (precision if precision is not None else self.trust.prior) > EVEN_ODDS
 
     def answer(self, question: dict[str, Any]) -> tuple[dict[str, Any], Trace]:
+        final, trace = self._answer(question)
+        waited = getattr(_QUEUE, "waited", None)
+        if waited is not None:  # in line behind the other workers (answer_all)
+            trace.steps["wait"], _QUEUE.waited = round(waited, 4), None
+        run = current()
+        if run is not None:  # every caller (submit, evaluation, ask) logs the same way
+            run.question(trace_row(question, final, trace))
+        return final, trace
+
+    def _answer(self, question: dict[str, Any]) -> tuple[dict[str, Any], Trace]:
         started = time.perf_counter()
         trace = Trace()
-        ws = (load_lab_workspace(question["business_id"], self.data_dir) if self.data_dir
-              else get_lab_workspace(question["business_id"], is_test=self.is_test))
-        trace.normalized = normalize_question(question["question"], protected=shop_vocabulary(ws)).text
-        trace.time = resolve_time(trace.normalized, question["as_of_date"], self.engine, ws)
-        p0, trace.p0_reason = self._p0(question, ws)
+        with timed(trace, "workspace"):  # the first question of a shop loads it; later ones find it cached
+            ws = (load_lab_workspace(question["business_id"], self.data_dir) if self.data_dir
+                  else get_lab_workspace(question["business_id"], is_test=self.is_test))
+        with timed(trace, "normalize"):
+            trace.normalized = normalize_question(question["question"], protected=shop_vocabulary(ws)).text
+        with timed(trace, "period"):
+            trace.time = resolve_time(trace.normalized, question["as_of_date"], self.engine, ws)
+        with timed(trace, "rule"):
+            ruled = self._rule(question, ws)
+        if ruled is not None:
+            # An industry's own records (instalments, repair tickets, trade-ins, brand / size, fee
+            # lines), read from the question's words: what P0 and the parser have no field for.
+            (final, trace.p0_reason), trace.final_branch = ruled, "rule"
+            trace.seconds = round(time.perf_counter() - started, 3)
+            return final, trace
+        with timed(trace, "p0"):
+            p0, trace.p0_reason = self._p0(question, ws)
         trace.p0 = p0
         llm_available = self.parser is not None and self.policy != "p0_only"
         trust_min = TIERED_TRUST_MIN if self.policy == "tiered" else TRUST_MIN
-        trace.route = route(p0, trace.p0_reason, self.trust, schema_guard(trace.normalized, trace.time, ws),
-                            llm_available, trust_min)
+        with timed(trace, "route"):
+            trace.route = route(p0, trace.p0_reason, self.trust, schema_guard(trace.normalized, trace.time, ws),
+                                llm_available, trust_min)
         if trace.route.branch == "unsupported":
             final, trace.final_branch = OutputFormatter.format(question["id"], "unanswerable", None, trace.route.reason), "guard"
         elif not llm_available or (self.policy == "p0_first" and p0.get("type") != "abstain"):
@@ -227,7 +267,7 @@ class Pipeline:
         final, branch = llm, "llm"
         if self.policy in ("router", "tiered") and final.get("type") != "abstain" and not self.llm_trust.passes(trace.llm_status):
             final, branch = OutputFormatter.format(question["id"], "abstain", None), "llm_gated"
-        if final.get("type") == "abstain" and self._fallback_ok(p0, trace.p0_reason):
+        if final.get("type") == "abstain" and self._fallback_ok(p0, trace.p0_reason) and not unmatched_name(trace):
             final, branch = p0, "p0_fallback"
         elif self.policy in ("router", "tiered") and self.arbiter.prefers_p0(p0, final, trace.p0_reason):
             final, branch = p0, "p0_arbiter"
@@ -235,6 +275,20 @@ class Pipeline:
 
 
 NARROWING_OPERATIONS = ("argmax", "argmin", "top_k", "list_values", "list_items", "table", "share")
+
+
+def unmatched_name(trace: Trace) -> bool:
+    """The question names an item, customer, staff ... the parser found nowhere in the data,
+    and P0's reason does not name it either: P0 answered without it (a whole-shop total for
+    "Xiaomi Redmi Note 14 bán được mấy chiếc"), so its answer is not a fallback."""
+    if "_unresolved" not in str(trace.llm_status or ""):
+        return False
+    field = str(trace.llm_status).split(":")[-1].replace("_unresolved", "")
+    spec = (trace.llm or {}).get("raw") or {}
+    values = [f.get("value") for key in ("filters", "part_filters") for f in (spec.get(key) or [])
+              if isinstance(f, dict) and f.get("column") in (field, f"{field}_name", "customer_key" if field == "customer" else field)]
+    reason = " ".join(fold_tokens(str(trace.p0_reason or "")))
+    return not any(v is not None and " ".join(fold_tokens(str(v))) in reason for v in values)
 
 
 def reads_more(llm: Optional[dict[str, Any]]) -> bool:
@@ -256,7 +310,7 @@ def trace_row(question: dict[str, Any], final: dict[str, Any], trace: Trace) -> 
             "normalized": trace.normalized, "time": trace.time.__dict__ if trace.time else None,
             "route": trace.route.__dict__ if trace.route else None, "p0": trace.p0, "p0_reason": trace.p0_reason,
             "llm": trace.llm, "llm_status": trace.llm_status, "guard": trace.guard,
-            "final_branch": trace.final_branch, "final": final, "seconds": trace.seconds}
+            "final_branch": trace.final_branch, "final": final, "seconds": trace.seconds, "steps": trace.steps}
 
 
 def load_trust(path: Optional[Path] = None) -> TrustTable:
@@ -318,6 +372,7 @@ def read_questions(path: Path) -> list[dict[str, Any]]:
     return [json.loads(line) for line in Path(path).read_text(encoding="utf-8").splitlines() if line.strip()]
 
 
+_QUEUE = threading.local()  # seconds the question on this thread waited for the shared lock
 WORKERS = 8  # questions in flight on a vLLM server: 8 at once took ~0.6 s each, one at a time ~4.7 s
 
 
@@ -343,7 +398,9 @@ def answer_all(pipeline: Pipeline, questions: list[dict[str, Any]], workers: int
     lock = threading.Lock()
 
     def locked(question: dict[str, Any]):
+        queued = time.perf_counter()
         with lock:
+            _QUEUE.waited = time.perf_counter() - queued  # Pipeline.answer puts it in the trace
             return attempt(question)
 
     model.outside = lock
@@ -358,16 +415,20 @@ def write_submission(pipeline: Pipeline, questions: list[dict[str, Any]], out: P
                      progress_every: int = 25, workers: int = 1) -> Counter:
     """Answer every question; one {"id","type","answer"} line each in `out`, a trace line each in <out>.log.jsonl.
 
-    A failure on one question writes an abstain for it and the run continues.
+    A failure on one question writes an abstain for it and the run continues. Times and
+    resources go to the run log (runlog.py), not next to the submission.
     """
     out = Path(out)
     out.parent.mkdir(parents=True, exist_ok=True)
-    counts, started = Counter(), time.perf_counter()
+    counts, started, run = Counter(), time.perf_counter(), current()
     with out.open("w", encoding="utf-8") as answers, out.with_suffix(".log.jsonl").open("w", encoding="utf-8") as log:
         for index, (question, result) in enumerate(zip(questions, answer_all(pipeline, questions, workers)), start=1):
             if isinstance(result, Exception):  # one broken question must not stop the submission
                 final = {"id": question["id"], "type": "abstain"}
-                row = {"id": question["id"], "error": f"{type(result).__name__}: {result}", "final": final}
+                row = {"id": question["id"], "business_id": question.get("business_id"),
+                       "error": f"{type(result).__name__}: {result}", "final": final}
+                if run is not None:
+                    run.question(row)  # an answered question logs itself (Pipeline.answer)
             else:
                 final, trace = result
                 row = trace_row(question, final, trace)
@@ -378,6 +439,8 @@ def write_submission(pipeline: Pipeline, questions: list[dict[str, Any]], out: P
             counts[final.get("type")] += 1
             if progress_every and (index % progress_every == 0 or index == len(questions)):
                 print(f"{index}/{len(questions)} {dict(counts)} {time.perf_counter() - started:.0f}s", flush=True)
+    if run is not None:
+        run.metric(submission=str(out), answer_types=dict(counts))
     return counts
 
 
@@ -396,4 +459,5 @@ def stages(final: dict[str, Any], trace: Trace) -> dict[str, Any]:
         "7 nhánh trả lời": trace.final_branch,
         "đáp án": final,
         "giây": trace.seconds,
+        "giây theo bước": trace.steps,
     }

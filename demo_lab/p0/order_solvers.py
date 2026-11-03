@@ -15,6 +15,7 @@ from typing import Any, Optional
 
 from demo_lab.engine.plan_context import resolve_period
 from demo_lab.question.normalizer import fold
+from demo_lab.p0.rounding import half_up
 
 Result = tuple[str, Any, float, Optional[str]]
 CONFIDENCE = 0.95
@@ -192,7 +193,7 @@ def solve_aov(question: str, as_of_date: str, ws: Any, engine: Any) -> Optional[
         tot_ord = row[1] or 0
         if tot_ord == 0:
             return None
-        aov = round(tot_rev / tot_ord)
+        aov = half_up(tot_rev / tot_ord)
         return "number", int(aov), CONFIDENCE, "§1/§2 giá trị trung bình một đơn hàng"
     except Exception:
         return None

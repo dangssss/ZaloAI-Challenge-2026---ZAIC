@@ -14,8 +14,10 @@ if str(ROOT) not in sys.path:
 
 from demo_lab.evaluation.policy_sim import branch_table, load_trace, simulate  # noqa: E402
 from demo_lab.guard.router import TrustTable  # noqa: E402
+from demo_lab.runlog import logged_run  # noqa: E402
 
 
+@logged_run("policy_sim")
 def main() -> None:
     if len(sys.argv) != 2:
         raise SystemExit(__doc__)

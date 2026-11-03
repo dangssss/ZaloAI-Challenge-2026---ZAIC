@@ -19,8 +19,10 @@ if str(ROOT) not in sys.path:
 
 from demo_lab.llm.examples import EXAMPLES_PATH, ExampleStore, verified_examples  # noqa: E402
 from demo_lab.paths import RUNS_DIR  # noqa: E402
+from demo_lab.runlog import logged_run  # noqa: E402
 
 
+@logged_run("spec_examples")
 def main() -> None:
     args = argparse.ArgumentParser()
     args.add_argument("--run", type=Path, default=None)

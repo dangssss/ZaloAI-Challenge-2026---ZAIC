@@ -15,6 +15,8 @@ câu hỏi → 1 chuẩn hoá → 2 kỳ hỏi → 3 schema guard & router ─�
 demo_lab/
 ├── DataMate_Lab.ipynb   notebook: chạy và quan sát mọi bước (bắt đầu từ đây)
 ├── pipeline.py          ghép các bước; build_pipeline, load_model, write_submission, stages
+├── runlog.py            log của mọi lần chạy: console, sự kiện từng câu, thời gian từng bước, CPU/RAM/GPU
+├── logs/                thư mục log, mỗi lần chạy một thư mục con (Git ignore)
 ├── paths.py             đường dẫn repo, train/, resources/, thư mục kết quả
 ├── ingest/              A–B  đọc file shop, README của BTC, hồ sơ shop, view nghiệp vụ trên DuckDB
 ├── question/            1    chuẩn hoá câu (teencode, thiếu dấu), gắn tên hàng / khách
@@ -73,8 +75,21 @@ Mọi lệnh chạy từ **gốc repo** bằng Python của `.venv` (máy không
 
 - `--policy`: `router` (mặc định: P0 khi đáng tin, còn lại LLM), `llm_first`, `p0_first`, `p0_only`. `--model`: `Qwen3-4B` (mặc định), `Qwen2.5-1.5B`, `Phi-4-mini`, `Gemma-4-E2B`.
 - Qwen3-4B mặc định gộp adapter LoRA `demo_lab/checkpoints/finetune-20261031T223852Z` (`pipeline.DEFAULT_LORA`). Thư mục checkpoints không nằm trong git: máy không có adapter thì chạy mô hình gốc và in một dòng báo. `--no-lora` chạy mô hình gốc, `--lora-path <thư mục>` chọn adapter khác.
-- `submit.py` dùng `rulebook.md`, `calendar.csv`, `data/` của chính bộ đề, nên bộ private (shop, ngành mới) chạy y như vậy; ghi thêm `<out>.log.jsonl` từng câu. Câu nào lỗi thành `abstain`, lượt chạy không dừng.
+- `submit.py` dùng `rulebook.md`, `calendar.csv`, `data/` của chính bộ đề, nên bộ private (shop, ngành mới) chạy y như vậy; ghi thêm `<out>.log.jsonl` từng câu; thời gian, tài nguyên và tổng kết lượt chạy nằm ở log hệ thống (bên dưới). Câu nào lỗi thành `abstain`, lượt chạy không dừng.
 - Kết quả các lần chạy: `.cache/datamate_lab/<run>/` (Git ignore).
+
+## Log hệ thống
+
+Mọi script ở `scripts/` (trừ `validate_submission.py`, viết để chạy độc lập, và `plan_check.py`) ghi một thư mục log mỗi lần chạy, kể cả `train_unsloth_lora.py` trong môi trường huấn luyện riêng (`runlog.py` chỉ dùng thư viện chuẩn; thêm sự kiện `train_step` mỗi lần trainer báo loss, learning rate, grad norm), `demo_lab/logs/<YYYYmmdd-HHMMSS>_<tên script>/`; đổi chỗ bằng biến môi trường `DATAMATE_LOG_DIR`.
+
+| File | Nội dung |
+|---|---|
+| `console.log` | mọi dòng lượt chạy in ra (stdout, stderr) |
+| `events.jsonl` | sự kiện có cấu trúc: `run_start`, `stage_start` / `stage_end`, `metric`, một `question` mỗi câu (router, P0, spec LLM, token, guard, nhánh, giây theo bước: `workspace`, `normalize`, `period`, `rule`, `p0`, `route`, `llm_parse`, `execute`, `guard`, `wait`), `perturbation` (robustness), `run_end` |
+| `resources.jsonl` | mỗi 2 giây: CPU %, RAM của tiến trình (gồm tiến trình con), CPU %, RAM % của máy, bộ nhớ và % dùng GPU (`nvidia-smi`, gồm cả server vLLM) |
+| `summary.json` | lệnh, commit git, giờ bắt đầu / kết thúc, trạng thái (`ok` / `error` kèm traceback / `interrupted`), thời gian từng giai đoạn, chỉ số (PA, số đúng / sai ...), tổng kết câu hỏi (loại đáp án, nhánh, giây theo bước: tổng / trung bình / p95 / max, lượt gọi LLM và token, lỗi), đỉnh và trung bình tài nguyên |
+
+`demo_lab/logs/runs.jsonl` thêm một dòng mỗi lần chạy (tên, thư mục, giờ, số giây, trạng thái, commit, tham số) để xem lại lịch sử. Gọi pipeline ngoài một lượt chạy (notebook, test) thì không ghi gì.
 
 ## Quy tắc dữ liệu
 

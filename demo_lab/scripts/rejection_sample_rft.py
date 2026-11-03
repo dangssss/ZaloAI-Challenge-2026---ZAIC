@@ -35,6 +35,7 @@ from demo_lab.llm.finetune import CANDIDATES, Rescuer, paraphrase, reply, rescue
 from demo_lab.llm.query_parser import QueryParser  # noqa: E402
 from demo_lab.paths import RUNS_DIR, TRAIN_DIR  # noqa: E402
 from demo_lab.pipeline import build_pipeline, load_model  # noqa: E402
+from demo_lab.runlog import logged_run  # noqa: E402
 
 
 def read_jsonl(path: Path) -> list[dict]:
@@ -48,6 +49,7 @@ def newest_train_run() -> Path:
     return runs[-1].parent
 
 
+@logged_run("rejection_sample_rft")
 def main() -> None:
     args = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     args.add_argument("--split", default="train", choices=["train"], help="only train: held-out splits stay unseen")

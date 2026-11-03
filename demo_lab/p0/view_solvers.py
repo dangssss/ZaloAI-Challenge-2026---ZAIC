@@ -19,6 +19,7 @@ from typing import Any, Optional
 
 from demo_lab.ingest.canonical_views import CanonicalViews, get_canonical_views, name_key
 from app.ingestion import strip_accents
+from demo_lab.p0.rounding import quantity
 
 CONFIDENCE = 0.95
 Result = tuple[str, Any, float, Optional[str]]
@@ -147,7 +148,7 @@ def answer(kind: str, question: str, start: str, end: str, views: CanonicalViews
                     f"View: tồn {product} hết {end}"), "ok"
         if large is not None:
             return None, "large_unit_without_remainder"  # e.g. "còn mấy thùng": not a rulebook format
-        return ("number", int(round(stock)), CONFIDENCE, f"View: tồn {product} hết {end}"), "ok"
+        return ("number", quantity((stock)), CONFIDENCE, f"View: tồn {product} hết {end}"), "ok"
     return None, "unknown_family"
 
 
@@ -200,7 +201,7 @@ def solve(question: str, as_of_date: str, ws: Any, temporal_engine: Any) -> Opti
                 else:
                     u_mask = (lines["unit"].map(fold) == target_unit) | lines["product"].map(fold).str.contains(r"\b" + target_unit + r"\b")
                 matched = in_p[u_mask & ~in_p["is_service_fee"]]
-                val = int(round(matched["base_qty"].sum() if matched["base_qty"].sum() else matched["qty"].sum()))
+                val = quantity((matched["base_qty"].sum() if matched["base_qty"].sum() else matched["qty"].sum()))
                 return "number", val, CONFIDENCE, f"View: tổng số lượng bán tính theo {target_unit}"
             return None
         result, _ = answer(kind, question, start, end, get_canonical_views(ws))

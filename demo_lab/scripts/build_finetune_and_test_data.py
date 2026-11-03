@@ -34,6 +34,7 @@ from demo_lab.ingest.workspace import load_lab_workspace  # noqa: E402
 from demo_lab.llm.query_spec import QuerySpec, parse_spec  # noqa: E402
 from demo_lab.paths import TRAIN_DIR  # noqa: E402
 from demo_lab.question.normalizer import normalize_question, shop_vocabulary  # noqa: E402
+from demo_lab.runlog import logged_run  # noqa: E402
 
 
 SYNTACTIC_PATTERNS = [
@@ -232,6 +233,7 @@ def build_datasets(train_dir: Path, output_dir: Path) -> None:
     print(f"3. Synthetic Private Test Answers: {syn_a_out} ({len(synthetic_test_answers)} answers)")
 
 
+@logged_run("build_finetune_and_test_data")
 def main() -> None:
     parser = argparse.ArgumentParser(description="Generate fine-tune dataset and synthetic test benchmark")
     parser.add_argument("--train-dir", type=Path, default=TRAIN_DIR, help="Path to base train directory")

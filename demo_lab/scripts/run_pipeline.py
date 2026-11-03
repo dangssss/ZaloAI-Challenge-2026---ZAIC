@@ -22,8 +22,10 @@ from demo_lab.evaluation.runner import run_split  # noqa: E402
 from demo_lab.evaluation.runs import SPLITS  # noqa: E402
 from demo_lab.llm.local_model import BACKENDS, DEFAULT_BACKEND, DEFAULT_MODEL, MODELS  # noqa: E402
 from demo_lab.pipeline import DEFAULT_LORA, POLICIES, WORKERS, build_pipeline, load_model  # noqa: E402
+from demo_lab.runlog import current, logged_run  # noqa: E402
 
 
+@logged_run("run_pipeline")
 def main() -> None:
     args = argparse.ArgumentParser(description="Run evaluation pipeline on a data split")
     args.add_argument("--split", default="train", choices=["train", *SPLITS])
@@ -47,6 +49,8 @@ def main() -> None:
     metrics = report["metrics"]
     print(json.dumps({k: v for k, v in report.items() if k != "metrics"}, ensure_ascii=False))
     print(f"PA {metrics['PA']} correct {metrics['Correct']} wrong {metrics['Incorrect']} abstain {metrics['Abstain']}")
+    current().metric(split=options.split, policy=options.policy, run_dir=str(run_dir),
+                     **{k: metrics[k] for k in ("PA", "Correct", "Incorrect", "Abstain")})
     print("RUN", run_dir)
 
 

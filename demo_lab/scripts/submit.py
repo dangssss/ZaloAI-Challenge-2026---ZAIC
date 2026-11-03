@@ -15,7 +15,9 @@ The default policy is router: on train (one shop held out at a time) it scores 0
 against 0.9010 for p0_first, which submits every P0 answer whatever its solver's record.
 
 Each line of the output: {"id", "type", "answer"} (or "reason" for unanswerable).
-A trace line per question goes to <out>.log.jsonl.
+A trace line per question goes to <out>.log.jsonl. The run itself (console, one event per
+question with its step times, CPU / RAM / GPU samples, summary) goes to the run log,
+demo_lab/logs/<time>_submit/ (runlog.py).
 """
 
 from __future__ import annotations
@@ -31,8 +33,10 @@ if str(ROOT) not in sys.path:
 from demo_lab.llm.local_model import BACKENDS, DEFAULT_BACKEND, DEFAULT_MODEL, MODELS  # noqa: E402
 from demo_lab.pipeline import (DEFAULT_LORA, POLICIES, WORKERS, build_pipeline, load_model,  # noqa: E402
                                read_questions, write_submission)
+from demo_lab.runlog import current, logged_run  # noqa: E402
 
 
+@logged_run("submit")
 def main() -> None:
     args = argparse.ArgumentParser(description="Generate submission for evaluation/test set")
     args.add_argument("--set-dir", required=True, type=Path)
@@ -55,11 +59,16 @@ def main() -> None:
         if not (options.set_dir / name).exists():
             raise SystemExit(f"{options.set_dir} has no {name}")
     questions = read_questions(options.set_dir / "questions.jsonl")[:options.limit]
-    model = None if options.policy == "p0_only" else load_model(
-        options.model, lora_path=None if options.no_lora else options.lora_path, backend=options.backend, vllm_url=options.vllm_url
-    )
-    write_submission(build_pipeline(options.set_dir, options.policy, model), questions, options.out,
-                     progress_every=options.progress_every, workers=options.workers)
+    run = current()
+    with run.stage("model_load"):
+        model = None if options.policy == "p0_only" else load_model(
+            options.model, lora_path=None if options.no_lora else options.lora_path, backend=options.backend,
+            vllm_url=options.vllm_url)
+    with run.stage("pipeline_build"):
+        pipeline = build_pipeline(options.set_dir, options.policy, model)
+    run.metric(set_dir=str(options.set_dir), policy=options.policy, questions=len(questions))
+    with run.stage("answer"):
+        write_submission(pipeline, questions, options.out, progress_every=options.progress_every, workers=options.workers)
     print("WROTE", options.out, "and", options.out.with_suffix(".log.jsonl"))
 
 

@@ -11,6 +11,7 @@ from typing import Any, Optional
 
 from demo_lab.engine.plan_context import resolve_period
 from demo_lab.question.normalizer import fold
+from demo_lab.p0.rounding import half_up
 
 CONFIDENCE = 0.95
 Result = tuple[str, Any, float, Optional[str]]
@@ -66,6 +67,6 @@ def solve_category_revenue(question: str, as_of_date: str, ws: Any, engine: Any)
         val = ws.duckdb_conn.execute(query).fetchone()[0]
         if val is None:
             val = 0.0
-        return "number", int(round(val)), CONFIDENCE, f"§1 doanh thu nhóm hàng {matched}"
+        return "number", half_up((val)), CONFIDENCE, f"§1 doanh thu nhóm hàng {matched}"
     except Exception:
         return None

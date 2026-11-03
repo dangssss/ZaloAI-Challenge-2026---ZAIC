@@ -34,9 +34,12 @@ class NormalizerTests(unittest.TestCase):
         self.assertEqual(n("co bao nhieudon").folded, "co bao nhieu don")
 
     def test_correct_words_numbers_and_shop_names_are_kept(self):
-        for text in ["lưới B40 mạ kẽm khổ 1.5m", "đạt từ 3tr7 trở lên", "nhân viên NV005", "bán 119k"]:
+        for text in ["lưới B40 mạ kẽm khổ 1.5m", "nhân viên NV005"]:
             with self.subTest(text=text):
                 self.assertEqual(n(text).text, text)
+        # money shorthand is spelled out, not "corrected" as a typo
+        self.assertEqual(n("đạt từ 3tr7 trở lên").text, "đạt từ 3.700.000 đồng trở lên")
+        self.assertEqual(n("bán 119k").text, "bán 119.000 đồng")
         self.assertEqual(n("bit tet bo", protected={"bit", "tet"}).text, "bit tet bo")
         self.assertEqual(n("bit tet bo").text, "biết tet bo")
 
@@ -73,6 +76,25 @@ class LinkerTests(unittest.TestCase):
         self.assertFalse(result.linked)
         result = link(fold("doanh thu thang 3"), self.NAMES)
         self.assertIsNone(result.name)
+
+
+class MoneyShorthandTests(unittest.TestCase):
+    def test_scales_become_dong(self):
+        from demo_lab.question.normalizer import money_shorthand
+        cases = {"đơn từ 3tr7 trở lên": "đơn từ 3.700.000 đồng trở lên", "từ 100k trở lên": "từ 100.000 đồng trở lên",
+                 "1tr250": "1.250.000 đồng", "50k5 mỗi ly": "50.500 đồng mỗi ly", "1,8 triệu": "1.800.000 đồng",
+                 "trên 1.5tr": "trên 1.500.000 đồng", "200 nghìn": "200.000 đồng", "10k/ly": "10.000 đồng/ly"}
+        for text, expected in cases.items():
+            with self.subTest(text=text):
+                self.assertEqual(money_shorthand(text), expected)
+
+    def test_units_and_names_untouched(self):
+        from demo_lab.question.normalizer import money_shorthand
+        for text in ["5kg gạo", "Coca 330ml", "Sữa Friso Gold số 4 850g", "tháng 3/2026", "bán 2 củ sạc",
+                     "giá 1.200đ lên 1.300đ", "th3 tr", "Tháng 4/2026 tỉ lệ huỷ", "Enterogermina 2 tỷ/5ml",
+                     "tháng 3/2026 tr", "3 tỷ", "2 k"]:
+            with self.subTest(text=text):
+                self.assertEqual(money_shorthand(text), text)
 
 
 if __name__ == "__main__":

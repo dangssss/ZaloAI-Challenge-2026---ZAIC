@@ -16,6 +16,7 @@ from demo_lab.engine.plan_context import (
     Period, PlanError, build_sales_context, check_coverage, resolve_period,
 )
 from demo_lab.question.normalizer import fold
+from demo_lab.p0.rounding import half_up
 
 CONFIDENCE = 0.95
 Result = tuple[str, Any, float, Optional[str]]
@@ -65,7 +66,7 @@ def solve_prescription(question: str, as_of_date: str, ws: Any, engine: Any) -> 
         matched = in_period[in_period["prescription"].fillna(False) == target_val]
         rev = matched["amount"].sum()
         label = "hàng không kê đơn (OTC)" if is_otc else "thuốc kê đơn (Rx)"
-        return "number", int(round(rev)), CONFIDENCE, f"§1/§6 doanh thu {label} trong kỳ"
+        return "number", half_up((rev)), CONFIDENCE, f"§1/§6 doanh thu {label} trong kỳ"
     except PlanError as err:
         if err.reason in ("not_recorded", "outside_data"):
             return ("unanswerable", None, 0.80, "§7 kỳ hỏi nằm ngoài dữ liệu của shop")

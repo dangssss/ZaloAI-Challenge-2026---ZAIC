@@ -24,18 +24,27 @@ class Concept:
     name: str
     asked: re.Pattern       # on the folded question
     recorded: re.Pattern    # on a folded column name or description
+    unmarked: Optional[re.Pattern] = None  # asked only by a question typed without marks ("ly do" = "ly đó")
 
 
-def _concept(name: str, asked: str, recorded: str) -> Concept:
-    return Concept(name, re.compile(asked), re.compile(recorded))
+def _concept(name: str, asked: str, recorded: str, unmarked: Optional[str] = None) -> Concept:
+    return Concept(name, re.compile(asked), re.compile(recorded), re.compile(unmarked) if unmarked else None)
 
 
 CONCEPTS = (
     _concept("giới tính khách", r"\bkhach(?: hang)? (?:nam|nu)\b|\bgioi tinh\b", r"\bgioi tinh\b|\bgender\b|\bsex\b"),
     _concept("địa chỉ khách", r"\bkhach(?: hang)?(?: nha)?(?: o)? (?:duong|pho|phuong|quan|huyen)\b|\bdia chi\b",
              r"\bdia chi\b|\baddress\b|\bduong pho\b|\bphuong\b|\bquan huyen\b"),
-    _concept("lý do huỷ / trả", r"\b(?:huy|tra|tra hang|tra lai) (?:vi|do|boi)\b|\bly do\b",
-             r"\bly do\b|\breason\b|\bnguyen nhan\b"),
+    # Read with marks: "trả vì" asks a reason, "trả ví điện tử" is a payment method; without
+    # marks only "lý do", "vì sao", "tại sao" ask one.
+    _concept("lý do huỷ / trả", r"\b(?:hủy|huỷ|trả|trả hàng|trả lại) (?:vì|bởi)\b|\b(?:hủy|huỷ|trả lại) do\b|"
+                                r"\b(?:lý do|vi sao|vì sao|tai sao|tại sao)\b",
+             r"\bly do\b|\breason\b|\bnguyen nhan\b", unmarked=r"\bly do\b"),
+    # Opinions the books do not hold; the rulebook defines "chăm chỉ", "trung thành", "sộp",
+    # "ưa chuộng", "đắt khách" ... by counts, so those are not here.
+    _concept("đánh giá chủ quan", r"\b(?:chat luong (?:tot|cao) nhat|ngon nhat|uy tin|dang tin cay|than thien|"
+                                  r"nhiet tinh|dep nhat|tay nghe|xin nhat|hai long nhat)\b",
+             r"\bdanh gia\b|\brating\b|\bnhan xet\b|\bdiem hai long\b"),
     _concept("đánh giá nhân viên", r"\b(?:khen|che|phan nan|than phien|tan tam|le phep|chu dao|thai do|hai long)\b",
              r"\bdanh gia\b|\bphan hoi\b|\bfeedback\b|\brating\b|\bnhan xet\b"),
     _concept("liều dùng", r"\blieu(?: dung| luong)?\b|\buong moi lan\b|\bmoi lan uong\b|\bcach dung\b",
@@ -56,9 +65,12 @@ def _column_texts(profile: ShopProfile) -> list[str]:
 def missing_information(question: str, profile: ShopProfile) -> Optional[str]:
     """The concept the question asks about that no column of the shop records, or None."""
     folded = fold(question)
+    marked = question.lower()
     texts = None
     for concept in CONCEPTS:
-        if not concept.asked.search(folded):
+        plain = marked == folded  # typed without Vietnamese marks
+        if not (concept.asked.search(folded) or concept.asked.search(marked)
+                or (plain and concept.unmarked is not None and concept.unmarked.search(folded))):
             continue
         texts = texts if texts is not None else _column_texts(profile)
         if not any(concept.recorded.search(text) for text in texts):

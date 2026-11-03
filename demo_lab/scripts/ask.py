@@ -21,8 +21,10 @@ if str(ROOT) not in sys.path:
 from demo_lab.llm.local_model import DEFAULT_MODEL, MODELS  # noqa: E402
 from demo_lab.paths import TRAIN_DIR  # noqa: E402
 from demo_lab.pipeline import build_pipeline, load_model, stages  # noqa: E402
+from demo_lab.runlog import logged_run  # noqa: E402
 
 
+@logged_run("ask")
 def main() -> None:
     if hasattr(sys.stdout, "reconfigure"):
         sys.stdout.reconfigure(encoding="utf-8")  # Vietnamese text on a Windows console

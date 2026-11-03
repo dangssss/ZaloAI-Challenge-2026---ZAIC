@@ -124,11 +124,12 @@ def solve_unanswerable(question: str, as_of_date: str, ws: Any, engine: Any) -> 
             any(k in fold(tbl) for k in ["congno", "sono", "tragop", "so_no", "soquy"])
             for tbl in ws.tables
         )
-        if not has_debt and "sales" in ws.tables:
-            cols = [c[1] for c in ws.duckdb_conn.execute("PRAGMA table_info(sales)").fetchall()]
-            if "_debt" in cols:
-                val = ws.duckdb_conn.execute("SELECT SUM(_debt) FROM sales WHERE _debt > 0").fetchone()[0]
-                has_debt = val is not None and val > 0
+        if not has_debt:
+            # A shop records debt when some column holds it, even if every value is 0
+            # (then the answer is 0, not §7). app.ingestion writes _debt = 0 for shops
+            # without such a column, so the loaded value cannot tell the two apart.
+            has_debt = any(re.search(r"(?:^|_)(?:con_no|cong_no|du_no|so_no|debt|con_thieu)(?:_|$)", str(column))
+                           for table in ws.tables.values() for column in getattr(table, "columns", []))
         if not has_debt:
             return "unanswerable", None, CONFIDENCE, "§7 dữ liệu không có theo dõi công nợ"
 

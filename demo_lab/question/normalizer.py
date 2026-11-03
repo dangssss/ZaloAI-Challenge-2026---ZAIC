@@ -4,7 +4,8 @@ Public questions are written like chat messages: "th3/2026 sốp mik bnhiu đh z
 "kòn nợ", "nhaapj hàng", "nhap hagn", "doanhthu". This module rewrites such
 tokens to plain Vietnamese and leaves everything else untouched:
 
-* numbers and tokens with digits ("3tr7", "119k", "400mg", "nv005") are kept;
+* money shorthand is spelled out ("3tr7" -> "3.700.000 đồng", "119k" -> "119.000 đồng");
+  other tokens with digits ("400mg", "nv005", "1.5m") are kept;
 * words of the shop's own data (product, group, customer, staff names) are
   passed in as `protected` and never changed;
 * a generic correction is applied only when the result is a known word of
@@ -51,7 +52,7 @@ TOKEN_MAP: dict[str, str] = {
 # ("mô" means nào, but "mo" may be mỡ or mơ in a product name).
 ORIGINAL_MAP: dict[str, str] = {
     "mô": "nào", "rứa": "vậy", "mí": "mấy", "dảm": "giảm", "xố": "số", "nệ": "lệ", "dề": "về",
-    "đượt": "được", "lựơt": "lượt",
+    "đượt": "được", "lựơt": "lượt", "kó": "có", "nhìu": "nhiều",
 }
 MONTH_RULES: tuple[tuple[re.Pattern[str], str], ...] = (
     (re.compile(r"(?<![\w/])[Tt]h\s?(\d{1,2})(?=\b)"), r"tháng \1"),          # th3/2026, Th 7
@@ -62,6 +63,35 @@ MONTH_RULES: tuple[tuple[re.Pattern[str], str], ...] = (
     (re.compile(r"(?<![\w/])[Bb]ữa qua(?![\w/])", re.IGNORECASE), "hôm qua"),
     (re.compile(r"(?<![\w/])[Bb]ua qua(?![\w/])", re.IGNORECASE), "hôm qua"),
 )
+# No "tỷ"/"tỉ": "tỉ lệ" follows a year ("tháng 4/2026 tỉ lệ huỷ") and "2 tỷ" counts
+# bacteria in a product name (Enterogermina 2 tỷ/5ml); shop questions do not ask in tỷ.
+_SCALES = {"k": 1_000, "nghìn": 1_000, "nghin": 1_000, "ngàn": 1_000, "ngan": 1_000,
+           "tr": 1_000_000, "triệu": 1_000_000, "trieu": 1_000_000}
+# "3tr7", "1tr250", "50k5": the digits after the scale are its fraction (3,7 triệu).
+_MONEY_GLUED = re.compile(r"(?<![\w.,/])(\d+)(k|tr)(\d{1,3})(?![\w.,])", re.IGNORECASE)
+# "100k", "1.5tr" glued to the number; "1,8 triệu", "200 nghìn" may take a space
+# ("5kg", "250g" are not money; a number after "/" is part of a date).
+_MONEY_SCALED = re.compile(r"(?<![\w.,/])(\d+(?:[.,]\d+)?)(?:(k|tr)|\s?(nghìn|nghin|ngàn|ngan|triệu|trieu))(?![\w])",
+                           re.IGNORECASE)
+
+
+def _dong(value: float) -> str:
+    return f"{int(round(value)):,}".replace(",", ".") + " đồng"
+
+
+def money_shorthand(text: str) -> str:
+    """Spell money shorthand as a number of dong: '3tr7' -> '3.700.000 đồng', '100k' -> '100.000 đồng'."""
+    text = _MONEY_GLUED.sub(lambda m: _dong((int(m[1]) + float("0." + m[3])) * _SCALES[m[2].lower()]), text)
+
+    def scaled(m: re.Match) -> str:
+        number = m[1]
+        # "1.800" with a scale is a decimal written with a dot only when it is not a thousands group
+        value = float(number.replace(",", ".")) if not re.fullmatch(r"\d{1,3}(?:\.\d{3})+", number) else float(number.replace(".", ""))
+        return _dong(value * _SCALES[(m[2] or m[3]).lower()])
+
+    return _MONEY_SCALED.sub(scaled, text)
+
+
 _WORD = re.compile(r"[^\W_]+", re.UNICODE)
 # Counting units of the shops (folded); real words even when a question has no marks.
 UNIT_WORDS = {
@@ -173,6 +203,10 @@ def normalize_question(question: str, protected: Iterable[str] = (), vocab: Opti
         if new != text:
             changes.append((text, new, "month_shorthand"))
             text = new
+    new = money_shorthand(text)
+    if new != text:
+        changes.append((text, new, "money_shorthand"))
+        text = new
 
     unknown: list[str] = []
     out: list[str] = []
@@ -187,6 +221,8 @@ def normalize_question(question: str, protected: Iterable[str] = (), vocab: Opti
             pass
         elif lower in ORIGINAL_MAP:
             replacement, rule = ORIGINAL_MAP[lower], "abbreviation"
+            if folded == "nhiu" and fold(out[-2] if len(out) > 1 else "").endswith("bao"):
+                replacement = "nhiêu"  # "bao nhìu" is "bao nhiêu"
         elif folded in TOKEN_MAP:
             replacement, rule = TOKEN_MAP[folded], "abbreviation"
         elif (folded in vocab or folded in UNIT_WORDS or fold(word) != lower or not folded.isascii()

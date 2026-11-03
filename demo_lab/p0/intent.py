@@ -28,7 +28,7 @@ from demo_lab.question.normalizer import fold_tokens
 
 STATUS_REASON = re.compile(r"cancel|return|refund|\bhuy\b|tra hang", re.IGNORECASE)
 STATUS_WORDS = re.compile(r"\b(huy|hoan|tra hang|tra lai|doi tra|bom|that bai|khong thanh concg|tra ve)\b")
-TWO_VALUES = re.compile(r"\blan luot\b|\bben nao\b|\bmoi ben\b|\bhai so\b|\b2 so\b|bao nhieu.*\b(va|con)\b.*bao nhieu|bao nhieu.*,.*bao nhieu|doanh thu .* va doanh thu|dthu .* va dthu|so don .* va so don|moi loai (bao nhieu|bn|bnhiu|nhiu)")
+TWO_VALUES = re.compile(r"\blan luot\b|\bben nao\b|\bmoi ben\b|\bhai so\b|\b2 so\b|bao nhieu.*\b(va|con)\b.*bao nhieu|bao nhieu\b.+\bbao nhieu\b|doanh thu .* va doanh thu|dthu .* va dthu|so don .* va so don|moi loai (bao nhieu|bn|bnhiu|nhiu)")
 STOCK_CHANGE = re.compile(r"\bnhap\b.*\btru\b.*\bban\b|\bban\b.*\btru\b.*\bnhap\b")
 STOCK_IN_WAREHOUSE = re.compile(r"\b(ton kho|nam trong kho|trong kho|ton cuoi|luu kho)\b")
 DEBT_WORDS = re.compile(r"\b(cong no|khoan no|tuoi no|khach tra no|thu hoi.*no|no qua.*ngay|con no bn|con no bao nhieu)\b")
@@ -56,6 +56,12 @@ QUALIFIERS = re.compile(
 NAMED_CUSTOMER = re.compile(r"\b(?:khách|khach|kh)(?: hàng| hang)?\s+((?:[A-ZĐ][\wÀ-ỹ]*\s*){2,4})")
 
 
+# "Which item / customer / mechanic ..." asks for a name; "bao nhiêu", "mấy", "%" ask for an amount.
+ASKS_ENTITY = re.compile(r"\b(?:mat hang|san pham|mon|hang|khach(?: hang)?|nhan vien|nv|tho|nha cung cap|ncc|nhom|"
+                         r"dong may)\b(?:\s+\w+){0,2}?\s+(?:nao|gi)\b|\bai\b|\bla gi\b")
+ASKS_AMOUNT = re.compile(r"\b(?:bao nhieu|bnhiu|bn|may|tong|phan tram|ti le|ty le)\b|%")
+
+
 def unread(question: str, reason: Optional[str]) -> list[str]:
     """Qualifiers the question has and the P0 solver's reason does not name."""
     words, said = " ".join(fold_tokens(question)), " ".join(fold_tokens(reason or ""))
@@ -76,6 +82,8 @@ def contradiction(question: str, answer_type: Optional[str], reason: Optional[st
     reason_fold = " ".join(fold_tokens(reason_str))
     if STATUS_REASON.search(reason_str) and not STATUS_WORDS.search(words):
         return "order_status"
+    if answer_type in ("number", "percent") and ASKS_ENTITY.search(words) and not ASKS_AMOUNT.search(words):
+        return "asks_entity"  # "mặt hàng nào thu về nhiều tiền nhất" names an item, not an amount
     if answer_type in SCALAR_TYPES and TWO_VALUES.search(words):
         return "two_values"
     if STOCK_CHANGE.search(words) and not PURCHASE_REASON.search(reason_str):

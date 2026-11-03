@@ -24,10 +24,12 @@ if str(ROOT) not in sys.path:
 
 from demo_lab.evaluation.runs import SPLITS, LabConfig, evaluate_planner, load_split, split_by_shop, write_json  # noqa: E402
 from demo_lab.guard.router import TRUST_PATH, TrustTable  # noqa: E402
+from demo_lab.runlog import current, logged_run  # noqa: E402
 
 OUT_DIR = ROOT / ".cache/datamate_lab/p0"
 
 
+@logged_run("p0_records")
 def main() -> None:
     args = argparse.ArgumentParser()
     args.add_argument("--split", default="train", choices=["train", *SPLITS])
@@ -40,6 +42,7 @@ def main() -> None:
     questions, truths = load_split(config, options.split)
     result = evaluate_planner(config, questions, truths, use_view_solvers=True, normalize_questions=True)
     print(options.split, result["metrics"]["PA"], result["metrics"]["Correct"], result["metrics"]["Incorrect"])
+    current().metric(split=options.split, **{k: result["metrics"][k] for k in ("PA", "Correct", "Incorrect")})
     if options.split in SPLITS:
         write_json(OUT_DIR / f"{options.split}_metrics.json", {k: v for k, v in result.items() if k != "records"})
         return

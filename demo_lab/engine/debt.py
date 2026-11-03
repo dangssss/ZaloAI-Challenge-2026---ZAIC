@@ -62,8 +62,12 @@ def build_orders(context: SalesContext) -> tuple[pd.DataFrame, pd.DataFrame]:
     return orders, paid
 
 
-def _remaining(orders: pd.DataFrame, paid: pd.DataFrame, day: str) -> pd.Series:
-    """Unpaid amount of each eligible order placed up to `day`, at the end of `day`."""
+def _remaining(orders: pd.DataFrame, paid: pd.DataFrame, day: str, known_from: Optional[str] = None) -> pd.Series:
+    """Unpaid amount of each eligible order placed up to `day`, at the end of `day`.
+
+    Debt read from notes is known at the end of the data only: an earlier day is §7."""
+    if known_from and day < known_from:
+        raise PlanError("debt_history_not_recorded")
     placed = orders[orders["eligible"] & (orders["day"] <= day)]
     paid_by_order = paid[paid["paid_date"] <= day].groupby("order_id")["amount"].sum()
     return placed["total"] - paid_by_order.reindex(placed.index, fill_value=0.0)
@@ -78,7 +82,7 @@ def debt_value(context: SalesContext, measure: str, period: Optional[Period], as
     if measure == "debt_age_amount":
         raise PlanError("debt_age_needs_having")
     if measure in ("debt_outstanding", "debtor_count"):
-        remaining = _remaining(orders, paid, as_of_day)
+        remaining = _remaining(orders, paid, as_of_day, context.views.meta.get("debt_known_from"))
         owing = remaining[remaining > HALF_DONG]
         if measure == "debt_outstanding":
             return float(owing.sum())
@@ -102,7 +106,7 @@ def debt_value(context: SalesContext, measure: str, period: Optional[Period], as
 def aged_debt(context: SalesContext, as_of_day: str, compare: Any, age_days: float) -> float:
     """Debt still owed on orders whose age (days since ordering, today = 0) passes `compare`."""
     orders, paid = build_orders(context)
-    remaining = _remaining(orders, paid, as_of_day)
+    remaining = _remaining(orders, paid, as_of_day, context.views.meta.get("debt_known_from"))
     owing = remaining[remaining > HALF_DONG]
     ages = (pd.Timestamp(as_of_day) - pd.to_datetime(orders.loc[owing.index, "day"])).dt.days
     return float(owing[[compare(age, age_days) for age in ages]].sum())
@@ -111,7 +115,7 @@ def aged_debt(context: SalesContext, as_of_day: str, compare: Any, age_days: flo
 def debt_by_customer(context: SalesContext, as_of_day: str) -> pd.Series:
     """Outstanding debt per customer at the end of `as_of_day` (walk-in orders have no row)."""
     orders, paid = build_orders(context)
-    remaining = _remaining(orders, paid, as_of_day)
+    remaining = _remaining(orders, paid, as_of_day, context.views.meta.get("debt_known_from"))
     owing = remaining[remaining > HALF_DONG]
     keys = orders.loc[owing.index, "customer_key"]
     return owing[keys.notna()].groupby(keys[keys.notna()]).sum()

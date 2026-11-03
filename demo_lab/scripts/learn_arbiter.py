@@ -23,8 +23,10 @@ if str(ROOT) not in sys.path:
 from demo_lab.guard.arbiter import ARBITER_PATH, MIN_DISAGREEMENTS, Arbiter  # noqa: E402
 from demo_lab.guard.llm_trust import LLM_GATE, LLM_TRUST_PATH, LLMTrust  # noqa: E402
 from demo_lab.paths import RUNS_DIR  # noqa: E402
+from demo_lab.runlog import logged_run  # noqa: E402
 
 
+@logged_run("learn_arbiter")
 def main() -> None:
     args = argparse.ArgumentParser()
     args.add_argument("--run", type=Path, default=None)

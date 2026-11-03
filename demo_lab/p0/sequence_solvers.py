@@ -18,6 +18,7 @@ from demo_lab.engine.plan_context import (
     coded_values, resolve_period,
 )
 from demo_lab.question.normalizer import fold
+from demo_lab.p0.rounding import half_up
 
 CONFIDENCE = 0.95
 Result = tuple[str, Any, float, Optional[str]]
@@ -171,7 +172,7 @@ def solve_sequence(question: str, as_of_date: str, ws: Any, engine: Any) -> Opti
         for m_key, start, end in months:
             m_lines = lines[(lines["day"] >= start) & (lines["day"] <= end) & lines["order_valid"]]
             rev = m_lines["amount"].sum()
-            revs.append((m_key, int(round(rev))))
+            revs.append((m_key, half_up((rev))))
 
         # Case 1: Asking for max revenue month
         if any(k in q for k in ["lon nhat", "cao nhat", "nhieu tien nhat", "thang nao"]):
@@ -263,7 +264,7 @@ def solve_dual(question: str, as_of_date: str, ws: Any, engine: Any) -> Optional
                 else:
                     sub = in_period[in_period["payment"].isin(actual_codes)]
                 rev = sub["amount"].sum()
-                res.append(int(round(rev)))
+                res.append(half_up((rev)))
         else:
             for norm_val, raw_kw in ordered_items:
                 actual_codes = coded_values(context, "channel", raw_kw)
@@ -272,7 +273,7 @@ def solve_dual(question: str, as_of_date: str, ws: Any, engine: Any) -> Optional
                 else:
                     sub = in_period[in_period["channel"].isin(actual_codes)]
                 rev = sub["amount"].sum()
-                res.append(int(round(rev)))
+                res.append(half_up((rev)))
 
         return "list", res, CONFIDENCE, f"§1 so sánh doanh thu hai {target_type}: {ordered_items[0][1]} vs {ordered_items[1][1]}"
     except PlanError as err:
