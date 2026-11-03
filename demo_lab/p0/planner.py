@@ -26,10 +26,14 @@ from demo_lab.p0.intent import EXPIRY_WORDS, contradiction
 from demo_lab.question.normalizer import fold_tokens
 
 # What a "which ..." question asks for, on folded words; first match wins.
+# A bare "khách" is often the agent of a product question ("hàng nào được khách
+# ưa chuộng nhất" asks which product), so the product pattern comes first — and
+# "khách hàng nào" is excluded from it, because there the customer *is* the noun.
 ASKED_KINDS = (("staff", re.compile(r"\bnhan vien\b|\bthu ngan\b")),
                ("supplier", re.compile(r"\bnha cung cap\b|\bncc\b")),
-               ("customer", re.compile(r"\bkhach\b")),
-               ("product", re.compile(r"\b(?:hang|mon|san pham|mat hang|thuoc|sp) nao\b|\bban chay\b")))
+               ("product", re.compile(r"(?<!khach )\b(?:hang|mon|san pham|mat hang|thuoc|sp) nao\b"
+                                      r"|\bban chay\b")),
+               ("customer", re.compile(r"\bkhach\b")))
 
 
 def kind_names(ws: Any) -> dict[str, set[str]]:
@@ -238,6 +242,16 @@ class LabPlanner:
             if day_cnt:
                 return self.planner._enforce_type_guard(*day_cnt, "number", ws, question)
 
+            # §1/§3/§6 shares (category, active ingredient, prescription, channel,
+            # payment, customer group, loyalty) are one measure over another; the
+            # denominator is always the whole shop's revenue in the same period.
+            # Runs before every money solver: "nhóm X đóng góp bao nhiêu % doanh thu"
+            # is a ratio, and solve_category_revenue would answer it with the
+            # numerator alone (13 wrong percent answers on train, 0 losses when moved).
+            shared = solve_shares(question, as_of_date, ws, self.temporal_engine)
+            if shared:
+                return self.planner._enforce_type_guard(*shared, "percent", ws, question)
+
             cat_rev = solve_category_revenue(question, as_of_date, ws, self.temporal_engine)
             if cat_rev:
                 return self.planner._enforce_type_guard(*cat_rev, "number", ws, question)
@@ -253,10 +267,6 @@ class LabPlanner:
             aov = solve_aov(question, as_of_date, ws, self.temporal_engine)
             if aov:
                 return self.planner._enforce_type_guard(*aov, "number", ws, question)
-
-            shared = solve_shares(question, as_of_date, ws, self.temporal_engine)
-            if shared:
-                return self.planner._enforce_type_guard(*shared, "percent", ws, question)
 
             sc = solve_stock_change(question, as_of_date, ws, self.temporal_engine)
             if sc:

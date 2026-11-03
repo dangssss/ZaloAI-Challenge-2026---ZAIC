@@ -84,7 +84,7 @@ Tệp nguồn: `app/domain_solvers.py`, `demo_lab/engine/`
 Toàn bộ logic tính toán được thực thi bằng SQL trên DuckDB In-Memory:
 - **Doanh thu (§1):** Tổng tiền các dòng đơn thỏa mãn `_is_valid_order = 1 AND _is_cancelled = 0`.
 - **Phân loại tuổi nợ (§4):**
-  $$\text{Tuổi nợ} = \text{as\_of\_date} - \text{invoice\_date}$$
+  $$\text{Tuổi nợ} = T_{\text{as-of}} - T_{\text{invoice}}$$
   Tự động chia thành 3 xô độc lập $[0\text{–}7, 8\text{–}15, >15\text{ ngày}]$.
 - **Vốn đọng hàng cận date (§6):**
   $$\text{Expiring Capital} = \sum_{i \in \text{Expiring Lots}} (\text{Tồn hiện tại}_i \times \text{Giá nhập}_i)$$
