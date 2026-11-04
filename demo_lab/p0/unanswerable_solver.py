@@ -214,7 +214,9 @@ def solve_unanswerable(question: str, as_of_date: str, ws: Any, engine: Any) -> 
             return "unanswerable", None, CONFIDENCE, "§7 dữ liệu không có thông tin nhập hàng"
 
     # 11. Personal customer details not tracked in SME tabular records (address, gender)
-    if re.search(r"\b(?:dia chi|nha o|duong nao|ngo nao|quan nao|tinh nao|gioi tinh|khach nu|khach nam|phu nu|dan ong)\b", q):
+    if re.search(r"\b(?:dia chi|nha o|duong nao|ngo nao|quan nao|tinh nao|gioi tinh|khach nu|khach nam|phu nu)\b", q) or (
+        re.search(r"\b(?:khach|nguoi)\s+dan\s+ong\b|\bđàn\s+ông\b", question.lower())
+    ):
         return "unanswerable", None, CONFIDENCE, "§7 shop không ghi nhận thông tin cá nhân khách hàng"
 
     # 12. Shifts in shops without hour or shift tracking
