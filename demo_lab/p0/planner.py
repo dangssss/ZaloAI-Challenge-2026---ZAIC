@@ -230,6 +230,7 @@ class LabPlanner:
                 solve_customer_threshold, solve_product_threshold,
                 solve_customer_group_revenue, solve_customer_debt_changes,
             )
+            from demo_lab.p0.debt_solver import solve_debt
             from demo_lab.p0.expiry_solver import solve_nearest_expiry_lot
             from demo_lab.p0.delivery_solver import solve_delivery_count
             from demo_lab.p0.order_solvers import solve_order_count
@@ -255,6 +256,10 @@ class LabPlanner:
             cdc = solve_customer_debt_changes(question, as_of_date, ws, self.temporal_engine)
             if cdc:
                 return self.planner._enforce_type_guard(*cdc, "list", ws, question)
+
+            debt_res = solve_debt(question, as_of_date, ws, self.temporal_engine)
+            if debt_res:
+                return self.planner._enforce_type_guard(*debt_res, debt_res[0], ws, question)
 
             cgr = solve_customer_group_revenue(question, as_of_date, ws, self.temporal_engine)
             if cgr:

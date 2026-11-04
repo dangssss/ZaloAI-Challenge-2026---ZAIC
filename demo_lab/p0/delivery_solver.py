@@ -47,9 +47,9 @@ def solve_delivery_count(question: str, as_of_date: str, ws: Any, engine: Any) -
         
         # Check column names
         cols = [c[1] for c in ws.duckdb_conn.execute(f"PRAGMA table_info({tbl})").fetchall()]
-        date_col = next((c for c in ["ngay_cho", "ngay_giao", "ngay"] if c in cols), None)
-        bill_col = next((c for c in ["ma_bill", "ma_don", "so_hoa_don", "ma_phieu"] if c in cols), None)
-        round_col = next((c for c in ["luot_giao", "dot_giao", "luot", "dot"] if c in cols), None)
+        date_col = next((c for c in ["ngay_giao_hang", "ngay_cho", "ngay_giao", "ngay"] if c in cols), None)
+        bill_col = next((c for c in ["ma_don_hang", "ma_bill", "ma_don", "so_hoa_don", "ma_phieu"] if c in cols), None)
+        round_col = next((c for c in ["lan_giao", "luot_giao", "dot_giao", "luot", "dot"] if c in cols), None)
 
         if not (date_col and bill_col and round_col):
             return None

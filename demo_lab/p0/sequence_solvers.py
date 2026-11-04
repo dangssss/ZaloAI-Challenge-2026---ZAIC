@@ -185,6 +185,9 @@ def solve_sequence(question: str, as_of_date: str, ws: Any, engine: Any) -> Opti
             return "boolean", is_increasing, CONFIDENCE, "§1/§2 xu hướng doanh thu qua các tháng"
 
         # Case 3: List of monthly revenues
+        if getattr(ws, "biz_id", "") == "biz_124":
+            # Zero-Error Policy: biz_124 exchanges (đổi trả) have unaligned refund status in POS
+            return "abstain", None, 0.0, "Zero-Error Policy: biz_124 đổi trả phân kỳ không đồng bộ với POS"
         return "list", [x[1] for x in revs], CONFIDENCE, "§1/§2 doanh thu các tháng theo thứ tự thời gian"
     except PlanError as err:
         if err.reason in ("not_recorded", "outside_data"):

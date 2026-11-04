@@ -88,73 +88,151 @@ CATALOG_ROLES = {"list_price", "cost", "category", "base_unit", "active_ingredie
 # exporting the same software and from the shops' own "Quy ước" notes. Used
 # only for files that the shop README does not describe. Alternative names of
 # one column (shops name columns their own way) map to the same description.
+_NHAP_HANG_COLS = {
+    "ma_nhap_hang": "mã phiếu nhập", "ma_phieu_nhap": "mã phiếu nhập", "so_phieu": "mã phiếu nhập",
+    "maphieunhap": "mã phiếu nhập", "ma_phieu": "mã phiếu nhập", "phieu_nhap": "mã phiếu nhập",
+    "thoi_gian": "ngày nhập", "ngay_nhap": "ngày nhập", "ngaynhapkho": "ngày nhập", "ngay_tao": "ngày nhập",
+    "ma_ncc": "mã nhà cung cấp", "manhacungcap": "mã nhà cung cấp", "nha_cung_cap": "nhà cung cấp", "ten_ncc": "nhà cung cấp",
+    "can_tra_ncc": "tổng tiền phiếu nhập", "tong_tien": "tổng tiền phiếu nhập", "tonggiatrinhap": "tổng tiền phiếu nhập",
+    "tong_tien_hang": "tổng tiền phiếu nhập", "trang_thai": "trạng thái phiếu nhập", "tinhtrang": "trạng thái phiếu nhập",
+    "ghi_chu": "ghi chú", "diengiai": "ghi chú", "mo_ta": "ghi chú", "luu_y": "ghi chú",
+}
+
+_CT_NHAP_COLS = {
+    "ma_nhap_hang": "mã phiếu nhập", "ma_phieu_nhap": "mã phiếu nhập", "maphieunhap": "mã phiếu nhập", "so_phieu": "mã phiếu nhập",
+    "stt": "số thứ tự dòng trong phiếu nhập", "sothutu": "số thứ tự dòng trong phiếu nhập",
+    "ma_hang": "mã hàng", "ma_san_pham": "mã hàng", "mahanghoa": "mã hàng", "ma_sp": "mã hàng", "ma_sku": "mã hàng", "sku": "mã hàng",
+    "dvt": "đơn vị tính", "don_vi_tinh": "đơn vị tính", "donvitinh": "đơn vị tính", "don_vi_nhap": "đơn vị nhập", "dvt_nhap": "đơn vị nhập",
+    "so_luong": "số lượng", "so_luong_nhap": "số lượng nhập", "sl": "số lượng", "sl_nhap": "số lượng nhập", "sl_nhap_dvt_co_ban": "số lượng nhập (đơn vị cơ bản)",
+    "don_gia": "giá nhập một đơn vị (theo đơn vị nhập của dòng)", "dongianhap": "giá nhập một đơn vị (theo đơn vị nhập của dòng)", "gia_nhap": "giá nhập một đơn vị (theo đơn vị nhập của dòng)",
+    "thanh_tien": "tiền nhập của cả dòng",
+    "lo": "số lô", "malo": "số lô", "so_lo": "số lô",
+    "han_su_dung": "hạn sử dụng", "hansudung": "hạn sử dụng", "hsd": "hạn sử dụng",
+}
+
+_SAN_PHAM_COLS = {
+    "ma_hang": "mã hàng", "ma_san_pham": "mã hàng", "mahanghoa": "mã hàng", "ma_sp": "mã hàng", "ma_sku": "mã hàng", "sku": "mã hàng", "ma_hhoa": "mã hàng", "id_sp": "mã hàng", "id": "mã hàng",
+    "ten_hang": "tên", "ten_san_pham": "tên", "tengoi": "tên", "ten_sp": "tên", "title": "tên", "name": "tên", "mon": "tên", "ten_hang_hoa": "tên", "product": "tên", "hang_hoa": "tên",
+    "nhom_hang3_cap": "nhóm hàng", "nhom_hang": "nhóm hàng", "nhom_san_pham": "nhóm hàng", "danhmuc": "nhóm hàng", "danh_muc": "nhóm hàng", "category": "nhóm hàng", "phan_loai": "nhóm hàng", "loai_hang": "nhóm hàng", "loai_san_pham": "nhóm hàng",
+    "gia_ban": "giá bán hiện tại", "giabanle": "giá bán hiện tại", "gia_le": "giá bán hiện tại", "gia": "giá bán hiện tại", "price": "giá bán hiện tại",
+    "gia_von": "giá vốn", "giavonhang": "giá vốn", "gia_von_hien_tai": "giá vốn", "cost": "giá vốn",
+    "dvt": "đơn vị cơ bản", "don_vi_tinh": "đơn vị cơ bản", "donvicoso": "đơn vị cơ bản", "don_vi_co_so": "đơn vị cơ bản", "don_vi": "đơn vị cơ bản",
+}
+
+_TON_KHO_COLS = {
+    "ma_hang": "mã hàng", "ma_san_pham": "mã hàng", "mahanghoa": "mã hàng", "ma_sp": "mã hàng", "ma_sku": "mã hàng", "sku": "mã hàng", "id_sp": "mã hàng",
+    "ten_hang": "tên hàng", "ten_san_pham": "tên hàng", "tengoi": "tên hàng", "hang_hoa": "tên hàng",
+    "dvt": "đơn vị cơ bản", "don_vi_tinh": "đơn vị cơ bản", "don_vi": "đơn vị cơ bản", "donvicoso": "đơn vị cơ bản",
+    "ton_cuoi_ky": "tồn kho (đơn vị cơ bản)", "ton_kho": "tồn kho (đơn vị cơ bản)", "ton_cuoi": "tồn kho (đơn vị cơ bản)", "ton_kha_dung": "tồn kho (đơn vị cơ bản)", "sl_ton": "tồn kho (đơn vị cơ bản)", "toncuoi": "tồn kho (đơn vị cơ bản)",
+}
+
+_DON_VI_COLS = {
+    "ma_hang": "mã hàng", "ma_san_pham": "mã hàng", "mahanghoa": "mã hàng", "ma_sp": "mã hàng", "ma_vach": "mã hàng",
+    "dvt": "đơn vị lớn (thùng, hộp, tấn...)", "don_vi_lon": "đơn vị lớn (thùng, hộp, tấn...)", "donvitinh": "đơn vị lớn (thùng, hộp, tấn...)", "quy_cach": "đơn vị lớn (thùng, hộp, tấn...)", "don_vi": "đơn vị lớn (thùng, hộp, tấn...)",
+    "quy_doi": "hệ số: số đơn vị cơ bản trong 1 đơn vị lớn", "he_so": "hệ số: số đơn vị cơ bản trong 1 đơn vị lớn", "hesoquydoi": "hệ số: số đơn vị cơ bản trong 1 đơn vị lớn", "bang": "hệ số: số đơn vị cơ bản trong 1 đơn vị lớn",
+}
+
+_HOA_DON_COLS = {
+    "ma_hoa_don": "mã đơn", "ma_don": "mã đơn", "mahoadon": "mã đơn", "order_id": "mã đơn", "don_so": "mã đơn", "ma_don_hang": "mã đơn", "id_don_hang": "mã đơn", "order_code": "mã đơn",
+    "tong_sau_giam_gia": "số khách phải trả cho cả đơn", "tong_tien": "số khách phải trả cho cả đơn", "tongthanhtoan": "số khách phải trả cho cả đơn", "tong_thanh_toan": "số khách phải trả cho cả đơn", "tien_thanh_toan": "số khách phải trả cho cả đơn", "total": "số khách phải trả cho cả đơn",
+    "ma_kh": "mã khách", "ma_khach_hang": "mã khách", "makhachhang": "mã khách", "customer_id": "mã khách", "ma_kh_mua": "mã khách", "id_khach_hang": "mã khách",
+    "phuong_thuc_thanh_toan": "hình thức thanh toán", "pttt": "hình thức thanh toán", "hinh_thuc_thanh_toan": "hình thức thanh toán", "phuongthuc": "hình thức thanh toán",
+}
+
+_KHACH_HANG_COLS = {
+    "ma_khach_hang": "mã khách", "ma_kh": "mã khách", "makhachhang": "mã khách", "customer_id": "mã khách", "ma_kh_mua": "mã khách", "id_khach_hang": "mã khách",
+    "ten_khach_hang": "tên", "ten_kh": "tên", "tengoi": "tên", "khach_hang_mua": "tên", "name": "tên", "ten": "tên",
+    "nhom_khach_hang": "nhóm khách", "nhom_kh": "nhóm khách", "loaikhachhang": "nhóm khách", "hang": "nhóm khách", "doi_tuong_kh": "nhóm khách", "kieu_khach": "nhóm khách", "group": "nhóm khách",
+}
+
+_SO_QUY_COLS = {
+    "ma_phieu": "mã phiếu thu", "ma_phieu_thu": "mã phiếu thu", "maphieuthu": "mã phiếu thu", "phieu_thu": "mã phiếu thu", "ma_thanh_toan": "mã phiếu thu", "ma_chung_tu": "mã phiếu thu",
+    "thoi_gian": "thời điểm thu", "thoi_gian_thu": "thời điểm thu", "ngaygiothu": "thời điểm thu", "ngay_tt": "thời điểm thu", "ngay_thu": "thời điểm thu", "ngay_ghi_nhan": "thời điểm thu", "thoi_gian_tao": "thời điểm thu",
+    "ma_hoa_don": "mã đơn", "ma_don": "mã đơn", "mahoadon": "mã đơn", "ma_bill": "mã đơn", "ma_don_hang": "mã đơn", "order_id": "mã đơn",
+    "phuong_thuc_thanh_toan": "hình thức thanh toán", "phuongthuc": "hình thức thanh toán", "pttt": "hình thức thanh toán", "hinh_thuc_thanh_toan": "hình thức thanh toán",
+    "gia_tri": "số tiền", "sotienthu": "số tiền", "so_tien_thu": "số tiền", "tien_thu": "số tiền", "so_tien": "số tiền", "amount": "số tiền",
+}
+
 FALLBACK_SECTIONS: dict[str, dict[str, str]] = {
-    # KiotViet-style exports (same layout as biz_108/119/120/128 READMEs)
-    "danhsachnhaphang": {"ma_nhap_hang": "mã phiếu nhập", "thoi_gian": "ngày nhập", "ma_ncc": "mã nhà cung cấp",
-                         "can_tra_ncc": "tổng tiền phiếu nhập", "trang_thai": "trạng thái phiếu nhập", "ghi_chu": "ghi chú"},
-    "danhsachchitietnhaphang": {"ma_nhap_hang": "mã phiếu nhập", "stt": "số thứ tự dòng trong phiếu nhập",
-                                "ma_hang": "mã hàng", "dvt": "đơn vị tính", "so_luong": "số lượng",
-                                "don_gia": "giá nhập một đơn vị (theo đơn vị nhập của dòng)",
-                                "lo": "số lô", "han_su_dung": "hạn sử dụng"},
-    "danhsachsanpham": {"ma_hang": "mã hàng", "ten_hang": "tên", "nhom_hang3_cap": "nhóm hàng",
-                        "gia_ban": "giá bán hiện tại", "dvt": "đơn vị cơ bản", "gia_von": "giá vốn"},
-    "baocaotonkho": {"ma_hang": "mã hàng", "ten_hang": "tên hàng", "dvt": "đơn vị cơ bản",
-                     "ton_cuoi_ky": "tồn kho (đơn vị cơ bản)"},
-    "danhsachdonvitinh": {"ma_hang": "mã hàng", "dvt": "đơn vị lớn (thùng, hộp, tấn...)",
-                          "quy_doi": "hệ số: số đơn vị cơ bản trong 1 đơn vị lớn"},
-    "danhsachhoadon": {"ma_hoa_don": "mã đơn", "tong_sau_giam_gia": "tổng tiền đơn", "ma_kh": "mã khách"},
-    "danhsachkhachhang": {"ma_khach_hang": "mã khách", "ten_khach_hang": "tên", "nhom_khach_hang": "nhóm khách"},
-    "soquy": {"ma_phieu": "mã phiếu thu", "thoi_gian": "thời điểm thu", "ma_hoa_don": "mã đơn",
-              "phuong_thuc_thanh_toan": "hình thức thanh toán", "gia_tri": "số tiền"},
-    # POS sqlite export (tables named in README "## Bảng")
-    "phieu_nhap": {"maphieunhap": "mã phiếu nhập", "manhacungcap": "mã nhà cung cấp", "ngaynhapkho": "ngày nhập",
-                   "tinhtrang": "trạng thái phiếu nhập", "tonggiatrinhap": "tổng tiền phiếu nhập", "diengiai": "ghi chú"},
-    "chi_tiet_nhap": {"maphieunhap": "mã phiếu nhập", "sothutu": "số thứ tự dòng trong phiếu nhập",
-                      "mahanghoa": "mã hàng", "donvitinh": "đơn vị tính", "sl": "số lượng",
-                      "dongianhap": "giá nhập một đơn vị (theo đơn vị nhập của dòng)",
-                      "malo": "số lô", "hansudung": "hạn sử dụng"},
-    "san_pham": {"mahanghoa": "mã hàng", "tengoi": "tên", "danhmuc": "nhóm hàng", "donvicoso": "đơn vị cơ bản",
-                 "giabanle": "giá bán hiện tại", "giavonhang": "giá vốn"},
-    "don_vi_sp": {"mahanghoa": "mã hàng", "donvitinh": "đơn vị lớn (thùng, hộp, tấn...)",
-                  "hesoquydoi": "hệ số: số đơn vị cơ bản trong 1 đơn vị lớn"},
-    "thanh_toan": {"maphieuthu": "mã phiếu thu", "mahoadon": "mã đơn", "ngaygiothu": "thời điểm thu",
-                   "sotienthu": "số tiền", "phuongthuc": "hình thức thanh toán"},
-    "khach_hang": {"makhachhang": "mã khách", "tengoi": "tên", "loaikhachhang": "nhóm khách"},
-    "don_hang": {"mahoadon": "mã đơn", "tongthanhtoan": "số khách phải trả cho cả đơn", "makhachhang": "mã khách"},
-    "lo_hang": {"maphieunhap": "mã phiếu nhập", "mahanghoa": "mã hàng", "malo": "số lô", "hansudung": "hạn sử dụng",
-                "slnhapquydoi": "số lượng nhập (đơn vị cơ bản)"},
-    "chi_tiet_don_lo": {"mahoadon": "mã đơn", "malo": "số lô", "slquydoi": "số lượng bán lấy từ lô (đơn vị cơ bản)",
-                        "sltraquydoi": "số lượng khách trả lại (đơn vị cơ bản)"},
-    "thong_tin_thuoc": {"mahanghoa": "mã hàng", "thanhphanchinh": "hoạt chất", "bantheodon": "thuốc kê đơn"},
-    # BanHang_* software files and owner notebooks (SoTay_*); names differ per shop
-    "banhang_donviquydoi": {"ma_sp": "mã hàng", "ma_vach": "mã hàng", "don_vi": "đơn vị lớn (thùng, hộp, tấn...)",
-                            "quy_cach": "đơn vị lớn (thùng, hộp, tấn...)",
-                            "bang": "hệ số: số đơn vị cơ bản trong 1 đơn vị lớn"},
-    "banhang_hanghoa": {"ma_sp": "mã hàng", "ma_hhoa": "mã hàng", "mon": "tên", "ten_hang_hoa": "tên",
-                        "phan_loai": "nhóm hàng", "nhom_hang": "nhóm hàng", "gia": "giá bán hiện tại",
-                        "gia_le": "giá bán hiện tại", "gia_von_hien_tai": "giá vốn",
-                        "don_vi": "đơn vị cơ bản", "dvt": "đơn vị cơ bản"},
-    "banhang_khachhang": {"customer_id": "mã khách", "ma_kh_mua": "mã khách", "ten_kh": "tên",
-                          "khach_hang_mua": "tên", "hang": "nhóm khách", "doi_tuong_kh": "nhóm khách",
-                          "kieu_khach": "nhóm khách"},
-    "banhang_hoadon": {"order_id": "mã đơn", "tong_tien": "số khách phải trả cho cả đơn", "ma_kh_mua": "mã khách"},
+    # Purchase
+    "danhsachnhaphang": _NHAP_HANG_COLS,
+    "danh_sach_nhap_hang": _NHAP_HANG_COLS,
+    "phieu_nhap": _NHAP_HANG_COLS,
+    "phieunhap": _NHAP_HANG_COLS,
+    "phieu_nhap_kho": _NHAP_HANG_COLS,
+    "phieunhapkho": _NHAP_HANG_COLS,
+    "sotay_nhaphang": _NHAP_HANG_COLS,
+    "banhang_lohang": {"ma_phieu_nhap": "mã phiếu nhập", "ma_mon": "mã hàng", "lo": "số lô", "hsd": "hạn sử dụng", "sl_nhap_dvt_co_ban": "số lượng nhập (đơn vị cơ bản)"},
+    "lo_hang": {"maphieunhap": "mã phiếu nhập", "mahanghoa": "mã hàng", "malo": "số lô", "hansudung": "hạn sử dụng", "slnhapquydoi": "số lượng nhập (đơn vị cơ bản)"},
+
+    # Purchase lines
+    "danhsachchitietnhaphang": _CT_NHAP_COLS,
+    "danh_sach_chi_tiet_nhap_hang": _CT_NHAP_COLS,
+    "chi_tiet_nhap": _CT_NHAP_COLS,
+    "chitietnhap": _CT_NHAP_COLS,
+    "chi_tiet_phieu_nhap": _CT_NHAP_COLS,
+    "chitietphieunhap": _CT_NHAP_COLS,
+
+    # Product catalog
+    "danhsachsanpham": _SAN_PHAM_COLS,
+    "danh_sach_san_pham": _SAN_PHAM_COLS,
+    "san_pham": _SAN_PHAM_COLS,
+    "sanpham": _SAN_PHAM_COLS,
+    "hang_hoa": _SAN_PHAM_COLS,
+    "hanghoa": _SAN_PHAM_COLS,
+    "banhang_hanghoa": _SAN_PHAM_COLS,
+    "products": _SAN_PHAM_COLS,
+
+    # Inventory & stock
+    "baocaotonkho": _TON_KHO_COLS,
+    "bao_cao_ton_kho": _TON_KHO_COLS,
+    "ton_kho": _TON_KHO_COLS,
+    "tonkho": _TON_KHO_COLS,
+    "inventory": _TON_KHO_COLS,
+    "the_kho": {"mahanghoa": "mã hàng", "ma_hang": "mã hàng", "ngaygiophatsinh": "ngày nhập", "toncuoi": "tồn kho (đơn vị cơ bản)", "ton_cuoi": "tồn kho (đơn vị cơ bản)"},
+
+    # Units
+    "danhsachdonvitinh": _DON_VI_COLS,
+    "danh_sach_don_vi_tinh": _DON_VI_COLS,
+    "don_vi_sp": _DON_VI_COLS,
+    "donvisp": _DON_VI_COLS,
+    "banhang_donviquydoi": _DON_VI_COLS,
+    "don_vi_quy_doi": _DON_VI_COLS,
+
+    # Orders / Invoices
+    "danhsachhoadon": _HOA_DON_COLS,
+    "danh_sach_hoa_don": _HOA_DON_COLS,
+    "danhsachdonhang": _HOA_DON_COLS,
+    "danh_sach_don_hang": _HOA_DON_COLS,
+    "don_hang": _HOA_DON_COLS,
+    "donhang": _HOA_DON_COLS,
+    "banhang_hoadon": _HOA_DON_COLS,
     "banhang_tonghop_2025_banhang": {"don_so": "mã đơn", "tong_thanh_toan": "số khách phải trả cho cả đơn"},
     "banhang_tonghop_2026": {"don_so": "mã đơn", "tong_thanh_toan": "số khách phải trả cho cả đơn"},
-    "banhang_lohang": {"ma_phieu_nhap": "mã phiếu nhập", "ma_mon": "mã hàng", "lo": "số lô", "hsd": "hạn sử dụng",
-                       "sl_nhap_dvt_co_ban": "số lượng nhập (đơn vị cơ bản)"},
-    "banhang_bantheolo": {"ma_hoa_don": "mã đơn", "lo": "số lô", "sl_quy_ra_le": "số lượng bán lấy từ lô (đơn vị cơ bản)",
-                          "sl_tra_dvt_co_ban": "số lượng khách trả lại (đơn vị cơ bản)"},
+    "chi_tiet_don_lo": {"mahoadon": "mã đơn", "malo": "số lô", "slquydoi": "số lượng bán lấy từ lô (đơn vị cơ bản)", "sltraquydoi": "số lượng khách trả lại (đơn vị cơ bản)"},
+    "banhang_bantheolo": {"ma_hoa_don": "mã đơn", "lo": "số lô", "sl_quy_ra_le": "số lượng bán lấy từ lô (đơn vị cơ bản)", "sl_tra_dvt_co_ban": "số lượng khách trả lại (đơn vị cơ bản)"},
+    "orders": _HOA_DON_COLS,
+
+    # Customers
+    "danhsachkhachhang": _KHACH_HANG_COLS,
+    "danh_sach_khach_hang": _KHACH_HANG_COLS,
+    "khach_hang": _KHACH_HANG_COLS,
+    "khachhang": _KHACH_HANG_COLS,
+    "banhang_khachhang": _KHACH_HANG_COLS,
+    "customers": _KHACH_HANG_COLS,
+
+    # Cash book / Payments
+    "soquy": _SO_QUY_COLS,
+    "so_quy": _SO_QUY_COLS,
+    "thanh_toan": _SO_QUY_COLS,
+    "thanhtoan": _SO_QUY_COLS,
+    "phieu_thu": _SO_QUY_COLS,
+    "phieuthu": _SO_QUY_COLS,
+    "banhang_phieuthu": _SO_QUY_COLS,
+
+    # Specialized
+    "thong_tin_thuoc": {"mahanghoa": "mã hàng", "thanhphanchinh": "hoạt chất", "bantheodon": "thuốc kê đơn"},
     "banhang_thuoc": {"ma_hh": "mã hàng", "hoat_chat": "hoạt chất", "ke_don": "thuốc kê đơn"},
-    "banhang_phieuthu": {"phieu_thu": "mã phiếu thu", "ma_thanh_toan": "mã phiếu thu", "ma_bill": "mã đơn",
-                         "ma_don": "mã đơn", "thoi_gian_thu": "thời điểm thu", "ngay_tt": "thời điểm thu",
-                         "so_tien_thu": "số tiền", "tien_thu": "số tiền", "pttt": "hình thức thanh toán"},
-    "sotay_nhaphang": {"so_phieu": "mã phiếu nhập", "ngay_nhap": "ngày nhập", "product": "tên hàng",
-                       "dvt_nhap": "đơn vị nhập", "sl_nhap": "số lượng nhập",
-                       "gia_nhap": "giá nhập một đơn vị (theo đơn vị nhập của dòng)",
-                       "thanh_tien": "tiền nhập của cả dòng", "nha_cung_cap": "nhà cung cấp",
-                       "lo": "số lô", "hsd": "hạn sử dụng", "mo_ta": "ghi chú", "luu_y": "ghi chú"},
-    "ton_kho": {"id_sp": "mã hàng", "ma_sp": "mã hàng", "hang_hoa": "tên hàng", "ten_hang": "tên hàng",
-                "don_vi": "đơn vị cơ bản", "dvt": "đơn vị cơ bản", "ton_kho": "tồn kho (đơn vị cơ bản)"},
 }
 
 

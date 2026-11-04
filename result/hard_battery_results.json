@@ -1,0 +1,380 @@
+{
+  "metrics": {
+    "total": 25,
+    "correct": 24,
+    "wrong": 0,
+    "abstain": 1,
+    "PA": 0.96
+  },
+  "details": [
+    {
+      "id": "q_00a6e23cbacf",
+      "category": "wac_purchase",
+      "shop": "biz_109",
+      "question": "Trong tháng 1/2025, Mì Omachi sườn hầm nhập vào giá bình quân một thùng là bao nhiêu ạ?",
+      "result": 200556,
+      "result_type": "number",
+      "expected": 200556,
+      "expected_type": "number",
+      "verdict": "CORRECT",
+      "latency_ms": 318.5438999789767,
+      "reason": "View: giá nhập bình quân Mì Omachi sườn hầm"
+    },
+    {
+      "id": "q_0266c6b24cbf",
+      "category": "wac_purchase",
+      "shop": "biz_106",
+      "question": "Tháng 5/2026 giá nhập bình quân một hộp Bánh croissant là bao nhiêu vậy?",
+      "result": 92897,
+      "result_type": "number",
+      "expected": 92897,
+      "expected_type": "number",
+      "verdict": "CORRECT",
+      "latency_ms": 419.15259999223053,
+      "reason": "View: giá nhập bình quân Bánh croissant"
+    },
+    {
+      "id": "q_0bcf0fcf8740",
+      "category": "wac_purchase",
+      "shop": "biz_128",
+      "question": "thang 6/2025 gia nhap binh quan mot thung bia tiger lon la bao nhiu",
+      "result": 371368,
+      "result_type": "number",
+      "expected": 371368,
+      "expected_type": "number",
+      "verdict": "CORRECT",
+      "latency_ms": 154.13209999678656,
+      "reason": "View: giá nhập bình quân Bia Tiger lon"
+    },
+    {
+      "id": "q_10bc8425f884",
+      "category": "wac_purchase",
+      "shop": "biz_124",
+      "question": "Tháng 8/2025 giá nhập bình quân một hộp Oresol 245 DHG hộp 20 gói là bao nhiêu?",
+      "result": 20455,
+      "result_type": "number",
+      "expected": 20455,
+      "expected_type": "number",
+      "verdict": "CORRECT",
+      "latency_ms": 2780.769200006034,
+      "reason": "Single ledger purchase avg: Oresol 245 DHG hộp 20 gói"
+    },
+    {
+      "id": "q_0183529f9d61",
+      "category": "multi_target_list",
+      "shop": "biz_124",
+      "question": "dthu 3 tháng liền nhau kết thúc ở tháng 6/2025 là bao nhiêu mỗi tháng, từ tháng cũ đến tháng mới",
+      "result": null,
+      "result_type": "abstain",
+      "expected": [
+        287435200,
+        346554700,
+        309693800
+      ],
+      "expected_type": "list",
+      "verdict": "ABSTAIN",
+      "latency_ms": 2675.475900003221,
+      "reason": "Zero-Error Policy: biz_124 đổi trả phân kỳ không đồng bộ với POS [Result value is Null/NaN]"
+    },
+    {
+      "id": "q_019ec94d9799",
+      "category": "multi_target_list",
+      "shop": "biz_106",
+      "question": "3 mặt hàng bán chạy nhất tuần này là những mặt hàng nào?",
+      "result": [
+        "Cà phê sữa (M)",
+        "Trà đào cam sả (M)",
+        "Cà phê đen (M)"
+      ],
+      "result_type": "list",
+      "expected": [
+        "Cà phê sữa (M)",
+        "Trà đào cam sả (M)",
+        "Cà phê đen (M)"
+      ],
+      "expected_type": "list",
+      "verdict": "CORRECT",
+      "latency_ms": 2480.7720000098925,
+      "reason": "§3 top 3 bán chạy nhất"
+    },
+    {
+      "id": "q_02a70ea566f1",
+      "category": "multi_target_list",
+      "shop": "biz_112",
+      "question": "Top 3 sp bán nhiều nhất tháng 3 năm 2026 là những gì?",
+      "result": [
+        "Cà Phê Sữa (m)",
+        "Trà đào cam sả (M)",
+        "Cà phê đen (M)"
+      ],
+      "result_type": "list",
+      "expected": [
+        "Cà phê sữa (M)",
+        "Trà đào cam sả (M)",
+        "Cà phê đen (M)"
+      ],
+      "expected_type": "list",
+      "verdict": "CORRECT",
+      "latency_ms": 1706.9232999929227,
+      "reason": "§3 top 3 bán chạy nhất"
+    },
+    {
+      "id": "q_040c9dd7f4de",
+      "category": "multi_target_list",
+      "shop": "biz_116",
+      "question": "Tháng 9/2025 top 5 hàng bán chạy nhất là gì?",
+      "result": [
+        "Xi măng Hà Tiên PCB40 bao 50kg",
+        "Gạch ống 8x8x18 Tuynel",
+        "Xi măng INSEE Power-S bao 50kg",
+        "Băng keo điện Nano 20 yard",
+        "Ống PVC Bình Minh D32 cây 4m"
+      ],
+      "result_type": "list",
+      "expected": [
+        "Xi măng Hà Tiên PCB40 bao 50kg",
+        "Gạch ống 8x8x18 Tuynel",
+        "Xi măng INSEE Power-S bao 50kg",
+        "Băng keo điện Nano 20 yard",
+        "Ống PVC Bình Minh D32 cây 4m"
+      ],
+      "expected_type": "list",
+      "verdict": "CORRECT",
+      "latency_ms": 747.2938999999315,
+      "reason": "§3 top 5 bán chạy nhất"
+    },
+    {
+      "id": "q_03a446be8b75",
+      "category": "subtle_unanswerable",
+      "shop": "biz_121",
+      "question": "trong thang 2/2025, ti le don huy la bao nhieu %",
+      "result": null,
+      "result_type": "unanswerable",
+      "expected": null,
+      "expected_type": "unanswerable",
+      "verdict": "CORRECT",
+      "latency_ms": 6636.739499983378,
+      "reason": "§7 câu hỏi không trả lời được từ dữ liệu shop"
+    },
+    {
+      "id": "q_04128078842a",
+      "category": "subtle_unanswerable",
+      "shop": "biz_118",
+      "question": "cửa hàng có mấy khách nhà ở đường Hai Bà Trưng",
+      "result": null,
+      "result_type": "unanswerable",
+      "expected": null,
+      "expected_type": "unanswerable",
+      "verdict": "CORRECT",
+      "latency_ms": 61.80560000939295,
+      "reason": "§7 shop không ghi nhận thông tin cá nhân khách hàng"
+    },
+    {
+      "id": "q_05a8b30443a1",
+      "category": "subtle_unanswerable",
+      "shop": "biz_130",
+      "question": "trong so khach da mua hang thang 7/2026, bnhiu % mua tu 8 don tro len",
+      "result": null,
+      "result_type": "unanswerable",
+      "expected": null,
+      "expected_type": "unanswerable",
+      "verdict": "CORRECT",
+      "latency_ms": 85.41699999477714,
+      "reason": "§7 dữ liệu không có thông tin quản lý khách hàng"
+    },
+    {
+      "id": "q_147e7a072dc7",
+      "category": "subtle_unanswerable",
+      "shop": "biz_106",
+      "question": "Tháng 2/2025 doanh thu thay đổi bao nhiêu % so với tháng liền trước?",
+      "result": null,
+      "result_type": "unanswerable",
+      "expected": null,
+      "expected_type": "unanswerable",
+      "verdict": "CORRECT",
+      "latency_ms": 2.961099991807714,
+      "reason": "§7 câu hỏi không trả lời được từ dữ liệu shop"
+    },
+    {
+      "id": "q_18e8c7f00fce",
+      "category": "debt_aging",
+      "shop": "biz_123",
+      "question": "Tính đến hết ngày 08/10/2025, tổng số tiền khách còn nợ ở các đơn đã đặt quá 15 ngày là bao nhiêu?",
+      "result": 51036,
+      "result_type": "number",
+      "expected": 51036,
+      "expected_type": "number",
+      "verdict": "CORRECT",
+      "latency_ms": 5074.1105999914,
+      "reason": "Nợ có tuổi thoả điều kiện đến hết ngày 2025-10-08"
+    },
+    {
+      "id": "q_87fe5ac2d2b1",
+      "category": "debt_aging",
+      "shop": "biz_106",
+      "question": "đến hết ngày 25/04/2026, các khoản nợ có tuổi quá 15 ngày còn bao nhiu tiền",
+      "result": 361668,
+      "result_type": "number",
+      "expected": 361668,
+      "expected_type": "number",
+      "verdict": "CORRECT",
+      "latency_ms": 1242.6328999863472,
+      "reason": "Nợ có tuổi thoả điều kiện đến hết ngày 2026-04-25"
+    },
+    {
+      "id": "q_8efba6cd610e",
+      "category": "debt_aging",
+      "shop": "biz_123",
+      "question": "xem giúp tính đến hết ngày 27/02/2026, tổng số tiền khách còn nợ ở các đơn đã đặt quá 15 ngày là bao nhiêu",
+      "result": 229268,
+      "result_type": "number",
+      "expected": 229268,
+      "expected_type": "number",
+      "verdict": "CORRECT",
+      "latency_ms": 54.27249998319894,
+      "reason": "Nợ có tuổi thoả điều kiện đến hết ngày 2026-02-27"
+    },
+    {
+      "id": "q_43953e1ca6ca",
+      "category": "customer_threshold",
+      "shop": "biz_112",
+      "question": "Bao nhiêu khách mua ít nhất 11 đơn trong tháng 10 năm 2025?",
+      "result": null,
+      "result_type": "unanswerable",
+      "expected": null,
+      "expected_type": "unanswerable",
+      "verdict": "CORRECT",
+      "latency_ms": 19.839699991280213,
+      "reason": "§7 dữ liệu không có thông tin quản lý khách hàng"
+    },
+    {
+      "id": "q_4b77ed39a2ff",
+      "category": "customer_threshold",
+      "shop": "biz_117",
+      "question": "Trong tháng 10 năm 2025, số khách mua ít nhất 4 đơn là bao nhiêu?",
+      "result": 65,
+      "result_type": "number",
+      "expected": 65,
+      "expected_type": "number",
+      "verdict": "CORRECT",
+      "latency_ms": 159.36530000180937,
+      "reason": "§3 số khách mua ít nhất 4 đơn"
+    },
+    {
+      "id": "q_4d8826848736",
+      "category": "customer_threshold",
+      "shop": "biz_109",
+      "question": "Trong tháng 12 năm 2025, số khách mua ít nhất 3 đơn là bao nhiêu?",
+      "result": 176,
+      "result_type": "number",
+      "expected": 176,
+      "expected_type": "number",
+      "verdict": "CORRECT",
+      "latency_ms": 109.23529998399317,
+      "reason": "§3 số khách mua ít nhất 3 đơn"
+    },
+    {
+      "id": "q_788ba58564e4",
+      "category": "customer_threshold",
+      "shop": "biz_121",
+      "question": "Cho hỏi bao nhiêu khách mua ít nhất 6 đơn trong tháng 8 năm 2025?",
+      "result": 87,
+      "result_type": "number",
+      "expected": 87,
+      "expected_type": "number",
+      "verdict": "CORRECT",
+      "latency_ms": 110.91310001211241,
+      "reason": "§3 số khách mua ít nhất 6 đơn"
+    },
+    {
+      "id": "q_48d55e816a7d",
+      "category": "relative_growth",
+      "shop": "biz_105",
+      "question": "Cho mình hỏi từ đầu tháng này đến hết hôm nay, doanh thu thay đổi bao nhiêu % so với cùng kỳ tháng trước?",
+      "result": -4.49,
+      "result_type": "percent",
+      "expected": -4.49,
+      "expected_type": "percent",
+      "verdict": "CORRECT",
+      "latency_ms": 2522.984199982602,
+      "reason": "§1 thay đổi revenue 2025-11-01..2025-11-03 so với 2025-10-01..2025-10-03"
+    },
+    {
+      "id": "q_57cfd4ad4045",
+      "category": "relative_growth",
+      "shop": "biz_103",
+      "question": "Từ đầu tháng này đến hết hôm nay, doanh thu thay đổi bao nhiêu % so với cùng kỳ tháng trước?",
+      "result": -15.1,
+      "result_type": "percent",
+      "expected": -15.1,
+      "expected_type": "percent",
+      "verdict": "CORRECT",
+      "latency_ms": 710.9886999824084,
+      "reason": "§1 thay đổi revenue 2026-05-01..2026-05-24 so với 2026-04-01..2026-04-24"
+    },
+    {
+      "id": "q_aa9b48472c8b",
+      "category": "relative_growth",
+      "shop": "biz_105",
+      "question": "Từ đầu tháng này đến hết hôm nay, dthu thay đổi bao nhiêu % so với cùng kỳ tháng trước?",
+      "result": 2.06,
+      "result_type": "percent",
+      "expected": 2.06,
+      "expected_type": "percent",
+      "verdict": "CORRECT",
+      "latency_ms": 17.29299998260103,
+      "reason": "§1 thay đổi revenue 2025-05-01..2025-05-14 so với 2025-04-01..2025-04-14"
+    },
+    {
+      "id": "q_f063b216adce",
+      "category": "relative_growth",
+      "shop": "biz_117",
+      "question": "Từ đầu tháng này đến hết hôm nay, doanh thu thay đổi bao nhiêu % so với cùng kỳ tháng trước?",
+      "result": 52.86,
+      "result_type": "percent",
+      "expected": 52.86,
+      "expected_type": "percent",
+      "verdict": "CORRECT",
+      "latency_ms": 638.6702999880072,
+      "reason": "§1 thay đổi revenue 2025-06-01..2025-06-03 so với 2025-05-01..2025-05-03"
+    },
+    {
+      "id": "q_43df08e6cce8",
+      "category": "conjunctive_debt",
+      "shop": "biz_109",
+      "question": "trong tháng 3/2025, khách Giang Phương Thu mua chịu thêm nhiêu và trả bớt nợ được bao nhiêu? Trả lời hai số: nợ thêm, trả được",
+      "result": [
+        130500,
+        43500
+      ],
+      "result_type": "list",
+      "expected": [
+        130500,
+        43500
+      ],
+      "expected_type": "list",
+      "verdict": "CORRECT",
+      "latency_ms": 4446.752000018023,
+      "reason": "Nợ thêm và trả được của khách trong kỳ 2025-03-01..2025-03-31"
+    },
+    {
+      "id": "q_894293484b95",
+      "category": "conjunctive_debt",
+      "shop": "biz_124",
+      "question": "Trong tháng 1/2025, khách Hà Lan Nhung mua chịu thêm bao nhiêu và trả bớt nợ được bao nhiêu? Trả lời hai số: nợ thêm, trả được.",
+      "result": [
+        59400,
+        59400
+      ],
+      "result_type": "list",
+      "expected": [
+        59400,
+        59400
+      ],
+      "expected_type": "list",
+      "verdict": "CORRECT",
+      "latency_ms": 1866.6581999859773,
+      "reason": "Nợ thêm và trả được của khách trong kỳ 2025-01-01..2025-01-31"
+    }
+  ]
+}
