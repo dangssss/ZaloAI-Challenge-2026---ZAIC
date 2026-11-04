@@ -155,6 +155,21 @@ FALLBACK_SECTIONS: dict[str, dict[str, str]] = {
                        "lo": "số lô", "hsd": "hạn sử dụng", "mo_ta": "ghi chú", "luu_y": "ghi chú"},
     "ton_kho": {"id_sp": "mã hàng", "ma_sp": "mã hàng", "hang_hoa": "tên hàng", "ten_hang": "tên hàng",
                 "don_vi": "đơn vị cơ bản", "dvt": "đơn vị cơ bản", "ton_kho": "tồn kho (đơn vị cơ bản)"},
+    # iPOS / CukCuk POS exports
+    "danhsachhoadon": {"ma_hoa_don": "mã đơn", "tong_sau_giam_gia": "số khách phải trả cho cả đơn",
+                       "ma_kh": "mã khách", "phuong_thuc_thanh_toan": "hình thức thanh toán"},
+    "soquy": {"ma_phieu": "mã phiếu thu", "ma_hoa_don": "mã đơn", "thoi_gian": "thời điểm thu",
+              "gia_tri": "số tiền", "phuong_thuc_thanh_toan": "hình thức thanh toán"},
+    "danhsachkhachhang": {"ma_kh": "mã khách", "ten_kh": "tên", "nhom_kh": "nhóm khách"},
+    "danhsachsanpham": {"ma_san_pham": "mã hàng", "ten_san_pham": "tên", "nhom_san_pham": "nhóm hàng",
+                        "gia_ban": "giá bán hiện tại", "gia_von": "giá vốn", "don_vi_tinh": "đơn vị cơ bản"},
+    "danhsachdonvitinh": {"ma_san_pham": "mã hàng", "don_vi_lon": "đơn vị lớn (thùng, hộp, tấn...)",
+                          "he_so": "hệ số: số đơn vị cơ bản trong 1 đơn vị lớn"},
+    "baocaotonkho": {"ma_san_pham": "mã hàng", "ton_cuoi_ky": "tồn kho (đơn vị cơ bản)"},
+    "danhsachnhaphang": {"ma_phieu_nhap": "mã phiếu nhập", "ngay_nhap": "ngày nhập", "can_tra_ncc": "tiền nhập của cả phiếu"},
+    "danhsachchitietnhaphang": {"ma_phieu_nhap": "mã phiếu nhập", "ma_san_pham": "mã hàng", "don_vi_nhap": "đơn vị nhập",
+                                "so_luong": "số lượng nhập", "don_gia": "giá nhập một đơn vị (theo đơn vị nhập của dòng)",
+                                "thanh_tien": "tiền nhập của cả dòng"},
 }
 
 
