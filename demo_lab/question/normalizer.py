@@ -148,11 +148,15 @@ def strip_conversational_noise(text: str) -> str:
             "", s, flags=re.IGNORECASE
         )
         s = re.sub(
-            r"^(?:(?:cho\s+(?:em|minh|mk|mik|mình|tớ|to|e|ad|m)\s+)?(?:hỏi|hoi|check|xem|tính|tinh|biết|biet)\s*(?:giúp|giup|dùm|dum|hộ|ho)?\s*(?:cho\s+)?(?:em|minh|mk|mik|mình|tớ|to|e|ad|m|shop)?\s*(?:là|la|với|voi)?\s*[,:\s]*)\s*",
+            r"^(?:(?:cho\s+\b(?:em|minh|mk|mik|mình|tớ|to|e|ad|m)\b\s+)?(?:hỏi|hoi|check|xem|biết|biet)\s*(?:giúp|giup|dùm|dum|hộ|ho)?\s*(?:cho\s+)?(?:\b(?:em|minh|mk|mik|mình|tớ|to|e|ad|m|shop)\b)?\s*(?:là|la|với|voi)?\s*[,:\s]*)\s*",
             "", s, flags=re.IGNORECASE
         )
         s = re.sub(
-            r"^(?:(?:xem|check|tính|tinh)\s+(?:giúp|giup|dùm|dum|hộ|ho)\s*(?:cho\s+)?(?:em|minh|mk|mik|mình|ad|shop)?\s*[,:\s]*)\s*",
+            r"^(?:(?:xem|check)\s+(?:giúp|giup|dùm|dum|hộ|ho)\s*(?:cho\s+)?(?:\b(?:em|minh|mk|mik|mình|ad|shop)\b)?\s*[,:\s]*)\s*",
+            "", s, flags=re.IGNORECASE
+        )
+        s = re.sub(
+            r"^(?:(?:tính|tinh)\s+(?:giúp|giup|dùm|dum|hộ|ho)\s*(?:cho\s+)?(?:\b(?:em|minh|mk|mik|mình|ad|shop)\b)?\s*[,:\s]*)\s*",
             "", s, flags=re.IGNORECASE
         )
         if s == prev:
