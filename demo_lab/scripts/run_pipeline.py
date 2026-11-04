@@ -41,10 +41,13 @@ def main() -> None:
     args.add_argument("--vllm-url", type=str, default=None, help="URL of a running vLLM API server")
     args.add_argument("--workers", type=int, default=WORKERS,
                       help="questions in flight on a vLLM server (vllm_api only; other backends: one at a time)")
+    args.add_argument("--micro-llm", action="store_true",
+                      help="Enable micro-LLM query canonicalizer for P0 fallback on abstain")
     options = args.parse_args()
     model = None if options.policy == "p0_only" else load_model(
         options.model, lora_path=None if options.no_lora else options.lora_path, backend=options.backend, vllm_url=options.vllm_url)
-    report, run_dir = run_split(build_pipeline(policy=options.policy, model=model), options.split, options.limit,
+    pipeline = build_pipeline(policy=options.policy, model=model, use_micro_canonicalizer=options.micro_llm)
+    report, run_dir = run_split(pipeline, options.split, options.limit,
                                 workers=options.workers)
     metrics = report["metrics"]
     print(json.dumps({k: v for k, v in report.items() if k != "metrics"}, ensure_ascii=False))

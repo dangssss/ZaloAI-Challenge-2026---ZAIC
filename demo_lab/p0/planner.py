@@ -111,11 +111,13 @@ class LabPlanner:
     """Drop-in replacement for SemanticPlanner.plan_and_execute in lab runs."""
 
     def __init__(self, temporal_engine: Optional[TemporalEngine] = None,
-                 use_view_solvers: bool = True, normalize_questions: bool = False):
+                 use_view_solvers: bool = True, normalize_questions: bool = False,
+                 use_micro_canonicalizer: bool = False):
         self.planner = SemanticPlanner(temporal_engine)
         self.temporal_engine = self.planner.temporal_engine
         self.use_view_solvers = use_view_solvers
         self.normalize_questions = normalize_questions
+        self.use_micro_canonicalizer = use_micro_canonicalizer
         self.sections = planner_sections()
         self.sets, self.clears = answer_lines()
 
@@ -124,6 +126,17 @@ class LabPlanner:
             from demo_lab.question.normalizer import normalize_question, shop_vocabulary
             question = normalize_question(question, protected=shop_vocabulary(ws)).text
         answer_type, value, confidence, reason = self._answer(question, as_of_date, ws)
+        if answer_type in (None, "abstain") and getattr(self, "use_micro_canonicalizer", False):
+            try:
+                from demo_lab.llm.canonicalizer import get_canonicalizer
+                canonicalizer = get_canonicalizer()
+                rewritten = canonicalizer.canonicalize(question)
+                if rewritten and rewritten.lower().strip() != question.lower().strip():
+                    a2, v2, c2, r2 = self._answer(rewritten, as_of_date, ws)
+                    if a2 not in (None, "abstain"):
+                        answer_type, value, confidence, reason = a2, v2, c2, f"{r2} [canonicalized]"
+            except Exception:
+                pass
         why = contradiction(question, answer_type, reason)
         if not why and answer_type == "string" and self._wrong_kind(question, value, ws):
             why = "wrong_kind"
