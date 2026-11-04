@@ -46,8 +46,8 @@ TOP_K_CUSTOMERS = re.compile(
     rf"mua {_AMOUNT_WORDS} nhat|{_AMOUNT_WORDS} don nhat|mua {_AMOUNT_WORDS} lan)")
 TOP_K_PRODUCTS = re.compile(
     r"(?:\btop\s*(\d+)\b|\b(\d+)\s*(?:best\s*seller|bestseller)\b|"
-    r"(?:\b(\d+)\s*(?:mon|hang|san pham|mat hang)\b[^.]{0,40}?(?:ban chay|ban duoc nhieu|hot nhat|ban nhieu nhat|ua chuong|best\s*seller|bestseller))|"
-    r"(?:(?:ban chay|ban duoc nhieu|hot nhat|ban nhieu nhat|ua chuong)\b[^.]{0,40}?\btop\s*(\d+)\b))")
+    r"(?:\b(\d+)\s*(?:mon|hang|san pham|mat hang)\b[^.]{0,40}?(?:ban chay|chay nhat|khung nhat|ban duoc nhieu|hot nhat|ban nhieu nhat|ua chuong|best\s*seller|bestseller))|"
+    r"(?:(?:ban chay|chay nhat|khung nhat|ban duoc nhieu|hot nhat|ban nhieu nhat|ua chuong)\b[^.]{0,40}?\btop\s*(\d+)\b))")
 # "... top 3 khách ...": the ranked thing is a customer, whatever else the words say.
 # A debt table ("top 3 khách có công nợ lớn nhất") is a table answer, not this ranking.
 # The count is captured so the ranking knows how many names to show; a year glued

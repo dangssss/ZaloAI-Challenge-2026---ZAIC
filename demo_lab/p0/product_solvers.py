@@ -13,7 +13,7 @@ import re
 from typing import Any, Optional
 
 from demo_lab.engine.plan_context import resolve_period
-from demo_lab.question.normalizer import fold
+from demo_lab.question.normalizer import fold, fold_tokens
 from demo_lab.p0.rounding import half_up, quantity
 
 CONFIDENCE = 0.95
@@ -22,6 +22,17 @@ Result = tuple[str, Any, float, Optional[str]]
 
 def _q(text: str) -> str:
     return re.sub(r"\s+", " ", fold(text))
+
+
+def _named_together(name: str, q: str) -> bool:
+    """The name's distinctive words stand side by side in the question, in the name's order.
+
+    The linker only asks for the words somewhere in the question: "khách trả nợ cho các
+    đơn đã mua" holds "tra" and "da", which is not "Trà đá".
+    """
+    from demo_lab.question.entity_linker import GENERIC_WORDS
+    words = [t for t in fold_tokens(name) if t not in GENERIC_WORDS and not any(c.isdigit() for c in t)]
+    return bool(words) and re.search(r"\b" + r"\s+".join(map(re.escape, words)) + r"\b", q) is not None
 
 
 def solve_specific_product(question: str, as_of_date: str, ws: Any, engine: Any) -> Optional[Result]:
@@ -100,7 +111,7 @@ def solve_specific_product(question: str, as_of_date: str, ws: Any, engine: Any)
         if not best_match:
             from demo_lab.question.entity_linker import link
             link_res = link(q, [p_raw for (p_raw,) in all_prods if p_raw])
-            if link_res and link_res.linked and link_res.name:
+            if link_res and link_res.linked and link_res.name and _named_together(link_res.name, q):
                 best_match = link_res.name
                 best_fold = fold(str(best_match)).strip()
 

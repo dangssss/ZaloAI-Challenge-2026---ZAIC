@@ -84,11 +84,13 @@ def _not_names(series: pd.Series, others: list[pd.Series]) -> bool:
 
 
 def model_columns(frame: pd.DataFrame, wanted: dict[str, str], table: str, labels_check,
-                  columns: Optional[list[str]] = None) -> dict[str, str]:
+                  columns: Optional[list[str]] = None, descriptions: Optional[dict[str, str]] = None) -> dict[str, str]:
     """target -> column of `frame` the model names for it (`wanted`: role -> target) and the data accepts.
 
     `columns` limits the candidates (default: every column not made by loading, "_..."); a
-    candidate must pass `labels_check` before it is shown to the model.
+    candidate must pass `labels_check` before it is shown to the model. `descriptions` holds
+    the README's words for a column (loaded name -> description): the rules did not read a
+    role in them, the model may.
     """
     from demo_lab.runlog import current
     if not wanted or not enabled():
@@ -98,7 +100,7 @@ def model_columns(frame: pd.DataFrame, wanted: dict[str, str], table: str, label
     chosen: dict[str, str] = {}
     run = current()
     for column in candidates:
-        prompt = {"table": table, "header": str(column).replace("_", " "), "description": "",
+        prompt = {"table": table, "header": str(column).replace("_", " "), "description": (descriptions or {}).get(str(column), "").strip(),
                   "other_headers": [str(c).replace("_", " ") for c in raw if c != column][:12],
                   "values": _values(frame[column])}
         role = _role(prompt)

@@ -51,7 +51,7 @@ class NormalizerTests(unittest.TestCase):
                          "doanh thu tháng 5 là bao nhiêu?")
         self.assertEqual(n("ad ơi xem giúp em mặt hàng nào bán chạy nhất nha ad").text,
                          "mặt hàng nào bán chạy nhất?")
-        self.assertEqual(n("doan thu thang 5 la bn").text, "doanh thu thang 5 la bao nhiêu")
+        self.assertEqual(n("doan thu thang 5 la bn").text, "doanh thu tháng 5 la bao nhiêu")
         self.assertEqual(n("doan thu thang 5 la bn").folded, "doanh thu thang 5 la bao nhieu")
         self.assertEqual(n("san phan ban chay nhat").text, "sản phẩm ban chay nhat")
         self.assertEqual(n("san phan ban chay nhat").folded, "san pham ban chay nhat")
@@ -113,6 +113,15 @@ class MoneyShorthandTests(unittest.TestCase):
                      "tháng 3/2026 tr", "3 tỷ", "2 k"]:
             with self.subTest(text=text):
                 self.assertEqual(money_shorthand(text), text)
+
+
+class TimeAndOrderWordTests(unittest.TestCase):
+    def test_unmarked_time_words_and_order(self):
+        from demo_lab.question.normalizer import normalize_question
+        self.assertTrue(normalize_question("Thang ni quan ban duoc may ly size L?").text.startswith("tháng này"))
+        self.assertTrue(normalize_question("tuan truoc ban bao nhieu").text.startswith("tuần truoc"))
+        self.assertIn("bao nhiêu đơn", normalize_question("Quý 4 năm 2025 tiệm chốt được bao nhiêu o đờ hả?").text)
+        self.assertEqual(normalize_question("o do co may cai").text.split()[:2], ["o", "do"])  # "ở đó"
 
 
 if __name__ == "__main__":

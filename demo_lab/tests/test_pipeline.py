@@ -630,6 +630,16 @@ class CrossCheckTests(unittest.TestCase):
         final, branch = self._run({"id": "q", "type": "number", "answer": 7})
         self.assertEqual((final["type"], branch), ("abstain", "disputed"))
 
+    def test_an_amount_for_a_which_question_falls_back_to_p0s_name(self):
+        from types import SimpleNamespace
+        p0 = {"id": "q", "type": "string", "answer": "Cty Hà Sơn"}
+        trace = SimpleNamespace(normalized="tháng 6/2025 quán mình nhập hàng của nhà cung cấp nào nhiều tiền nhất",
+                                p0_reason="§2 nhà cung cấp nhập nhiều", llm_status="dpc:value:purchase", extra={})
+        final, branch = self._pipeline(None)._judge({"id": "q"}, p0, {"id": "q", "type": "number", "answer": 0}, trace)
+        self.assertEqual((final["answer"], branch), ("Cty Hà Sơn", "p0_fallback"))
+        from demo_lab.pipeline import asks_a_name
+        self.assertFalse(asks_a_name("nhà cung cấp nào nhập bao nhiêu tiền"))
+
 
 class ParallelTests(unittest.TestCase):
     def _pipeline(self, backend):

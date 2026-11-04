@@ -80,7 +80,7 @@ Mọi lệnh chạy từ **gốc repo** bằng Python của `.venv` (máy không
 
 ## Mô hình vai trò cột (tuỳ chọn)
 
-Khi luật đọc README / tên cột / giá trị không tìm ra kênh bán, hình thức thanh toán, nhóm khách, nhân viên, nhóm hàng (bảng bán, danh mục hàng, danh sách khách), một adapter LoRA riêng (`columns`, `llm/column_roles.py`) đọc tên cột, giá trị mẫu và các cột cùng bảng, trả về vai trò. Cột mô hình chọn chỉ được dùng khi dữ liệu qua kiểm chứng (vài nhãn chữ, không phải tiền / chữ tự do / một hằng, không trùng tên khách / hàng của cột khác); câu trả lời lưu cache theo prompt. Tắt mặc định; bật bằng `DATAMATE_COLUMN_LLM_URL=http://localhost:8000/v1` (`DATAMATE_COLUMN_MODEL=base`: mô hình gốc few-shot).
+Khi luật đọc README / tên cột / giá trị không tìm ra kênh bán, hình thức thanh toán, nhóm khách, nhân viên, nhóm hàng (bảng bán, danh mục hàng, danh sách khách), một adapter LoRA riêng (`columns`, `llm/column_roles.py`) đọc tên cột, mô tả README của cột (nếu có, luật không đọc ra vai trò), giá trị mẫu và các cột cùng bảng, trả về vai trò. Cột mô hình chọn chỉ được dùng khi dữ liệu qua kiểm chứng (vài nhãn chữ, không phải tiền / chữ tự do / một hằng, không trùng tên khách / hàng của cột khác); câu trả lời lưu cache theo prompt. Tắt mặc định; bật bằng `DATAMATE_COLUMN_LLM_URL=http://localhost:8000/v1` (`DATAMATE_COLUMN_MODEL=base`: mô hình gốc few-shot).
 
 | Lệnh | |
 |---|---|
@@ -88,7 +88,7 @@ Khi luật đọc README / tên cột / giá trị không tìm ra kênh bán, h�
 | Train adapter (môi trường train) | `.cache/venv-train/Scripts/python.exe demo_lab/scripts/train_unsloth_lora.py --dataset .cache/datamate_lab/column_roles/train.jsonl --output demo_lab/checkpoints/columns-latest --max-seq-len 1536 --epochs 3 --batch-size 4 --grad-accum 8 --lr 2e-4` |
 | Chấm trên shop giữ lại (server đang chạy) | `.venv/Scripts/python.exe demo_lab/scripts/column_roles.py eval --model columns` (`--model base`: mốc so sánh) |
 
-`vllm_wsl.sh serve` phục vụ adapter này tên `columns` cạnh `datamate` khi có `demo_lab/checkpoints/columns-latest`. Train trên 18 shop train, chấm trên 12 shop validation + internal_test (2026-11-04): mô hình gốc few-shot 91,8%, adapter 99,7% (865 cột); robustness `undescribed` trên 12 shop giữ lại: 5/12 không đổi khi tắt, 12/12 khi bật.
+`vllm_wsl.sh serve` phục vụ adapter này tên `columns` cạnh `datamate` khi có `demo_lab/checkpoints/columns-latest`. Train trên 18 shop train, chấm trên 12 shop validation + internal_test (2026-11-04): mô hình gốc few-shot 91,8%, adapter 99,7% (865 cột); robustness `undescribed` trên 12 shop giữ lại: 5/12 không đổi khi tắt, 12/12 khi bật; `reworded` (tên cột "Cột k", mô tả README viết bằng lời luật không đọc) trên 7 shop giữ lại có cột như vậy: 0/7 khi tắt, 7/7 khi bật.
 
 ## Log hệ thống
 

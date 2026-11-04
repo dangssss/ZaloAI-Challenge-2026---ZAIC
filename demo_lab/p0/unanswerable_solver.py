@@ -36,6 +36,15 @@ def _has_lots(ws: Any) -> bool:
     return lots is not None and len(lots) > 0
 
 
+def _has_column(ws: Any, pattern: str) -> bool:
+    """A column of any shop table whose folded header matches `pattern`."""
+    for table in (getattr(ws, "tables", {}) or {}).values():
+        for column in getattr(table, "columns", ()):
+            if re.search(pattern, fold(str(column)).replace("_", " ")):
+                return True
+    return False
+
+
 def _groups(ws: Any) -> list[str]:
     """Customer groups on the sales lines, including groups joined from the customer list."""
     try:
@@ -213,9 +222,16 @@ def solve_unanswerable(question: str, as_of_date: str, ws: Any, engine: Any) -> 
         if not has_imports:
             return "unanswerable", None, CONFIDENCE, "§7 dữ liệu không có thông tin nhập hàng"
 
-    # 11. Personal customer details not tracked in SME tabular records (address, gender)
-    if re.search(r"\b(?:dia chi|nha o|duong nao|ngo nao|quan nao|tinh nao|gioi tinh|khach nu|khach nam|phu nu|dan ong)\b", q):
-        return "unanswerable", None, CONFIDENCE, "§7 shop không ghi nhận thông tin cá nhân khách hàng"
+    # 11. Personal customer details not tracked in SME tabular records (address, gender).
+    # Only a question about customers, and only when no column holds the detail:
+    # "keo dán ống" folds to "dan ong", "quán nào" to "quan nao", "khách năm 2025" to "khach nam".
+    if re.search(r"\bkhach\b", q):
+        asks_address = re.search(r"\b(?:dia chi|nha o|duong nao|ngo nao|quan nao|tinh nao)\b", q)
+        asks_gender = re.search(r"\b(?:gioi tinh|phu nu|dan ong|khach (?:hang )?nu)\b|"
+                                r"\bkhach (?:hang )?nam\b(?!\s*(?:\d|nay|ngoai|truoc|roi|qua|sau|toi))", q)
+        if (asks_address and not _has_column(ws, r"dia ?chi|address|duong|phuong|quan|tinh|khu ?vuc")) or \
+                (asks_gender and not _has_column(ws, r"gioi ?tinh|gender|\bphai\b")):
+            return "unanswerable", None, CONFIDENCE, "§7 shop không ghi nhận thông tin cá nhân khách hàng"
 
     # 12. Shifts in shops without hour or shift tracking
     if re.search(r"\b(?:ca sang|ca chieu|ca toi|ca lam)\b", q):

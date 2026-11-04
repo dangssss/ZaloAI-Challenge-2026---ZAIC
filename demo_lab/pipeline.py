@@ -40,7 +40,7 @@ from app.temporal import TemporalEngine
 from demo_lab.guard.answer_guard import check
 from app.planner import detect_expected_type
 from demo_lab.guard.arbiter import Arbiter, disagree
-from demo_lab.p0.intent import unread
+from demo_lab.p0.intent import ASKS_AMOUNT, ASKS_ENTITY, unread
 from demo_lab.p0.planner import LabPlanner
 from demo_lab.ingest.workspace import get_lab_workspace, load_lab_workspace
 from demo_lab.engine.plan_context import PlanError, build_sales_context, resolve_period
@@ -266,6 +266,9 @@ class Pipeline:
     def _judge(self, question: dict[str, Any], p0: dict[str, Any], llm: dict[str, Any], trace: Trace) -> tuple[dict[str, Any], str]:
         """The LLM's answer through the gate, P0's fallback and the arbiter (router and tiered)."""
         final, branch = llm, "llm"
+        if final.get("type") in ("number", "percent") and asks_a_name(trace.normalized):
+            # "nhà cung cấp nào nhập nhiều tiền nhất" answered with an amount: not an answer, P0 may name it
+            final, branch = OutputFormatter.format(question["id"], "abstain", None), "llm_wrong_kind"
         if self.policy in ("router", "tiered") and final.get("type") != "abstain" and not self.llm_trust.passes(trace.llm_status):
             final, branch = OutputFormatter.format(question["id"], "abstain", None), "llm_gated"
         if final.get("type") == "abstain" and self._fallback_ok(p0, trace.p0_reason) and not unmatched_name(trace):
@@ -273,6 +276,12 @@ class Pipeline:
         elif self.policy in ("router", "tiered") and self.arbiter.prefers_p0(p0, final, trace.p0_reason):
             final, branch = p0, "p0_arbiter"
         return final, branch
+
+
+def asks_a_name(question: str) -> bool:
+    """The question asks which item, customer, supplier ... and no amount (p0/intent.py)."""
+    words = " ".join(fold_tokens(question))
+    return bool(ASKS_ENTITY.search(words)) and not ASKS_AMOUNT.search(words)
 
 
 NARROWING_OPERATIONS = ("argmax", "argmin", "top_k", "list_values", "list_items", "table", "share")

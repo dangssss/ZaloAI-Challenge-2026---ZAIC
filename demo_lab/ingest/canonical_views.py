@@ -318,13 +318,16 @@ def _section_frame(ws: Any, section: ColumnSection) -> tuple[Optional[pd.DataFra
     if "customer_code" in renamed and lacks("customer_group"):
         wanted["customer_group"] = "customer_group"  # a customer list without its group
     if wanted:
-        # the group column the README does not describe: the column-role model may name one
-        # of the undescribed columns, behind a data check (ingest/column_model.py)
+        # a column the README does not describe, or describes in words role_for does not
+        # read: the column-role model may name it from its header, values and README words,
+        # behind a data check (ingest/column_model.py)
         from demo_lab.ingest.attributes import _labels
         from demo_lab.ingest.column_model import model_columns
-        described = {strip_accents(raw) for raw in section.columns}
-        unnamed = [c for c in frame.columns if not str(c).startswith("_") and c not in described]
-        for role, column in model_columns(frame, wanted, section.sheet or section.file_name, _labels, unnamed).items():
+        descriptions = {strip_accents(raw): text for raw, text in section.columns.items()}
+        unnamed = [c for c in frame.columns if not str(c).startswith("_")
+                   and (c not in descriptions or role_for(descriptions[c]) is None)]
+        for role, column in model_columns(frame, wanted, section.sheet or section.file_name, _labels, unnamed,
+                                          descriptions).items():
             renamed[role] = frame[column]
     out = pd.DataFrame(renamed, index=frame.index).reset_index(drop=True)
     out["_source_table"] = table_name

@@ -5,6 +5,8 @@ unseen shop brings (the private test, or any new shop):
 
     renamed      attribute columns get unusual names; the README still describes them
     undescribed  the same renames with their README descriptions removed
+    reworded     attribute columns get opaque names ("Cột 1") and the README describes them in
+                 words the rules do not read ("Khách trả tiền bằng cách nào")
     duplicated   some sales lines repeated inside their order (export error, §8)
     first_row    order fields written on the first line of each order only (§8)
     dates        sale dates mixed: dd/mm/yyyy, "d thg m yyyy", Excel serial numbers
@@ -50,7 +52,7 @@ from demo_lab.paths import RUNS_DIR, TRAIN_DIR  # noqa: E402
 from demo_lab.question.normalizer import fold  # noqa: E402
 from demo_lab.runlog import current, logged_run  # noqa: E402
 
-PERTURBATIONS = ("renamed", "undescribed", "duplicated", "first_row", "dates", "money",
+PERTURBATIONS = ("renamed", "undescribed", "reworded", "duplicated", "first_row", "dates", "money",
                  "amount_first", "ids_renamed", "status_notes", "fee_rows")
 OUT_DIR = RUNS_DIR / "robustness"
 # README description -> the unusual header a renamed copy uses.
@@ -60,6 +62,14 @@ RENAMES = {
     r"nhóm khách|loại khách": "Hạng KH",
     r"nhân viên|người bán|thu ngân": "Người phụ trách",
     r"nhóm hàng|loại hàng": "Phân nhóm",
+}
+# README description -> words no rule reads (ingest/attributes.DESCRIBED, canonical_views.role_for).
+REWORDS = {
+    r"\bkênh\b": "Khách tìm tới và đặt qua đâu",
+    r"hình thức thanh toán|phương thức thanh toán": "Khách trả tiền bằng cách nào",
+    r"nhóm khách|loại khách": "Khách thuộc diện nào",
+    r"nhân viên|người bán|thu ngân": "Ai đứng quầy ghi đơn này",
+    r"nhóm hàng|loại hàng": "Món này thuộc dòng gì",
 }
 ORDER_FIELDS = r"^ngày bán|trạng thái|tên khách|mã khách|\bkênh\b|hình thức thanh toán|nhóm khách|nhân viên"
 SALE_DATE = r"^ngày bán"
@@ -74,6 +84,12 @@ ATTRIBUTES = ("channel", "payment", "customer_group", "category", "staff")
 def _sections(shop_dir: Path):
     readme = load_shop_readme(shop_dir)
     return (readme.sections if readme else []), (shop_dir / "README.md").read_text(encoding="utf-8")
+
+
+def _opaque(section) -> dict[str, str]:
+    """Header -> "Cột <k>" for the attribute columns REWORDS rewrites."""
+    headers = [h for h, d in section.columns.items() if any(re.search(p, d.strip().lower()) for p in REWORDS)]
+    return {h: f"Cột {k}" for k, h in enumerate(headers, 1)}
 
 
 def _headers(section, pattern: str) -> list[str]:
@@ -117,6 +133,11 @@ def _perturb_frame(frame: pd.DataFrame, section, kind: str, rng: random.Random) 
     if kind in ("renamed", "undescribed"):
         for pattern, new in RENAMES.items():
             for i in col(pattern):
+                frame.iat[row, i] = new
+        return frame
+    if kind == "reworded":
+        for header, new in _opaque(section).items():
+            for i in [i for i, n in enumerate(names) if n == header]:
                 frame.iat[row, i] = new
         return frame
     if kind == "dates":
@@ -236,6 +257,12 @@ def build_copy(shop: str, kind: str, seed: int = 20261102) -> Path:
                 if re.search(ITEM_NAME, description.lower()):
                     readme_text = readme_text.replace(f"- **{header}**: {description}",
                                                       f"- **{header}**: {description}; dòng không phải hàng ghi {FEE} (phí giao hàng của đơn)")
+        elif kind == "reworded":
+            opaque = _opaque(section)
+            for header, description in section.columns.items():
+                if header in opaque:
+                    words = next(w for p, w in REWORDS.items() if re.search(p, description.lower()))
+                    readme_text = readme_text.replace(f"- **{header}**: {description}", f"- **{opaque[header]}**: {words}", 1)
         elif kind == "renamed":
             for header, description in section.columns.items():
                 for pattern, new in RENAMES.items():

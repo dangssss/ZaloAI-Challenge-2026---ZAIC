@@ -18,6 +18,48 @@ logger = logging.getLogger(__name__)
 
 DEFAULT_TRAIN_QUESTIONS = Path("train/questions.jsonl")
 
+# Words a template may add or drop without asking another question: question words, the
+# shop, connectors, and the ways of saying "up or down" and "last year".
+FILLER = frozenset("""
+    bao nhieu may la thi co khong ko hong ha vay nhe nhi oi ta a roi do the
+    cua hang quan tiem shop minh toi cho biet xem giup
+    voi vs so trong tu den duoc dc da dang het tinh mot
+    tang giam len xuong hay hon kem thay doi lien ngoai
+""".split())
+PHRASES = ((re.compile(r"\bthang (\d{1,2}) nam (\d{4})\b"), r"thang \1/\2"),
+           (re.compile(r"\bbinh quan\b"), "trung binh"),
+           (re.compile(r"\bphan tram\b"), "%"))
+NUMBER = re.compile(r"\d+(?:[/.,]\d+)*")
+
+
+def _slots(question: str) -> tuple[list[str], set[str]]:
+    """Numbers and dates (6/26 = 6/2026, 06 = 6, "%" counted as one) and the other words."""
+    text = fold(normalize_question(question).text)
+    for pattern, replacement in PHRASES:
+        text = pattern.sub(replacement, text)
+    numbers = []
+    for token in NUMBER.findall(text):
+        if "/" not in token:
+            numbers.append(str(int(re.sub(r"[.,]", "", token))))  # 38.000 = 38000
+            continue
+        parts = [str(int(p)) for p in re.split(r"[/.,]", token)]
+        if len(parts) == 2 and len(token.split("/")[1]) == 2:
+            parts[1] = "20" + parts[1]  # month/yy
+        numbers.append("/".join(parts))
+    numbers += ["%"] * text.count("%")
+    return sorted(numbers), set(re.findall(r"[a-z]+", NUMBER.sub(" ", text)))
+
+
+def same_slots(question: str, template: str) -> bool:
+    """The template asks for the same periods, numbers and things as the question.
+
+    Jaccard similarity alone matched "tháng 6/26 so với tháng 6/25" to a month-over-month
+    template about 6/2025, and a total debt to a template dated another day.
+    """
+    q_numbers, q_words = _slots(question)
+    t_numbers, t_words = _slots(template)
+    return q_numbers == t_numbers and not ((q_words ^ t_words) - FILLER)
+
 
 class TemplateRouter:
     """k-NN question retriever and template-based canonicalizer."""
@@ -86,16 +128,20 @@ class TemplateRouter:
         scored.sort(key=lambda x: x[0], reverse=True)
         return scored[:top_k]
 
-    def canonicalize(self, question: str, shop: Optional[str] = None, min_score: float = 0.35) -> Optional[str]:
-        """Attempt to canonicalize query using nearest verified template."""
-        matches = self.route(question, shop=shop, top_k=1)
-        if not matches:
-            return None
-        score, cand = matches[0]
-        if score < min_score:
-            return None
-        # Return candidate raw question if highly matched, or normalized question
-        return cand.get("raw")
+    def canonicalize(self, question: str, shop: Optional[str] = None, min_score: float = 0.35,
+                     top_k: int = 5) -> Optional[str]:
+        """The nearest template that asks the same question, or None.
+
+        The template is answered in place of the question, so its own dates, numbers and
+        names would be answered too: only a template with the question's slots and no other
+        content words is used (see same_slots).
+        """
+        for score, cand in self.route(question, shop=shop, top_k=top_k):
+            if score < min_score:
+                break
+            if same_slots(question, cand["raw"]):
+                return cand.get("raw")
+        return None
 
 
 _GLOBAL_ROUTER: Optional[TemplateRouter] = None

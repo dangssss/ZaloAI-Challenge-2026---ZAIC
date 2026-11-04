@@ -123,6 +123,32 @@ class SolverTests(unittest.TestCase):
         self.assertEqual(solve_unanswerable("tháng này doanh thu từ khách nhóm vip là bao nhiêu", AS_OF, ws,
                                             self.engine)[0], "unanswerable")
 
+    def test_customer_details_only_for_customers_the_shop_does_not_describe(self):
+        from demo_lab.p0.unanswerable_solver import solve_unanswerable
+        context = SimpleNamespace(views=SimpleNamespace(views={}), lines=pd.DataFrame({"customer_group": [""]}))
+        ws = _workspace(_sales(), context)
+        self.assertEqual(solve_unanswerable("Khách nữ mua bao nhiêu tiền tháng 3/2026?", AS_OF, ws,
+                                            self.engine)[0], "unanswerable")
+        for question in ["tháng 5/2025 bán ra bao nhiêu lon keo dán ống pvc bình minh 200g",
+                         "Tháng 3/2026 quán nào bán nhiều nhất?",
+                         "Khách năm 2025 mua bao nhiêu tiền?"]:
+            with self.subTest(question=question):
+                self.assertIsNone(solve_unanswerable(question, AS_OF, ws, self.engine))
+        with_address = _workspace(_sales().assign(dia_chi="12 Lê Lợi"), context)
+        self.assertIsNone(solve_unanswerable("Khách ở đường nào mua nhiều nhất?", AS_OF, with_address, self.engine))
+
+    def test_product_link_needs_the_name_written_together(self):
+        from demo_lab.p0.product_solvers import solve_specific_product
+        sales = _sales().assign(_qty=1.0, _product=["Trà đá"] * 6)
+        ws = _workspace(sales)
+        self.assertIsNone(solve_specific_product(
+            "Tháng 3/2026 khách trả nợ cho các đơn đã mua chịu tổng cộng bao nhiêu tiền?", AS_OF, ws, self.engine))
+
+    def test_top_k_products_with_chay_nhat(self):
+        from demo_lab.p0.ranking_solvers import family
+        self.assertEqual(family("liet ke 5 mat hang chay nhat thang 10/2025"), "top_products")
+        self.assertEqual(family("mặt hàng nào chạy nhất tháng 10/2025"), "best_seller")
+
 
 if __name__ == "__main__":
     unittest.main()

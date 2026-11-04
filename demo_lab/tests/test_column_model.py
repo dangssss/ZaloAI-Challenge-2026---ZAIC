@@ -52,6 +52,17 @@ class ColumnModelTests(unittest.TestCase):
                                                lambda s: s.nunique() >= 2, ["phan_nhom", "ghi_chu"])
         self.assertEqual(found, {"category": "phan_nhom"})  # "ghi_chu" repeats the item names
 
+    def test_the_readme_words_the_rules_did_not_read_reach_the_model(self):
+        from types import SimpleNamespace
+        sales = _sales(cot_9=["Khách tới", None, "Gọi đặt", "Khách tới"])
+        readme = SimpleNamespace(sections=[SimpleNamespace(columns={"cot_9": "Khách biết tới quán qua đâu"})])
+        seen = []
+        with mock.patch.dict(os.environ, {"DATAMATE_COLUMN_LLM_URL": "http://test"}), \
+                mock.patch.object(column_model, "_role", side_effect=lambda c: seen.append(c) or "channel"):
+            out = fill(sales, {"sales": sales}, readme)
+        self.assertEqual(seen[0]["description"], "Khách biết tới quán qua đâu")
+        self.assertEqual(out["_channel"].iloc[2], "Gọi đặt")
+
     def test_off_without_a_server(self):
         sales = _sales(cot_9=["Khách tới", "Khách tới", "Gọi đặt", "Khách tới"])
         with mock.patch.dict(os.environ, {"DATAMATE_COLUMN_LLM_URL": ""}), \

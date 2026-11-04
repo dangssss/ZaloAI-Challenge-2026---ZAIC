@@ -59,6 +59,10 @@ MONTH_RULES: tuple[tuple[re.Pattern[str], str], ...] = (
     (re.compile(r"(?<![\w/])[Tt]h\s?(\d{1,2})(?=\b)"), r"tháng \1"),          # th3/2026, Th 7
     (re.compile(r"(?<![\w/])[Tt](\d{1,2})(?=/\d)"), r"tháng \1"),              # T5/2025 (not "T5" = thứ Năm)
     (re.compile(r"(?<![\w/])[Tt]h(?=\s+(?:này|nay|ni|trước|trc|truoc|sau|rồi|roi)\b)"), "tháng"),
+    # unmarked "thang này", "tuan truoc", "nam ngoai": app.temporal reads the marked words only
+    (re.compile(r"(?<![\w/])[Tt]hang(?=\s+(?:này|nay|ni|trước|trc|truoc|sau|rồi|roi|\d))"), "tháng"),
+    (re.compile(r"(?<![\w/])[Tt]uan(?=\s+(?:này|nay|ni|trước|trc|truoc|sau|rồi|roi)\b)"), "tuần"),
+    (re.compile(r"(?<![\w/])[Nn]am(?=\s+(?:này|nay|ni|trước|trc|truoc|ngoái|ngoai|rồi|roi|\d{4}))"), "năm"),
     (re.compile(r"(?<![\w/])[Bb]ữa nay(?![\w/])", re.IGNORECASE), "hôm nay"),
     (re.compile(r"(?<![\w/])[Bb]ua nay(?![\w/])", re.IGNORECASE), "hôm nay"),
     (re.compile(r"(?<![\w/])[Bb]ữa qua(?![\w/])", re.IGNORECASE), "hôm qua"),
@@ -109,7 +113,8 @@ COLLOCATION_RULES: tuple[tuple[re.Pattern[str], str], ...] = (
     (re.compile(r"\bsan\s+phamm\b", re.IGNORECASE), "sản phẩm"),
     (re.compile(r"\bmat\s+hnag\b", re.IGNORECASE), "mặt hàng"),
     (re.compile(r"\bmat\s+han\b", re.IGNORECASE), "mặt hàng"),
-    # Order expressions
+    # Order expressions ("o đờ" is "order"; unmarked "o do" is "ở đó", so only the marked spellings)
+    (re.compile(r"(?<!\w)(?:[oô]\s?-?\s?đờ|order|oder)(?!\w)", re.IGNORECASE), "đơn"),
     (re.compile(r"\bdon\s+han\b", re.IGNORECASE), "đơn hàng"),
     (re.compile(r"\bdon\s+hnag\b", re.IGNORECASE), "đơn hàng"),
     # Customer expressions

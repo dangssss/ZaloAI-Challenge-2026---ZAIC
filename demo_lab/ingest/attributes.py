@@ -101,7 +101,8 @@ def fill(sales: pd.DataFrame, tables: dict[str, pd.DataFrame], readme: Any = Non
     empty = [t for t in ("_channel", "_payment_method", "_customer_group", "_seller", "_category") if _empty(sales, t)]
     if empty:
         wanted = {role: target for role, target in MODEL_TARGETS.items() if target in empty}
-        for target, column in model_columns(sales, wanted, "sales", _labels).items():
+        for target, column in model_columns(sales, wanted, "sales", _labels,
+                                            descriptions=readme_descriptions(readme)).items():
             sales[target] = _spread(sales, column)
     if _empty(sales, "_unit"):
         # each line's own unit (not spread over the order): base quantities convert from it
@@ -125,6 +126,16 @@ def fill(sales: pd.DataFrame, tables: dict[str, pd.DataFrame], readme: Any = Non
     if names is not None:
         sales["_seller_name"] = names
     return sales
+
+
+def readme_descriptions(readme: Any) -> dict[str, str]:
+    """Loaded column name -> the README's description of it (the first section that describes it)."""
+    found: dict[str, str] = {}
+    for section in getattr(readme, "sections", None) or []:
+        for header, description in section.columns.items():
+            if description.strip():
+                found.setdefault(strip_accents(header), description)
+    return found
 
 
 def described_columns(readme: Any) -> dict[str, set[str]]:
