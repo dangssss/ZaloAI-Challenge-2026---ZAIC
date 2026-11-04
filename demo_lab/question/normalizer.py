@@ -116,6 +116,11 @@ COLLOCATION_RULES: tuple[tuple[re.Pattern[str], str], ...] = (
     (re.compile(r"\bkhach\s+han\b", re.IGNORECASE), "khách hàng"),
     (re.compile(r"\bkhach\s+hnag\b", re.IGNORECASE), "khách hàng"),
     (re.compile(r"\bnguoi\s+mua\b", re.IGNORECASE), "khách hàng"),
+    # Debt expressions
+    (re.compile(r"\b(?:van\s+)?con\s+dang\s+no\b", re.IGNORECASE), "còn nợ"),
+    (re.compile(r"\bdang\s+no\b", re.IGNORECASE), "còn nợ"),
+    (re.compile(r"\bchua\s+tra\s+(?:het\s+)?no\b", re.IGNORECASE), "còn nợ"),
+    (re.compile(r"\bcon\s+thieu\s+no\b", re.IGNORECASE), "còn nợ"),
     # Math & Stats expressions
     (re.compile(r"\btrung\s+bin\b", re.IGNORECASE), "trung bình"),
     (re.compile(r"\btrung\s+bih\b", re.IGNORECASE), "trung bình"),
