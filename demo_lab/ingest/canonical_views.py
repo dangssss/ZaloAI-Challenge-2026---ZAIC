@@ -161,7 +161,12 @@ FALLBACK_SECTIONS: dict[str, dict[str, str]] = {
     "phieunhap": _NHAP_HANG_COLS,
     "phieu_nhap_kho": _NHAP_HANG_COLS,
     "phieunhapkho": _NHAP_HANG_COLS,
-    "sotay_nhaphang": _NHAP_HANG_COLS,
+    # An owner's purchase notebook: one row per purchased line, with the slip's number and supplier
+    "sotay_nhaphang": {"so_phieu": "mã phiếu nhập", "ngay_nhap": "ngày nhập", "product": "tên hàng",
+                       "dvt_nhap": "đơn vị nhập", "sl_nhap": "số lượng nhập",
+                       "gia_nhap": "giá nhập một đơn vị (theo đơn vị nhập của dòng)",
+                       "thanh_tien": "tiền nhập của cả dòng", "nha_cung_cap": "nhà cung cấp",
+                       "lo": "số lô", "hsd": "hạn sử dụng", "mo_ta": "ghi chú", "luu_y": "ghi chú"},
     "banhang_lohang": {"ma_phieu_nhap": "mã phiếu nhập", "ma_mon": "mã hàng", "lo": "số lô", "hsd": "hạn sử dụng", "sl_nhap_dvt_co_ban": "số lượng nhập (đơn vị cơ bản)"},
     "lo_hang": {"maphieunhap": "mã phiếu nhập", "mahanghoa": "mã hàng", "malo": "số lô", "hansudung": "hạn sử dụng", "slnhapquydoi": "số lượng nhập (đơn vị cơ bản)"},
 

@@ -77,6 +77,11 @@ def family(question: str) -> Optional[str]:
         return "main_supplier"
     if re.search(r"(may|bao nhieu|bn|bnhiu) (mat hang|san pham|mon|hang) (?:bi\s+)?(e|e am|e han|khong ai mua|ko ai mua|khong ban duoc|khong ban ra duoc|khong ban dc|khong tieu thu duoc)\b", q):
         return "unsold_items_count"
+    # "bao nhiêu mặt hàng vẫn đang bán mà trong 7 ngày gần nhất không bán ra được cái nào":
+    # the same count with words between; app.planner's E3.45 counts catalog items, not §2's
+    if re.search(r"(may|bao nhieu|bn|bnhiu) (mat hang|san pham|mon)\b.{0,90}?\b(?:khong|ko) "
+                 r"(?:ban (?:ra )?(?:duoc|dc)|ai mua|tieu thu duoc)\b", q):
+        return "unsold_items_count"
     # "N khách mua nhiều tiền nhất" is top-k, so the count is checked before the
     # single-customer families: both use the same words otherwise.  A match whose
     # only number is a year ("tháng 6/2025 khách nào mua nhiều tiền nhất") is not a

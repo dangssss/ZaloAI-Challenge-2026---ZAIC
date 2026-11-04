@@ -144,6 +144,18 @@ class SolverTests(unittest.TestCase):
         self.assertEqual(family("liet ke 5 mat hang chay nhat thang 10/2025"), "top_products")
         self.assertEqual(family("mặt hàng nào chạy nhất tháng 10/2025"), "best_seller")
 
+    def test_unsold_count_with_words_between(self):
+        from demo_lab.p0.ranking_solvers import family
+        self.assertEqual(family("Có bao nhiêu mặt hàng vẫn đang bán mà trong giai đoạn từ 12/02/2026 đến hết "
+                                "18/02/2026 không bán ra được cái nào?"), "unsold_items_count")
+        self.assertNotEqual(family("Có bao nhiêu mặt hàng bán ra được trong tháng 2/2026?"), "unsold_items_count")
+
+    def test_owner_purchase_notebook_keeps_its_lines(self):
+        from demo_lab.ingest.canonical_views import FALLBACK_SECTIONS
+        notebook = FALLBACK_SECTIONS["sotay_nhaphang"]
+        self.assertEqual(notebook["thanh_tien"], "tiền nhập của cả dòng")
+        self.assertEqual(notebook["product"], "tên hàng")
+
 
 if __name__ == "__main__":
     unittest.main()
