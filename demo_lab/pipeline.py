@@ -115,11 +115,12 @@ def resolve_time(question: str, as_of_date: str, engine: TemporalEngine, ws: Any
 class Pipeline:
     def __init__(self, calendar_path: str, trust: TrustTable, parser: Any = None, policy: str = "router",
                  is_test: bool = False, data_dir: Optional[Path] = None, arbiter: Optional[Arbiter] = None,
-                 llm_trust: Optional[LLMTrust] = None):
+                 llm_trust: Optional[LLMTrust] = None, use_micro_canonicalizer: bool = False):
         if policy not in POLICIES:
             raise ValueError(f"policy must be one of {POLICIES}")
         self.engine = TemporalEngine(calendar_path)
-        self.p0 = LabPlanner(self.engine, use_view_solvers=True, normalize_questions=True)
+        self.p0 = LabPlanner(self.engine, use_view_solvers=True, normalize_questions=True,
+                             use_micro_canonicalizer=use_micro_canonicalizer)
         self.decision = DecisionController()
         self.trust, self.parser, self.policy = trust, parser, policy
         self.arbiter = arbiter or Arbiter({})
@@ -352,7 +353,8 @@ def load_model(name: str = DEFAULT_MODEL, lora_path: Optional[Path] = DEFAULT_LO
 
 def build_pipeline(set_dir: Path = TRAIN_DIR, policy: str = "router", model: Optional[LocalModel] = None,
                    lora_path: Optional[Path] = DEFAULT_LORA, model_name: str = DEFAULT_MODEL,
-                   backend: str = DEFAULT_BACKEND, vllm_url: Optional[str] = None) -> Pipeline:
+                   backend: str = DEFAULT_BACKEND, vllm_url: Optional[str] = None,
+                   use_micro_canonicalizer: bool = False) -> Pipeline:
     """A pipeline for one question-set folder (rulebook.md, calendar.csv, data/<shop>/).
 
     The set's own rulebook and calendar are used, so a new set with new shops runs
@@ -365,7 +367,8 @@ def build_pipeline(set_dir: Path = TRAIN_DIR, policy: str = "router", model: Opt
             model = load_model(model_name, lora_path=lora_path, backend=backend, vllm_url=vllm_url)
         parser = QueryParser(model, load_rules(str(set_dir / "rulebook.md")), ExampleStore.load())
     return Pipeline(str(set_dir / "calendar.csv"), load_trust(), parser, policy, data_dir=set_dir / "data",
-                    arbiter=Arbiter.load(), llm_trust=LLMTrust.load())
+                    arbiter=Arbiter.load(), llm_trust=LLMTrust.load(),
+                    use_micro_canonicalizer=use_micro_canonicalizer)
 
 
 def read_questions(path: Path) -> list[dict[str, Any]]:

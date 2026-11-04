@@ -46,7 +46,8 @@ TOKEN_MAP: dict[str, str] = {
     "gaanf": "gần", "hangf": "hàng", "tuafn": "tuần", "khoog": "không", "cuwar": "của",
     # domain abbreviations
     "sp": "sản phẩm", "ncc": "nhà cung cấp", "nv": "nhân viên", "kh": "khách hàng",
-    "dh": "đơn hàng", "hsd": "hạn sử dụng", "sl": "số lượng", "cos": "có", "ddown": "đơn", "ddon": "đơn", "ddh": "đơn hàng", "đdown": "đơn",
+    "dh": "đơn hàng", "hsd": "hạn sử dụng", "sl": "số lượng", "slg": "số lượng", "cos": "có", "ddown": "đơn", "ddon": "đơn", "ddh": "đơn hàng", "đdown": "đơn",
+    "dthuu": "doanh thu", "dso": "doanh thu", "aov": "giá trị trung bình một đơn",
 }
 # Lower-case original token -> replacement, where the folded form is ambiguous
 # ("mô" means nào, but "mo" may be mỡ or mơ in a product name).
@@ -90,6 +91,88 @@ def money_shorthand(text: str) -> str:
         return _dong(value * _SCALES[(m[2] or m[3]).lower()])
 
     return _MONEY_SCALED.sub(scaled, text)
+
+
+COLLOCATION_RULES: tuple[tuple[re.Pattern[str], str], ...] = (
+    # Revenue & monetary expressions
+    (re.compile(r"\b(?:doan|doang|dthu|dthuu)\s+thu\b", re.IGNORECASE), "doanh thu"),
+    (re.compile(r"\bdoanh\s+so\b", re.IGNORECASE), "doanh thu"),
+    (re.compile(r"\btien\s+thu\s+ve\b", re.IGNORECASE), "doanh thu"),
+    (re.compile(r"\bkiem\s+duoc\s+bao\s+nhieu\s+tien\b", re.IGNORECASE), "doanh thu bao nhiêu"),
+    (re.compile(r"\bthu\s+ve\s+bao\s+nhieu\s+tien\b", re.IGNORECASE), "doanh thu bao nhiêu"),
+    (re.compile(r"\bthu\s+duoc\s+bao\s+nhieu\s+tien\b", re.IGNORECASE), "doanh thu bao nhiêu"),
+    (re.compile(r"\bthu\s+dc\s+bao\s+nhieu\s+tien\b", re.IGNORECASE), "doanh thu bao nhiêu"),
+    (re.compile(r"\bthu\s+duoc\s+bn\b", re.IGNORECASE), "doanh thu bao nhiêu"),
+    (re.compile(r"\bthu\s+dc\s+bn\b", re.IGNORECASE), "doanh thu bao nhiêu"),
+    # Product expressions
+    (re.compile(r"\bsan\s+phan\b", re.IGNORECASE), "sản phẩm"),
+    (re.compile(r"\bsan\s+phamm\b", re.IGNORECASE), "sản phẩm"),
+    (re.compile(r"\bmat\s+hnag\b", re.IGNORECASE), "mặt hàng"),
+    (re.compile(r"\bmat\s+han\b", re.IGNORECASE), "mặt hàng"),
+    # Order expressions
+    (re.compile(r"\bdon\s+han\b", re.IGNORECASE), "đơn hàng"),
+    (re.compile(r"\bdon\s+hnag\b", re.IGNORECASE), "đơn hàng"),
+    # Customer expressions
+    (re.compile(r"\bkhach\s+han\b", re.IGNORECASE), "khách hàng"),
+    (re.compile(r"\bkhach\s+hnag\b", re.IGNORECASE), "khách hàng"),
+    (re.compile(r"\bnguoi\s+mua\b", re.IGNORECASE), "khách hàng"),
+    # Debt expressions
+    (re.compile(r"\b(?:van\s+)?con\s+dang\s+no\b", re.IGNORECASE), "còn nợ"),
+    (re.compile(r"\bdang\s+no\b", re.IGNORECASE), "còn nợ"),
+    (re.compile(r"\bchua\s+tra\s+(?:het\s+)?no\b", re.IGNORECASE), "còn nợ"),
+    (re.compile(r"\bcon\s+thieu\s+no\b", re.IGNORECASE), "còn nợ"),
+    # Math & Stats expressions
+    (re.compile(r"\btrung\s+bin\b", re.IGNORECASE), "trung bình"),
+    (re.compile(r"\btrung\s+bih\b", re.IGNORECASE), "trung bình"),
+    (re.compile(r"\bti\s+le\b", re.IGNORECASE), "tỉ lệ"),
+    (re.compile(r"\bty\s+le\b", re.IGNORECASE), "tỉ lệ"),
+    (re.compile(r"\btang\s+trg\b", re.IGNORECASE), "tăng trưởng"),
+    (re.compile(r"\btang\s+truog\b", re.IGNORECASE), "tăng trưởng"),
+    # Rankings & extremes
+    (re.compile(r"\bkhung\s+nhat\b", re.IGNORECASE), "nhiều nhất"),
+    (re.compile(r"\bbét\s+nhất\b", re.IGNORECASE), "ít nhất"),
+    (re.compile(r"\bbet\s+nhat\b", re.IGNORECASE), "ít nhất"),
+    (re.compile(r"\be\s+nhat\b", re.IGNORECASE), "ít nhất"),
+    (re.compile(r"\btop\s+1\b", re.IGNORECASE), "cao nhất"),
+    (re.compile(r"\bso\s+1\b", re.IGNORECASE), "cao nhất"),
+    # Relative time expressions
+    (re.compile(r"\bthang\s+vua\s+(?:qua|roi)\b", re.IGNORECASE), "tháng trước"),
+    (re.compile(r"\btuan\s+vua\s+(?:qua|roi)\b", re.IGNORECASE), "tuần trước"),
+    (re.compile(r"\btháng\s+vừa\s+(?:qua|rồi)\b", re.IGNORECASE), "tháng trước"),
+    (re.compile(r"\btuần\s+vừa\s+(?:qua|rồi)\b", re.IGNORECASE), "tuần trước"),
+)
+
+
+def strip_conversational_noise(text: str) -> str:
+    """Strip chat greetings, filler vocatives and polite particles."""
+    s = text.strip()
+    for _ in range(4):
+        prev = s
+        s = re.sub(
+            r"^(?:(?:alo\s+)?(?:shop|ad|admin|quan|quán|tiệm|tiem|sop|bạn|ban)\s*(?:ơi|oi)\s*[,:\s]*)\s*",
+            "", s, flags=re.IGNORECASE
+        )
+        s = re.sub(
+            r"^(?:(?:cho\s+\b(?:em|minh|mk|mik|mình|tớ|to|e|ad|m)\b\s+)?(?:hỏi|hoi|check|xem|biết|biet)\s*(?:giúp|giup|dùm|dum|hộ|ho)?\s*(?:cho\s+)?(?:\b(?:em|minh|mk|mik|mình|tớ|to|e|ad|m|shop)\b)?\s*(?:là|la|với|voi)?\s*[,:\s]*)\s*",
+            "", s, flags=re.IGNORECASE
+        )
+        s = re.sub(
+            r"^(?:(?:xem|check)\s+(?:giúp|giup|dùm|dum|hộ|ho)\s*(?:cho\s+)?(?:\b(?:em|minh|mk|mik|mình|ad|shop)\b)?\s*[,:\s]*)\s*",
+            "", s, flags=re.IGNORECASE
+        )
+        s = re.sub(
+            r"^(?:(?:tính|tinh)\s+(?:giúp|giup|dùm|dum|hộ|ho)\s*(?:cho\s+)?(?:\b(?:em|minh|mk|mik|mình|ad|shop)\b)?\s*[,:\s]*)\s*",
+            "", s, flags=re.IGNORECASE
+        )
+        if s == prev:
+            break
+
+    # Trailing chat particles targeting shop/ad or polite fillers
+    s = re.sub(
+        r"[,?\s]+(?:với ạ|voi a|giúp em|giup em|giúp mình|giup minh|được không|dc ko|duoc khong|ko ạ|không ạ|khong a|vậy ạ|vay a|vậy shop|vay shop|z shop|zi shop|dzay shop|nhé shop|nhe shop|nha shop|ạ shop|a shop|nha ad|nhé ad|nhe ad|z ad)\s*[?!.\s]*$",
+        "?", s, flags=re.IGNORECASE
+    )
+    return s.strip()
 
 
 _WORD = re.compile(r"[^\W_]+", re.UNICODE)
@@ -207,6 +290,19 @@ def normalize_question(question: str, protected: Iterable[str] = (), vocab: Opti
     if new != text:
         changes.append((text, new, "money_shorthand"))
         text = new
+
+    # Strip conversational noise
+    stripped = strip_conversational_noise(text)
+    if stripped != text:
+        changes.append((text, stripped, "conversational_strip"))
+        text = stripped
+
+    # Domain collocations
+    for pattern, replacement in COLLOCATION_RULES:
+        new = pattern.sub(replacement, text)
+        if new != text:
+            changes.append((text, new, "domain_collocation"))
+            text = new
 
     unknown: list[str] = []
     out: list[str] = []

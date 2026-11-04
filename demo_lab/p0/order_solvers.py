@@ -163,8 +163,8 @@ def solve_day_count(question: str, as_of_date: str, ws: Any, engine: Any) -> Opt
 def solve_aov(question: str, as_of_date: str, ws: Any, engine: Any) -> Optional[Result]:
     """Solve average order value (AOV - giá trị trung bình 1 đơn trong kỳ)."""
     q = _q(question)
-    if not (any(k in q for k in ["trung binh moi don", "trung binh 1 don", "trung binh mot don", "tb moi don", "tb 1 don", "tb mot don", "gia tri trung binh mot don", "gia tri tb mot don", "binh quan mot don", "binh quan 1 don", "binh quan moi order", "dthu binh quan moi don"]) or
-            (any(k in q for k in ["trung binh", "binh quan"]) and any(k in q for k in ["moi don", "mot don", "1 don", "moi order", "mot order"]))):
+    if not (any(k in q for k in ["trung binh moi don", "trung binh 1 don", "trung binh mot don", "tb moi don", "tb 1 don", "tb mot don", "gia tri trung binh mot don", "gia tri tb mot don", "binh quan mot don", "binh quan 1 don", "binh quan moi order", "dthu binh quan moi don", "aov", "trung binh moi bill", "tb moi bill", "binh quan moi bill"]) or
+            (any(k in q for k in ["trung binh", "binh quan", "tb", "aov"]) and any(k in q for k in ["moi don", "mot don", "1 don", "moi order", "mot order", "moi bill", "mot bill", "1 bill"]))):
         return None
 
     if "sales" not in ws.tables:
@@ -172,6 +172,14 @@ def solve_aov(question: str, as_of_date: str, ws: Any, engine: Any) -> Optional[
 
     try:
         period = resolve_period(engine, question, as_of_date)
+        try:
+            date_bounds = ws.duckdb_conn.execute("SELECT MIN(CAST(_order_date AS DATE)), MAX(CAST(_order_date AS DATE)) FROM sales").fetchone()
+            if date_bounds and date_bounds[0] and date_bounds[1]:
+                min_date, max_date = str(date_bounds[0])[:10], str(date_bounds[1])[:10]
+                if period.end < min_date or period.start > max_date:
+                    return "unanswerable", None, CONFIDENCE, "§7 kỳ hỏi nằm ngoài khoảng ngày có dữ liệu của shop"
+        except Exception:
+            pass
         grp_filter = ""
         cols = [c[1] for c in ws.duckdb_conn.execute("PRAGMA table_info(sales)").fetchall()]
         if "_customer_group" in cols:

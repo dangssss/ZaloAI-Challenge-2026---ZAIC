@@ -213,4 +213,20 @@ def solve_unanswerable(question: str, as_of_date: str, ws: Any, engine: Any) -> 
         if not has_imports:
             return "unanswerable", None, CONFIDENCE, "§7 dữ liệu không có thông tin nhập hàng"
 
+    # 11. Personal customer details not tracked in SME tabular records (address, gender)
+    if re.search(r"\b(?:dia chi|nha o|duong nao|ngo nao|quan nao|tinh nao|gioi tinh|khach nu|khach nam|phu nu|dan ong)\b", q):
+        return "unanswerable", None, CONFIDENCE, "§7 shop không ghi nhận thông tin cá nhân khách hàng"
+
+    # 12. Shifts in shops without hour or shift tracking
+    if re.search(r"\b(?:ca sang|ca chieu|ca toi|ca lam)\b", q):
+        has_macalam = "don_hang" in ws.tables and "macalam" in ws.tables["don_hang"].columns
+        if not has_macalam:
+            has_hours = False
+            if "sales" in ws.tables:
+                cols = [c[1] for c in ws.duckdb_conn.execute("PRAGMA table_info(sales)").fetchall()]
+                if "_order_hour" in cols:
+                    has_hours = ws.duckdb_conn.execute("SELECT COUNT(_order_hour) FROM sales WHERE _order_hour IS NOT NULL").fetchone()[0] > 0
+            if not has_hours:
+                return "unanswerable", None, CONFIDENCE, "§7 shop không ghi nhận giờ tạo đơn để chia ca"
+
     return None

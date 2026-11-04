@@ -54,6 +54,8 @@ def main() -> None:
     args.add_argument("--progress-every", type=int, default=25)
     args.add_argument("--workers", type=int, default=WORKERS,
                       help="questions in flight on a vLLM server (vllm_api only; other backends: one at a time)")
+    args.add_argument("--micro-llm", action="store_true",
+                      help="Enable micro-LLM query canonicalizer for P0 fallback on abstain")
     options = args.parse_args()
     for name in ("questions.jsonl", "rulebook.md", "calendar.csv", "data"):
         if not (options.set_dir / name).exists():
@@ -65,7 +67,8 @@ def main() -> None:
             options.model, lora_path=None if options.no_lora else options.lora_path, backend=options.backend,
             vllm_url=options.vllm_url)
     with run.stage("pipeline_build"):
-        pipeline = build_pipeline(options.set_dir, options.policy, model)
+        pipeline = build_pipeline(options.set_dir, options.policy, model,
+                                  use_micro_canonicalizer=options.micro_llm)
     run.metric(set_dir=str(options.set_dir), policy=options.policy, questions=len(questions))
     with run.stage("answer"):
         write_submission(pipeline, questions, options.out, progress_every=options.progress_every, workers=options.workers)

@@ -46,6 +46,24 @@ class NormalizerTests(unittest.TestCase):
     def test_fold(self):
         self.assertEqual(fold("Đơn HÀNG"), "don hang")
 
+    def test_conversational_and_collocation_de_noiser(self):
+        self.assertEqual(n("alo shop ơi cho mình hỏi doanh thu tháng 5 là bao nhiêu z shop?").text,
+                         "doanh thu tháng 5 là bao nhiêu?")
+        self.assertEqual(n("ad ơi xem giúp em mặt hàng nào bán chạy nhất nha ad").text,
+                         "mặt hàng nào bán chạy nhất?")
+        self.assertEqual(n("doan thu thang 5 la bn").text, "doanh thu thang 5 la bao nhiêu")
+        self.assertEqual(n("doan thu thang 5 la bn").folded, "doanh thu thang 5 la bao nhieu")
+        self.assertEqual(n("san phan ban chay nhat").text, "sản phẩm ban chay nhat")
+        self.assertEqual(n("san phan ban chay nhat").folded, "san pham ban chay nhat")
+        self.assertEqual(n("khach han mua nhieu nhat").text, "khách hàng mua nhieu nhat")
+        self.assertEqual(n("khach han mua nhieu nhat").folded, "khach hang mua nhieu nhat")
+        self.assertEqual(n("don han trong ngay").text, "đơn hàng trong ngay")
+        self.assertEqual(n("don han trong ngay").folded, "don hang trong ngay")
+        self.assertEqual(n("trung bin moi don").text, "trung bình moi don")
+        self.assertEqual(n("trung bin moi don").folded, "trung binh moi don")
+        self.assertEqual(n("thang vua qua dthu the nao").text, "tháng trước doanh thu the nao")
+        self.assertEqual(n("thang vua qua dthu the nao").folded, "thang truoc doanh thu the nao")
+
 
 class LinkerTests(unittest.TestCase):
     NAMES = ["Bia Tiger 330ml", "Bia Tiger bạc 330ml", "Cà phê sữa (M)", "Cà phê sữa (L)",
