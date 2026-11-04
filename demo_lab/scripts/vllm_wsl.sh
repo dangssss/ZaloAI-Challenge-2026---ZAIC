@@ -2,7 +2,7 @@
 # vLLM server for demo_lab's vllm_api backend, inside WSL (vLLM runs on Linux only).
 #
 #   wsl -d Ubuntu -- bash demo_lab/scripts/vllm_wsl.sh setup     # once: uv, Python 3.12 env, vLLM, a C compiler
-#   wsl -d Ubuntu -- bash demo_lab/scripts/vllm_wsl.sh serve [adapter dir]
+#   wsl -d Ubuntu -- bash demo_lab/scripts/vllm_wsl.sh serve [adapter dir] [column adapter dir]
 #   python demo_lab/scripts/run_pipeline.py --split internal_test --backend vllm_api --vllm-url http://localhost:8000/v1
 #
 # No sudo needed: WSL's Ubuntu has no pip or gcc, so uv brings Python and zig's clang stands in
@@ -27,6 +27,10 @@ case "${1:-serve}" in
     ;;
   serve)
     ADAPTER="${2:-$REPO/demo_lab/checkpoints/finetune-20261102T021257Z}"
+    # The column-role adapter (llm/column_roles.py), served beside the parser's as "columns" when present.
+    COLUMN_ADAPTER="${3:-${COLUMN_ADAPTER:-$REPO/demo_lab/checkpoints/columns-latest}}"
+    LORAS=("datamate=$ADAPTER")
+    [ -d "$COLUMN_ADAPTER" ] && LORAS+=("columns=$COLUMN_ADAPTER")
     WIN_HOME="$(wslpath "$(cmd.exe /c 'echo %USERPROFILE%' 2>/dev/null | tr -d '\r')")"
     # Weights read from the Windows drive (9P) can stall for many minutes; a copy in WSL loads in ~1 min.
     LOCAL_CACHE="$HOME/hf-cache"
@@ -39,7 +43,7 @@ case "${1:-serve}" in
     export VLLM_USE_FLASHINFER_SAMPLER=0
     exec "$ENV/bin/vllm" serve Qwen/Qwen3-4B-Instruct-2507 --host 0.0.0.0 --port 8000 --dtype bfloat16 \
       --max-model-len 8512 --gpu-memory-utilization 0.85 \
-      --enable-lora --max-lora-rank 16 --lora-modules "datamate=$ADAPTER"
+      --enable-lora --max-lora-rank 16 --max-loras 2 --lora-modules "${LORAS[@]}"
     ;;
   *)
     echo "usage: vllm_wsl.sh setup | serve [adapter dir]" >&2

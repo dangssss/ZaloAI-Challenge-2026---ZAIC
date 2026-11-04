@@ -310,6 +310,22 @@ def _section_frame(ws: Any, section: ColumnSection) -> tuple[Optional[pd.DataFra
             # Loading cuts a datetime cell to its date and keeps the clock in __hour_<column>;
             # cash by shift (§2) is counted by the hour the money was taken.
             renamed["paid_hour"] = frame[f"__hour_{column}"]
+    # a group that is missing, or one constant label ("Cá nhân" on every customer), groups nothing
+    lacks = lambda role: role not in renamed or _labels_count(renamed[role]) < 2
+    wanted = {}
+    if renamed.keys() & {"product", "product_code"} and lacks("category"):
+        wanted["category"] = "category"  # a product list without its group
+    if "customer_code" in renamed and lacks("customer_group"):
+        wanted["customer_group"] = "customer_group"  # a customer list without its group
+    if wanted:
+        # the group column the README does not describe: the column-role model may name one
+        # of the undescribed columns, behind a data check (ingest/column_model.py)
+        from demo_lab.ingest.attributes import _labels
+        from demo_lab.ingest.column_model import model_columns
+        described = {strip_accents(raw) for raw in section.columns}
+        unnamed = [c for c in frame.columns if not str(c).startswith("_") and c not in described]
+        for role, column in model_columns(frame, wanted, section.sheet or section.file_name, _labels, unnamed).items():
+            renamed[role] = frame[column]
     out = pd.DataFrame(renamed, index=frame.index).reset_index(drop=True)
     out["_source_table"] = table_name
     return out, table_name, missing

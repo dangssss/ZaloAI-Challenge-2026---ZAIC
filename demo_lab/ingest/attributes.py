@@ -41,6 +41,7 @@ from typing import Any, Optional
 import pandas as pd
 
 from app.ingestion import strip_accents
+from demo_lab.ingest.column_model import TARGETS as MODEL_TARGETS, model_columns
 from demo_lab.question.normalizer import fold
 
 # What a README description says a column holds (organiser vocabulary).
@@ -96,6 +97,12 @@ def fill(sales: pd.DataFrame, tables: dict[str, pd.DataFrame], readme: Any = Non
                 values = _from_orders(sales, others, target, meanings)
             if values is not None:
                 sales[target] = values
+    # Last resort: the column-role model names a column for what is still empty, behind a data check
+    empty = [t for t in ("_channel", "_payment_method", "_customer_group", "_seller", "_category") if _empty(sales, t)]
+    if empty:
+        wanted = {role: target for role, target in MODEL_TARGETS.items() if target in empty}
+        for target, column in model_columns(sales, wanted, "sales", _labels).items():
+            sales[target] = _spread(sales, column)
     if _empty(sales, "_unit"):
         # each line's own unit (not spread over the order): base quantities convert from it
         for column in _candidates(sales, "_unit", meanings):
@@ -250,15 +257,19 @@ def _resolve_products(sales: pd.DataFrame, tables: dict[str, pd.DataFrame], mean
             return
 
 
+def _spread(sales: pd.DataFrame, column: str) -> pd.Series:
+    """A sales column's labels, the order's first label on its lines that leave it empty."""
+    values = sales[column].where(sales[column].astype(str).str.strip() != "")
+    if "_order_id" in sales and values.isna().any():
+        values = values.groupby(sales["_order_id"]).transform("first").where(values.isna(), values)
+    return values.fillna("").astype(str).str.strip()
+
+
 def _from_sales(sales: pd.DataFrame, target: str, meanings: dict[str, set[str]]) -> Optional[pd.Series]:
     """The attribute from a sales column with that meaning, spread over the lines of each order."""
     for column in _candidates(sales, target, meanings):
-        if not _labels(sales[column]):
-            continue
-        values = sales[column].where(sales[column].astype(str).str.strip() != "")
-        if "_order_id" in sales and values.isna().any():
-            values = values.groupby(sales["_order_id"]).transform("first").where(values.isna(), values)
-        return values.fillna("").astype(str).str.strip()
+        if _labels(sales[column]):
+            return _spread(sales, column)
     return None
 
 

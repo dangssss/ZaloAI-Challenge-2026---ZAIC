@@ -293,7 +293,9 @@ def build_sales_context(ws: Any) -> SalesContext:
     customer_names: dict[str, str] = {}
     if customers is not None and "customer_name" in customers:
         customer_names = dict(zip(customers["customer_code"].astype(str), customers["customer_name"].astype(str)))
-        if (lines["customer_group"] == "").all() and "customer_group" in customers:
+        # the customer list's group, when the lines have none or one label on every line ("Cá nhân")
+        if not _informative(lines["customer_group"]) and "customer_group" in customers \
+                and _informative(customers["customer_group"]):
             groups = dict(zip(customers["customer_code"].astype(str), customers["customer_group"]))
             mapped = lines["customer_key"].map(groups)
             if mapped.isna().all():  # some exports put names, not codes, in the order's customer field

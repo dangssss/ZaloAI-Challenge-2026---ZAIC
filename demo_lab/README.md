@@ -78,6 +78,18 @@ Mọi lệnh chạy từ **gốc repo** bằng Python của `.venv` (máy không
 - `submit.py` dùng `rulebook.md`, `calendar.csv`, `data/` của chính bộ đề, nên bộ private (shop, ngành mới) chạy y như vậy; ghi thêm `<out>.log.jsonl` từng câu; thời gian, tài nguyên và tổng kết lượt chạy nằm ở log hệ thống (bên dưới). Câu nào lỗi thành `abstain`, lượt chạy không dừng.
 - Kết quả các lần chạy: `.cache/datamate_lab/<run>/` (Git ignore).
 
+## Mô hình vai trò cột (tuỳ chọn)
+
+Khi luật đọc README / tên cột / giá trị không tìm ra kênh bán, hình thức thanh toán, nhóm khách, nhân viên, nhóm hàng (bảng bán, danh mục hàng, danh sách khách), một adapter LoRA riêng (`columns`, `llm/column_roles.py`) đọc tên cột, giá trị mẫu và các cột cùng bảng, trả về vai trò. Cột mô hình chọn chỉ được dùng khi dữ liệu qua kiểm chứng (vài nhãn chữ, không phải tiền / chữ tự do / một hằng, không trùng tên khách / hàng của cột khác); câu trả lời lưu cache theo prompt. Tắt mặc định; bật bằng `DATAMATE_COLUMN_LLM_URL=http://localhost:8000/v1` (`DATAMATE_COLUMN_MODEL=base`: mô hình gốc few-shot).
+
+| Lệnh | |
+|---|---|
+| Sinh dữ liệu (cột README mô tả + cột luật nhận ra, mỗi cột 3 dạng: có mô tả / chỉ tên / tên vô nghĩa) | `.venv/Scripts/python.exe demo_lab/scripts/column_roles.py build` |
+| Train adapter (môi trường train) | `.cache/venv-train/Scripts/python.exe demo_lab/scripts/train_unsloth_lora.py --dataset .cache/datamate_lab/column_roles/train.jsonl --output demo_lab/checkpoints/columns-latest --max-seq-len 1536 --epochs 3 --batch-size 4 --grad-accum 8 --lr 2e-4` |
+| Chấm trên shop giữ lại (server đang chạy) | `.venv/Scripts/python.exe demo_lab/scripts/column_roles.py eval --model columns` (`--model base`: mốc so sánh) |
+
+`vllm_wsl.sh serve` phục vụ adapter này tên `columns` cạnh `datamate` khi có `demo_lab/checkpoints/columns-latest`. Train trên 18 shop train, chấm trên 12 shop validation + internal_test (2026-11-04): mô hình gốc few-shot 91,8%, adapter 99,7% (865 cột); robustness `undescribed` trên 12 shop giữ lại: 5/12 không đổi khi tắt, 12/12 khi bật.
+
 ## Log hệ thống
 
 Mọi script ở `scripts/` (trừ `validate_submission.py`, viết để chạy độc lập, và `plan_check.py`) ghi một thư mục log mỗi lần chạy, kể cả `train_unsloth_lora.py` trong môi trường huấn luyện riêng (`runlog.py` chỉ dùng thư viện chuẩn; thêm sự kiện `train_step` mỗi lần trainer báo loss, learning rate, grad norm), `demo_lab/logs/<YYYYmmdd-HHMMSS>_<tên script>/`; đổi chỗ bằng biến môi trường `DATAMATE_LOG_DIR`.
