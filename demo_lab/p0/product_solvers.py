@@ -63,7 +63,7 @@ def solve_specific_product(question: str, as_of_date: str, ws: Any, engine: Any)
         return None
 
     is_unit_price = bool(re.search(r"\b(?:don gia|gia ban|bao nhieu tien (?:mot|1)\b|bao nhieu 1 (?:cay|vien|hop|cai|lon|chai|ly|thung|kg|bao))\b", q))
-    is_revenue = bool(re.search(r"\b(?:bao nhieu tien|dthu|doanh thu|thu ve|thu dc|thu duoc|tien hang|kiem duoc)\b", q)) and not is_unit_price
+    is_revenue = bool(re.search(r"\b(?:bao nhieu tien|dthu|doanh thu|thu ve|thu dc|thu duoc|tien hang|kiem duoc|doanh so|tien ban|mang ve|mang lai)\b", q)) and not is_unit_price
     is_quantity = bool(re.search(
         r"\b(?:bao nhieu kg|so kg|may kg|bn kg|so luong|bao nhieu|may|nhieu|bn)\s+(?:kg|binh|chai|lon|hop|vi|vien|cai|cay|ly|thung|bao|chiec|tup|lo|don vi)\b|"
         r"\b(?:ban ra|ban duoc|ban dc|tieu thu|xuat ban)\s*(?:tong cong)?\s*(?:bao nhieu|nhieu|bn|may)\b",
@@ -96,6 +96,13 @@ def solve_specific_product(question: str, as_of_date: str, ws: Any, engine: Any)
                     best_match = p_raw
                     best_fold = p_fold
                     max_len = len(p_fold)
+
+        if not best_match:
+            from demo_lab.question.entity_linker import link
+            link_res = link(q, [p_raw for (p_raw,) in all_prods if p_raw])
+            if link_res and link_res.linked and link_res.name:
+                best_match = link_res.name
+                best_fold = fold(str(best_match)).strip()
 
         if not best_match:
             return None

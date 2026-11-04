@@ -93,6 +93,12 @@ def solve_shift(question: str, as_of_date: str, ws: Any, engine: Any) -> Optiona
             return "percent", diff, CONFIDENCE, "§1/§2 chênh lệch số đơn ca chiều so với ca sáng"
 
     if is_rev:
+        cols = [c[1] for c in ws.duckdb_conn.execute("PRAGMA table_info(sales)").fetchall()]
+        if "_order_hour" not in cols:
+            return "unanswerable", None, CONFIDENCE, "§7 shop không ghi nhận giờ tạo đơn để chia ca"
+        has_hours = ws.duckdb_conn.execute("SELECT COUNT(_order_hour) FROM sales WHERE _order_hour IS NOT NULL").fetchone()[0] > 0
+        if not has_hours and not has_macalam:
+            return "unanswerable", None, CONFIDENCE, "§7 shop không ghi nhận giờ tạo đơn để chia ca"
         h_cond = "_order_hour >= 14" if is_chieu else "_order_hour < 14"
         val = ws.duckdb_conn.execute(f"""
             SELECT SUM(_amount) FROM sales
@@ -112,6 +118,12 @@ def solve_shift(question: str, as_of_date: str, ws: Any, engine: Any) -> Optiona
         """).fetchone()[0] or 0
         return "number", int(val), CONFIDENCE, f"§1/§2 số lượng đơn hàng theo ca làm"
     else:
+        cols = [c[1] for c in ws.duckdb_conn.execute("PRAGMA table_info(sales)").fetchall()]
+        if "_order_hour" not in cols:
+            return "unanswerable", None, CONFIDENCE, "§7 shop không ghi nhận giờ tạo đơn để chia ca"
+        has_hours = ws.duckdb_conn.execute("SELECT COUNT(_order_hour) FROM sales WHERE _order_hour IS NOT NULL").fetchone()[0] > 0
+        if not has_hours:
+            return "unanswerable", None, CONFIDENCE, "§7 shop không ghi nhận giờ tạo đơn để chia ca"
         h_cond = "_order_hour >= 14" if is_chieu else "_order_hour < 14"
         val = ws.duckdb_conn.execute(f"""
             SELECT COUNT(DISTINCT _order_id) FROM sales

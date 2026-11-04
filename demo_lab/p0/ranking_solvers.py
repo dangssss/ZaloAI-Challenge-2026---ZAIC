@@ -75,7 +75,7 @@ def family(question: str) -> Optional[str]:
         return "top_supplier_amount"
     if re.search(r"nha cung cap chinh|ncc chinh", q):
         return "main_supplier"
-    if re.search(r"(may|bao nhieu|bn|bnhiu) (mat hang|san pham|mon|hang) (?:bi\s+)?(e|e han|khong ai mua|ko ai mua|khong ban duoc)\b", q):
+    if re.search(r"(may|bao nhieu|bn|bnhiu) (mat hang|san pham|mon|hang) (?:bi\s+)?(e|e am|e han|khong ai mua|ko ai mua|khong ban duoc|khong ban ra duoc|khong ban dc|khong tieu thu duoc)\b", q):
         return "unsold_items_count"
     # "N khách mua nhiều tiền nhất" is top-k, so the count is checked before the
     # single-customer families: both use the same words otherwise.  A match whose
@@ -110,7 +110,7 @@ def family(question: str) -> Optional[str]:
         return "best_staff"
     if re.search(r"(hang|mon|san pham|mat hang) nao (duoc )?(khach )?(ua chuong|yeu thich)", q) or "ua chuong nhat" in q:
         return "favourite_product"
-    if re.search(r"(ban chay nhat|ban duoc nhieu nhat|hot nhat|ban nhieu nhat)", q):
+    if re.search(r"(ban chay nhat|ban duoc nhieu nhat|hot nhat|ban nhieu nhat|chay nhat|khung nhat|top 1|so 1)", q):
         return "best_seller"
     if re.search(r"(loi nhat|loi nhuan nhat|lai gop nhieu nhat|lai gop cao nhat|lai gop.*cao nhat|loi nhuan gop lon nhat|loi nhuan gop cao nhat|sp nao lai|cai nao lai|hang nao.*lai gop)", q):
         return "most_profitable"
