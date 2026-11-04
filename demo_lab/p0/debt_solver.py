@@ -86,7 +86,7 @@ def solve_debt(question: str, as_of_date: str, ws: Any, temporal_engine: Any) ->
             ref_date = f"{year:04d}-{month:02d}-{day:02d}"
 
     # 1. Debt Age Buckets (e.g., "nhom tuoi no 0-7 ngay, 8-15 ngay va tren 15 ngay")
-    if re.search(r"0\s*[-–]\s*7\s*ngay.*8\s*[-–]\s*15\s*ngay.*15\s*ngay", q) or re.search(r"nhom tuoi no", q):
+    if re.search(r"0\s*[-–]\s*7.*8\s*[-–]\s*15.*15\s*ngay", q) or re.search(r"nhom tuoi no", q):
         try:
             check_coverage(context, Period(ref_date, ref_date))
             b1 = half_up(aged_debt(context, ref_date, lambda age, limit: 0 <= age <= 7, 0))

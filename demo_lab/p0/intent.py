@@ -128,6 +128,4 @@ def contradiction(question: str, answer_type: Optional[str], reason: Optional[st
         return "price_vs_count"
     if reason_str == "Unit quantity sold":
         return "unfiltered_unit_quantity"
-    if re.search(r"van dang ban|con kinh doanh|dang ban", words) and "E3.45 Unsold products" in reason_str:
-        return "active_products_unsold"
     return None

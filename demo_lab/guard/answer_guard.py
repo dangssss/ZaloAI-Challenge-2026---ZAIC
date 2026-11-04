@@ -9,6 +9,7 @@
 
 from __future__ import annotations
 
+import re
 from typing import Any
 
 from app.output import OutputFormatter
@@ -49,7 +50,6 @@ def check(prediction: dict[str, Any], question: str, ws: Any) -> tuple[dict[str,
     if answer_type == "list" and not value:
         return OutputFormatter.format(qid, "abstain", None), "empty list"
     if answer_type == "list" and isinstance(value, list) and value:
-        import re
         from demo_lab.question.normalizer import fold
         q_fold = fold(question)
         if re.search(r"doanh thu|dthu|thu ve|so don|bill|tien|gia", q_fold) and not re.search(r"san pham|mat hang|khach|mon|thang nao|ngay nao", q_fold) and any(isinstance(x, str) for x in value):
@@ -57,6 +57,13 @@ def check(prediction: dict[str, Any], question: str, ws: Any) -> tuple[dict[str,
         if re.search(r"san pham nao|mat hang nao|khach nao|mon nao|nhung san pham|nhung mat hang|best seller", q_fold) and any(isinstance(x, (int, float)) for x in value):
             return OutputFormatter.format(qid, "abstain", None), "list contains numbers but question asks names"
     expected = detect_expected_type(question)
+    if expected == "percent" and answer_type == "number":
+        from demo_lab.question.normalizer import fold
+        q_fold = fold(question)
+        is_real_percent = bool(re.search(r"\b(?:bao nhieu %|bao nhieu phan tram|ti le|ty le|chiem bao nhieu|% doanh thu|% dthu|% so don)\b", q_fold)) or \
+            (bool(re.search(r"\b(?:thay doi|tang|giam|bien dong|tang truong)\b.*\b(?:bao nhieu|bn|bnhiu)\b", q_fold)) and not re.search(r"\b(?:bao nhieu tien|bao nhieu don|bao nhieu ly|bao nhieu chai|bao nhieu hop|bao nhieu tuyp)\b", q_fold))
+        if not is_real_percent:
+            expected = "number"
     if expected in STRICT_TYPES and answer_type != expected:
         return OutputFormatter.format(qid, "abstain", None), f"type {answer_type} but question asks {expected}"
     if expected == "string" and answer_type == "list" and isinstance(value, list) and len(value) == 1:
