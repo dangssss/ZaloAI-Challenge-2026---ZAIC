@@ -45,7 +45,12 @@ Lệnh cài đặt, chạy một câu, tạo file nộp và đo: xem [README.md]
 
 Router chọn nhánh theo bảng tin cậy `resources/p0_trust.json` (độ chính xác của từng kiểu trả lời của P0, học trên split train). Kiểu trả lời lấy từ lý do P0 ghi kèm; nhánh nào của planner không ghi lý do thì `p0/planner.py` đặt lý do là mã mục của nhánh đó (vd. `planner E0. Average Order Revenue`), nên mỗi nhánh có độ tin cậy riêng. LLM nói "không trả lời được" chỉ được nhận khi P0 cũng nói vậy; câu nào bị verifier loại thì thành `abstain` (0 điểm), không bao giờ thành `unanswerable` (±1).
 
-Khi cả P0 và LLM cùng trả lời mà khác nhau, `guard/arbiter.py` giữ đáp án P0 chỉ với kiểu trả lời của P0 mà trên train P0 đúng nhiều hơn LLM trong ít nhất 5 câu bất đồng (`resources/arbiter.json`); còn lại giữ đáp án LLM. Nhánh đó ghi là `p0_arbiter`.
+Khi cả P0 và LLM cùng trả lời mà khác nhau, hệ thống kích hoạt **Đối Chiếu Kép 5 Tầng (5-Layer Dual-Track Consensus Engine)** (chi tiết tại [DUAL_TRACK_CONSENSUS.md](DUAL_TRACK_CONSENSUS.md)):
+1. **Tầng 1 (Value Agreement):** Cả hai bên trùng số học thì duyệt phát hành ngay (`p0_agreed`).
+2. **Tầng 2 (Semantic-Guided Hybrid Execution $V_{Hybrid}$):** Dùng LLM bóc tách bộ lọc ngữ nghĩa và kỳ thời gian, nạp vào DuckDB chạy trực tiếp trên schema thật để lấy con số $V_{Hybrid}$.
+3. **Tầng 3 (Discrepancy Breakdown):** Kiểm tra chéo trên 4 trục: Định dạng Type Guard (§9), Kỳ kế toán, Loại trừ đơn huỷ/đổi trả (§1), và Thực thể chưa khớp (Unmatched Name).
+4. **Tầng 4 (Consensus Rule 2/3):** $V_{Hybrid} == V_{LLM} \implies$ Chấp nhận LLM (DuckDB verified), loại bỏ fallback mù quáng về P0; $V_{Hybrid} == V_{P0} \implies$ Giữ P0.
+5. **Tầng 5 (Zero-Error Shield):** Nếu 3 nhánh vẫn mâu thuẫn hoặc không đủ độ tin cậy $\implies$ **Chủ động nộp Abstain (0 điểm)** để triệt tiêu án phạt $-1$ điểm.
 
 Chính sách `tiered` (`--policy tiered`) theo luồng của hieple241: bộ lọc đầu trả `unanswerable` như mọi chính sách; P0 trả lời một mình chỉ khi kiểu trả lời của nó đúng ≥ 98% trên train, còn lại hỏi LLM; đáp án LLM qua verifier rồi qua cổng P(correct) của thuật toán 18: loại kết quả engine của nó (`dpc:value:revenue`…) đúng ≤ 50% trên train thì bị giữ lại, nhánh ghi là `llm_gated` (`guard/llm_trust.py`, `resources/llm_trust.json`). Ngưỡng là điểm hoà vốn Bayes 0.5 chứ không phải 0.65 trong sơ đồ: ngưỡng cao hơn bỏ cả những câu có kỳ vọng dương. Đáp án LLM bị giữ lại hoặc bỏ trống thì nộp đáp án P0 nếu kiểu trả lời của P0 đúng > 50% (cũng là thuật toán 18). Không có bộ phân xử. Trên train (bỏ ra một shop mỗi lần) `tiered` được 0.9390, `router` 0.9425.
 

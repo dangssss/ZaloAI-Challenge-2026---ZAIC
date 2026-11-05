@@ -1,6 +1,6 @@
 # DataMate lab
 
-Hệ thống trả lời câu hỏi dữ liệu SME (Zalo AI Challenge 2026), dựng theo sơ đồ kiến trúc của README gốc. Mọi code nằm trong `demo_lab/`; `app/` được gọi như thư viện, không sửa. Thiết kế từng bước: [PIPELINE.md](PIPELINE.md).
+Hệ thống trả lời câu hỏi dữ liệu SME (Zalo AI Challenge 2026), dựng theo sơ đồ kiến trúc của README gốc. Mọi code nằm trong `demo_lab/`; `app/` được gọi như thư viện, không sửa. Thiết kế từng bước: [PIPELINE.md](PIPELINE.md). Chi tiết hệ thống Đối Chiếu Kép 5 Tầng & Chuẩn Hóa Từ Lóng SME: [DUAL_TRACK_CONSENSUS.md](DUAL_TRACK_CONSENSUS.md).
 
 ```
 câu hỏi → 1 chuẩn hoá → 2 kỳ hỏi → 3 schema guard & router ─┬─ không hỗ trợ ─────────────► unanswerable
@@ -14,6 +14,8 @@ câu hỏi → 1 chuẩn hoá → 2 kỳ hỏi → 3 schema guard & router ─�
 ```
 demo_lab/
 ├── DataMate_Lab.ipynb   notebook: chạy và quan sát mọi bước (bắt đầu từ đây)
+├── DUAL_TRACK_CONSENSUS.md tài liệu chi tiết Đối Chiếu Kép 5 Tầng & Chuẩn Hóa Từ Lóng SME
+├── PIPELINE.md          thiết kế từng bước pipeline và cơ chế đối chiếu DPC
 ├── pipeline.py          ghép các bước; build_pipeline, load_model, write_submission, stages
 ├── runlog.py            log của mọi lần chạy: console, sự kiện từng câu, thời gian từng bước, CPU/RAM/GPU
 ├── logs/                thư mục log, mỗi lần chạy một thư mục con (Git ignore)
