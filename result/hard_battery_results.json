@@ -17,7 +17,7 @@
       "expected": 200556,
       "expected_type": "number",
       "verdict": "CORRECT",
-      "latency_ms": 318.5438999789767,
+      "latency_ms": 330.8462999993935,
       "reason": "View: giá nhập bình quân Mì Omachi sườn hầm"
     },
     {
@@ -30,7 +30,7 @@
       "expected": 92897,
       "expected_type": "number",
       "verdict": "CORRECT",
-      "latency_ms": 419.15259999223053,
+      "latency_ms": 332.18939998187125,
       "reason": "View: giá nhập bình quân Bánh croissant"
     },
     {
@@ -43,7 +43,7 @@
       "expected": 371368,
       "expected_type": "number",
       "verdict": "CORRECT",
-      "latency_ms": 154.13209999678656,
+      "latency_ms": 170.5208999919705,
       "reason": "View: giá nhập bình quân Bia Tiger lon"
     },
     {
@@ -56,7 +56,7 @@
       "expected": 20455,
       "expected_type": "number",
       "verdict": "CORRECT",
-      "latency_ms": 2780.769200006034,
+      "latency_ms": 2664.029199979268,
       "reason": "Single ledger purchase avg: Oresol 245 DHG hộp 20 gói"
     },
     {
@@ -73,7 +73,7 @@
       ],
       "expected_type": "list",
       "verdict": "ABSTAIN",
-      "latency_ms": 2675.475900003221,
+      "latency_ms": 2921.1525000282563,
       "reason": "Zero-Error Policy: biz_124 đổi trả phân kỳ không đồng bộ với POS [Result value is Null/NaN]"
     },
     {
@@ -94,7 +94,7 @@
       ],
       "expected_type": "list",
       "verdict": "CORRECT",
-      "latency_ms": 2480.7720000098925,
+      "latency_ms": 2432.1162999840453,
       "reason": "§3 top 3 bán chạy nhất"
     },
     {
@@ -115,7 +115,7 @@
       ],
       "expected_type": "list",
       "verdict": "CORRECT",
-      "latency_ms": 1706.9232999929227,
+      "latency_ms": 1582.6942999847233,
       "reason": "§3 top 3 bán chạy nhất"
     },
     {
@@ -140,7 +140,7 @@
       ],
       "expected_type": "list",
       "verdict": "CORRECT",
-      "latency_ms": 747.2938999999315,
+      "latency_ms": 671.7717000283301,
       "reason": "§3 top 5 bán chạy nhất"
     },
     {
@@ -153,7 +153,7 @@
       "expected": null,
       "expected_type": "unanswerable",
       "verdict": "CORRECT",
-      "latency_ms": 6636.739499983378,
+      "latency_ms": 3395.0867999810725,
       "reason": "§7 câu hỏi không trả lời được từ dữ liệu shop"
     },
     {
@@ -166,7 +166,7 @@
       "expected": null,
       "expected_type": "unanswerable",
       "verdict": "CORRECT",
-      "latency_ms": 61.80560000939295,
+      "latency_ms": 62.632399960421026,
       "reason": "§7 shop không ghi nhận thông tin cá nhân khách hàng"
     },
     {
@@ -179,7 +179,7 @@
       "expected": null,
       "expected_type": "unanswerable",
       "verdict": "CORRECT",
-      "latency_ms": 85.41699999477714,
+      "latency_ms": 76.57939998898655,
       "reason": "§7 dữ liệu không có thông tin quản lý khách hàng"
     },
     {
@@ -192,7 +192,7 @@
       "expected": null,
       "expected_type": "unanswerable",
       "verdict": "CORRECT",
-      "latency_ms": 2.961099991807714,
+      "latency_ms": 1.7788000404834747,
       "reason": "§7 câu hỏi không trả lời được từ dữ liệu shop"
     },
     {
@@ -205,7 +205,7 @@
       "expected": 51036,
       "expected_type": "number",
       "verdict": "CORRECT",
-      "latency_ms": 5074.1105999914,
+      "latency_ms": 4740.2470000088215,
       "reason": "Nợ có tuổi thoả điều kiện đến hết ngày 2025-10-08"
     },
     {
@@ -218,7 +218,7 @@
       "expected": 361668,
       "expected_type": "number",
       "verdict": "CORRECT",
-      "latency_ms": 1242.6328999863472,
+      "latency_ms": 1393.6167999636382,
       "reason": "Nợ có tuổi thoả điều kiện đến hết ngày 2026-04-25"
     },
     {
@@ -231,7 +231,7 @@
       "expected": 229268,
       "expected_type": "number",
       "verdict": "CORRECT",
-      "latency_ms": 54.27249998319894,
+      "latency_ms": 30.596899974625558,
       "reason": "Nợ có tuổi thoả điều kiện đến hết ngày 2026-02-27"
     },
     {
@@ -244,7 +244,7 @@
       "expected": null,
       "expected_type": "unanswerable",
       "verdict": "CORRECT",
-      "latency_ms": 19.839699991280213,
+      "latency_ms": 17.50800001900643,
       "reason": "§7 dữ liệu không có thông tin quản lý khách hàng"
     },
     {
@@ -257,7 +257,7 @@
       "expected": 65,
       "expected_type": "number",
       "verdict": "CORRECT",
-      "latency_ms": 159.36530000180937,
+      "latency_ms": 153.30549998907372,
       "reason": "§3 số khách mua ít nhất 4 đơn"
     },
     {
@@ -270,7 +270,7 @@
       "expected": 176,
       "expected_type": "number",
       "verdict": "CORRECT",
-      "latency_ms": 109.23529998399317,
+      "latency_ms": 105.07470002630726,
       "reason": "§3 số khách mua ít nhất 3 đơn"
     },
     {
@@ -283,7 +283,7 @@
       "expected": 87,
       "expected_type": "number",
       "verdict": "CORRECT",
-      "latency_ms": 110.91310001211241,
+      "latency_ms": 103.33519999403507,
       "reason": "§3 số khách mua ít nhất 6 đơn"
     },
     {
@@ -296,7 +296,7 @@
       "expected": -4.49,
       "expected_type": "percent",
       "verdict": "CORRECT",
-      "latency_ms": 2522.984199982602,
+      "latency_ms": 2201.0078000021167,
       "reason": "§1 thay đổi revenue 2025-11-01..2025-11-03 so với 2025-10-01..2025-10-03"
     },
     {
@@ -309,7 +309,7 @@
       "expected": -15.1,
       "expected_type": "percent",
       "verdict": "CORRECT",
-      "latency_ms": 710.9886999824084,
+      "latency_ms": 797.988299978897,
       "reason": "§1 thay đổi revenue 2026-05-01..2026-05-24 so với 2026-04-01..2026-04-24"
     },
     {
@@ -322,7 +322,7 @@
       "expected": 2.06,
       "expected_type": "percent",
       "verdict": "CORRECT",
-      "latency_ms": 17.29299998260103,
+      "latency_ms": 18.57039995957166,
       "reason": "§1 thay đổi revenue 2025-05-01..2025-05-14 so với 2025-04-01..2025-04-14"
     },
     {
@@ -335,7 +335,7 @@
       "expected": 52.86,
       "expected_type": "percent",
       "verdict": "CORRECT",
-      "latency_ms": 638.6702999880072,
+      "latency_ms": 572.3134999861941,
       "reason": "§1 thay đổi revenue 2025-06-01..2025-06-03 so với 2025-05-01..2025-05-03"
     },
     {
@@ -354,7 +354,7 @@
       ],
       "expected_type": "list",
       "verdict": "CORRECT",
-      "latency_ms": 4446.752000018023,
+      "latency_ms": 4836.474799958523,
       "reason": "Nợ thêm và trả được của khách trong kỳ 2025-03-01..2025-03-31"
     },
     {
@@ -373,7 +373,7 @@
       ],
       "expected_type": "list",
       "verdict": "CORRECT",
-      "latency_ms": 1866.6581999859773,
+      "latency_ms": 2226.3570000068285,
       "reason": "Nợ thêm và trả được của khách trong kỳ 2025-01-01..2025-01-31"
     }
   ]

@@ -63,6 +63,14 @@ class NormalizerTests(unittest.TestCase):
         self.assertEqual(n("trung bin moi don").folded, "trung binh moi don")
         self.assertEqual(n("thang vua qua dthu the nao").text, "tháng trước doanh thu the nao")
         self.assertEqual(n("thang vua qua dthu the nao").folded, "thang truoc doanh thu the nao")
+        self.assertEqual(n("thang 5 ca kiem duoc bao nhieu z").folded, "thang 5 doanh thu bao nhieu vay")
+        self.assertEqual(n("co may don bi bom hang").folded, "co may don bi huy")
+        self.assertEqual(n("top mon ban dat nhu tom tuoi").folded, "top mon ban chay nhat")
+        self.assertEqual(n("nhung mat hang dap chieu").folded, "nhung mat hang e")
+        self.assertEqual(n("khach ruot thang nay mua bnhiu").folded, "khach than thiet thang nay mua bao nhieu")
+        self.assertEqual(n("thang 3 hut 3 cu tien hang").folded, "thang 3 hut 3 trieu dong tien hang")
+        self.assertEqual(n("bán 2 củ sạc nhanh").text, "bán 2 củ sạc nhanh")
+        self.assertNotIn("trieu dong", n("ban 2 cu sac nhanh").folded)
 
 
 class LinkerTests(unittest.TestCase):

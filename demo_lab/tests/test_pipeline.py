@@ -332,6 +332,48 @@ class ArbiterTests(unittest.TestCase):
         self.assertFalse(arbiter.prefers_p0({"type": "number", "answer": 7}, {"type": "number", "answer": 8},
                                             "planner E5. Total Revenue"))
 
+    def test_5_layer_dual_track_consensus(self):
+        from demo_lab.guard.arbiter import Arbiter
+        rows = [_both(1, 2, 1)] * 6
+        arbiter = Arbiter.learn(rows)
+
+        # Tầng 1: Immediate value agreement
+        p0 = {"type": "number", "answer": 100}
+        llm = {"type": "number", "answer": 100}
+        win, reason = arbiter.semantic_cross_check(p0, llm, expected_type="number")
+        self.assertEqual(win, p0)
+        self.assertEqual(reason, "consensus_p0_llm_agree")
+
+        # Tầng 3: Type Guard disqualification (LLM wrong type)
+        llm_list = {"type": "list", "answer": [100]}
+        p0_num = {"type": "number", "answer": 100}
+        win, reason = arbiter.semantic_cross_check(p0_num, llm_list, expected_type="number")
+        self.assertEqual(win, p0_num)
+        self.assertEqual(reason, "consensus_p0_by_type")
+
+        # Tầng 4 Case A: V_Hybrid == V_LLM (DuckDB verifies LLM intent, blocks P0)
+        p0_diff = {"type": "number", "answer": 500}
+        llm_val = {"type": "number", "answer": 350}
+        hybrid_val = {"type": "number", "answer": 350}
+        win, reason = arbiter.semantic_cross_check(p0_diff, llm_val, hybrid=hybrid_val, expected_type="number")
+        self.assertEqual(win, llm_val)
+        self.assertEqual(reason, "consensus_hybrid_llm")
+        # Arbiter prefers_p0 must be blocked when hybrid agrees with LLM
+        self.assertFalse(arbiter.prefers_p0(p0_diff, llm_val, "planner E5. Total Revenue", expected_type="number", hybrid=hybrid_val))
+
+        # Tầng 4 Case B: V_Hybrid == V_P0 (DuckDB verifies P0)
+        hybrid_p0 = {"type": "number", "answer": 500}
+        win, reason = arbiter.semantic_cross_check(p0_diff, llm_val, hybrid=hybrid_p0, expected_type="number")
+        self.assertEqual(win, p0_diff)
+        self.assertEqual(reason, "consensus_hybrid_p0")
+
+        # Tầng 5: Zero-Error Shield (3-way total conflict -> Abstain)
+        hybrid_other = {"type": "number", "answer": 999}
+        win, reason = arbiter.semantic_cross_check(p0_diff, llm_val, hybrid=hybrid_other, expected_type="number")
+        self.assertIsNone(win)
+        self.assertEqual(reason, "zero_error_shield")
+
+
 
 class AnswerGuardTests(unittest.TestCase):
     def test_wrong_type_for_the_question_abstains(self):

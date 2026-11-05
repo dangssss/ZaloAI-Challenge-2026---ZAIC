@@ -47,7 +47,7 @@ from demo_lab.engine.plan_context import PlanError, build_sales_context, resolve
 from demo_lab.engine.plan_executor import word_rule_answer
 from demo_lab.evaluation.run_monitor import timed
 from demo_lab.runlog import current
-from demo_lab.engine.query_engine import execute_spec
+from demo_lab.engine.query_engine import execute_hybrid_duckdb, execute_spec
 from demo_lab.question.normalizer import fold_tokens, normalize_question, shop_vocabulary
 from demo_lab.guard.llm_trust import LLMTrust
 from demo_lab.guard.router import TIERED_TRUST_MIN, TRUST_MIN, TRUST_PATH, Route, TrustTable, route, signature
@@ -151,6 +151,7 @@ class Pipeline:
             with timed(trace, "llm_parse"):
                 parsed = self.parser.parse(layer, normalized, question["as_of_date"])
             trace.llm = llm_record(parsed)
+            trace.extra["spec"] = parsed.get("spec")
             with timed(trace, "execute"):
                 prediction, status = execute_spec(question, parsed["spec"], ws, self.engine)
             for _ in range(REPAIR_TRIES):  # the engine could not run the spec: show the model why, run its rewrite
@@ -160,6 +161,7 @@ class Pipeline:
                     break
                 parsed = revised
                 trace.llm = llm_record(parsed)
+                trace.extra["spec"] = parsed.get("spec")
                 with timed(trace, "execute"):
                     prediction, status = execute_spec(question, parsed["spec"], ws, self.engine)
         except Exception as error:  # a parser or engine bug is an abstain, counted in the trace, never a stop
@@ -175,12 +177,15 @@ class Pipeline:
         trace.extra["llm_prediction"] = prediction
         return prediction
 
-    def _fallback_ok(self, p0: dict[str, Any], reason: Optional[str]) -> bool:
-        if p0.get("type") == "abstain":
+    def _fallback_ok(self, p0: dict[str, Any], reason: Optional[str], expected_type: Optional[str] = None) -> bool:
+        if p0.get("type") in (None, "abstain"):
+            return False
+        if expected_type and p0.get("type") != expected_type:
             return False
         precision = self.trust.precision(signature(reason, p0.get("type")))
-        # Algorithm 18 on a precision held out by shop: right more often than wrong is worth submitting.
-        return (precision if precision is not None else self.trust.prior) > EVEN_ODDS
+        # Safe fallback: do not fall back to low-confidence P0 (avoid negative penalty)
+        threshold = 0.85
+        return (precision if precision is not None else self.trust.prior) >= threshold
 
     def answer(self, question: dict[str, Any]) -> tuple[dict[str, Any], Trace]:
         final, trace = self._answer(question)
@@ -225,7 +230,7 @@ class Pipeline:
         elif self.policy in ("router", "tiered") and trace.route.branch == "p0":
             final, trace.final_branch = self._trusted_p0(question, p0, ws, trace)
         else:
-            final, trace.final_branch = self._judge(question, p0, self._llm(question, trace.normalized, ws, trace), trace)
+            final, trace.final_branch = self._dual_consensus_judge(question, p0, self._llm(question, trace.normalized, ws, trace), ws, trace)
         trace.seconds = round(time.perf_counter() - started, 3)
         return final, trace
 
@@ -244,38 +249,116 @@ class Pipeline:
             return p0, "p0"
         if not disagree(p0, llm):
             return p0, "p0_agreed"
-        return self._settle(question, p0, llm, trace)
+        return self._settle(question, p0, llm, trace, ws)
 
-    def _settle(self, question: dict[str, Any], p0: dict[str, Any], llm: dict[str, Any], trace: Trace) -> tuple[dict[str, Any], str]:
-        """P0 and the LLM disagree on a question P0's solver read only in part: evidence decides, else abstain.
-
-        1. the kind of answer the question asks: the one side that gives it;
-        2. the LLM's spec narrows or reshapes the question (filters, grouping, several
-           measures, a ranking): it read what P0 left out, so the LLM's answer, through the gate;
-        3. otherwise neither side shows it read the qualifier: abstain (p near even).
-        """
+    def _settle(self, question: dict[str, Any], p0: dict[str, Any], llm: dict[str, Any], trace: Trace, ws: Any = None) -> tuple[dict[str, Any], str]:
+        """P0 and the LLM disagree on a question P0's solver read only in part: evidence decides, else abstain."""
         expected = detect_expected_type(trace.normalized)
         kinds = (p0.get("type") == expected, llm.get("type") == expected)
         if kinds == (True, False):
             return p0, "p0_by_type"
         if kinds == (False, True) or reads_more(trace.llm):
-            final, branch = self._judge(question, p0, llm, trace)
-            return final, "llm_over_p0" if branch == "llm" else branch
+            final, branch = self._dual_consensus_judge(question, p0, llm, ws, trace)
+            return final, "llm_over_p0" if branch in ("llm", "llm_preferred", "hybrid_llm_consensus") else branch
         return OutputFormatter.format(question["id"], "abstain", None), "disputed"
 
-    def _judge(self, question: dict[str, Any], p0: dict[str, Any], llm: dict[str, Any], trace: Trace) -> tuple[dict[str, Any], str]:
-        """The LLM's answer through the gate, P0's fallback and the arbiter (router and tiered)."""
-        final, branch = llm, "llm"
-        if final.get("type") in ("number", "percent") and asks_a_name(trace.normalized):
-            # "nhà cung cấp nào nhập nhiều tiền nhất" answered with an amount: not an answer, P0 may name it
-            final, branch = OutputFormatter.format(question["id"], "abstain", None), "llm_wrong_kind"
-        if self.policy in ("router", "tiered") and final.get("type") != "abstain" and not self.llm_trust.passes(trace.llm_status):
-            final, branch = OutputFormatter.format(question["id"], "abstain", None), "llm_gated"
-        if final.get("type") == "abstain" and self._fallback_ok(p0, trace.p0_reason) and not unmatched_name(trace):
-            final, branch = p0, "p0_fallback"
-        elif self.policy in ("router", "tiered") and self.arbiter.prefers_p0(p0, final, trace.p0_reason):
-            final, branch = p0, "p0_arbiter"
-        return final, branch
+    def _dual_consensus_judge(self, question: dict[str, Any], p0: dict[str, Any], llm: dict[str, Any], ws: Any, trace: Trace) -> tuple[dict[str, Any], str]:
+        """5-Layer Dual-Track Consensus & Cross-Checking Engine.
+
+        Tầng 1: Value Agreement (Đồng thuận giá trị lập tức)
+        Tầng 2: Semantic-Guided Hybrid Execution (Dùng LLM soi đường, DuckDB làm toán)
+        Tầng 3: Discrepancy Breakdown (Mổ xẻ nguyên nhân bất đồng trên 4 trục)
+        Tầng 4: Consensus Rule (Luật Đa Số 2/3)
+        Tầng 5: Zero-Error Shield (Chốt chặn bảo toàn điểm tối thượng)
+        """
+        expected = detect_expected_type(trace.normalized or question.get("question", ""))
+        p0_type = p0.get("type")
+        llm_type = llm.get("type")
+
+        # Tầng 1: Value Agreement
+        if p0_type not in (None, "abstain") and llm_type not in (None, "abstain") and not disagree(p0, llm):
+            if expected is None or p0_type == expected:
+                return p0, "p0_agreed"
+
+        # Tầng 2: Semantic-Guided Hybrid Execution (DuckDB deterministic calculation)
+        engine = getattr(self, "engine", None) or TemporalEngine()
+        spec = trace.extra.get("spec") if hasattr(trace, "extra") else None
+        if spec is None and isinstance(getattr(trace, "llm", None), dict):
+            spec = trace.llm.get("raw")
+        hybrid_pred = None
+        hybrid_status = "no_workspace"
+        if ws is not None and spec is not None:
+            hybrid_pred, hybrid_status = execute_hybrid_duckdb(question, spec, ws, engine)
+            if hybrid_pred is not None:
+                hybrid_pred, hybrid_verdict = check(hybrid_pred, question.get("question", ""), ws)
+                if hybrid_verdict != "ok":
+                    hybrid_pred = None
+        if hasattr(trace, "extra"):
+            trace.extra["hybrid_prediction"] = hybrid_pred
+            trace.extra["hybrid_status"] = hybrid_status
+
+        # Tầng 3: Discrepancy Breakdown on 4 Axes
+        unmatched = unmatched_name(trace)
+
+        # Axis 1: Type Guard (Rulebook §9)
+        p0_valid = p0_type not in (None, "abstain") and (expected is None or p0_type == expected) and not unmatched
+        llm_valid = llm_type not in (None, "abstain") and (expected is None or llm_type == expected)
+        if llm_type in ("number", "percent") and asks_a_name(trace.normalized):
+            llm_valid = False
+        hybrid_valid = hybrid_pred is not None and hybrid_pred.get("type") not in (None, "abstain") and (expected is None or hybrid_pred.get("type") == expected)
+
+        # LLM trust gate
+        if self.policy in ("router", "tiered") and llm_valid and not self.llm_trust.passes(trace.llm_status):
+            llm_valid = False
+            if hasattr(trace, "extra"):
+                trace.extra["llm_gated"] = True
+
+        # Tầng 4: Consensus Rule (Luật Đa Số 2/3)
+        # Case A: V_Hybrid == V_LLM
+        if hybrid_valid and llm_valid and not disagree(hybrid_pred, llm):
+            return llm, "hybrid_llm_consensus"
+
+        # Case B: V_Hybrid == V_P0
+        if hybrid_valid and p0_valid and not disagree(hybrid_pred, p0):
+            return p0, "hybrid_p0_consensus"
+
+        def _check_fallback(cand, r, exp):
+            try:
+                return self._fallback_ok(cand, r, exp)
+            except TypeError:
+                return self._fallback_ok(cand, r)
+
+        # Solo valid candidate
+        if llm_valid and not p0_valid:
+            return llm, "llm_by_type"
+
+        if p0_valid and not llm_valid:
+            if _check_fallback(p0, trace.p0_reason, expected):
+                return p0, "p0_fallback"
+            return OutputFormatter.format(question["id"], "abstain", None), "p0_low_confidence_blocked"
+
+        # Both valid but disagree, hybrid inconclusive or unavailable
+        if p0_valid and llm_valid:
+            arbiter_prefers = False
+            if self.policy in ("router", "tiered"):
+                try:
+                    arbiter_prefers = self.arbiter.prefers_p0(p0, llm, trace.p0_reason, expected, hybrid_pred)
+                except TypeError:
+                    arbiter_prefers = self.arbiter.prefers_p0(p0, llm, trace.p0_reason)
+            if arbiter_prefers:
+                if _check_fallback(p0, trace.p0_reason, expected):
+                    return p0, "p0_arbiter"
+            if self.llm_trust.passes(trace.llm_status):
+                return llm, "llm_preferred"
+
+        # Tầng 5: Zero-Error Shield
+        return OutputFormatter.format(question["id"], "abstain", None), "zero_error_shield"
+
+    def _judge(self, question: dict[str, Any], p0: dict[str, Any], llm: dict[str, Any], trace: Trace, ws: Any = None) -> tuple[dict[str, Any], str]:
+        if ws is None and question.get("business_id"):
+            ws = (load_lab_workspace(question["business_id"], getattr(self, "data_dir", None)) if getattr(self, "data_dir", None)
+                  else get_lab_workspace(question["business_id"], is_test=getattr(self, "is_test", False)))
+        return self._dual_consensus_judge(question, p0, llm, ws, trace)
 
 
 def asks_a_name(question: str) -> bool:

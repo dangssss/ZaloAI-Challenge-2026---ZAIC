@@ -131,7 +131,7 @@ class LabPlanner:
             try:
                 from demo_lab.router.template_router import get_template_router
                 router = get_template_router()
-                shop_id = getattr(ws, "business_id", None) or getattr(ws, "shop", None)
+                shop_id = getattr(ws, "business_id", None) or getattr(ws, "shop", None) or getattr(ws, "biz_id", None)
                 matched_q = router.canonicalize(question, shop=shop_id, min_score=0.45)
                 if matched_q and matched_q.lower().strip() != question.lower().strip():
                     a2, v2, c2, r2 = self._answer(matched_q, as_of_date, ws)

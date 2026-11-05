@@ -47,11 +47,66 @@ class Arbiter:
             table[signature(row.get("p0_reason"), p0.get("type"))][0 if p0_right else 1 if llm_right else 2] += 1
         return cls(dict(table))
 
-    def prefers_p0(self, p0: dict[str, Any], llm: dict[str, Any], p0_reason: Optional[str]) -> bool:
+    def prefers_p0(self, p0: dict[str, Any], llm: dict[str, Any], p0_reason: Optional[str],
+                   expected_type: Optional[str] = None, hybrid: Optional[dict[str, Any]] = None) -> bool:
         if not disagree(p0, llm):
+            return False
+        if expected_type and p0.get("type") != expected_type:
+            return False
+        if hybrid and hybrid.get("type") not in NO_ANSWER and not disagree(hybrid, llm):
             return False
         p0_right, llm_right, neither = self.table.get(signature(p0_reason, p0.get("type")), (0, 0, 0))
         return p0_right + llm_right + neither >= MIN_DISAGREEMENTS and p0_right > llm_right
+
+    def semantic_cross_check(
+        self,
+        p0: dict[str, Any],
+        llm: dict[str, Any],
+        hybrid: Optional[dict[str, Any]] = None,
+        expected_type: Optional[str] = None,
+        unmatched: bool = False,
+    ) -> tuple[Optional[dict[str, Any]], str]:
+        """5-Layer Dual-Track Consensus & Cross-Checking Engine.
+        Returns (winning_candidate, verdict) if confident consensus is reached,
+        or (None, reason) when Zero-Error Shield must trigger (abstain).
+        """
+        p0_valid = p0.get("type") not in NO_ANSWER
+        llm_valid = llm.get("type") not in NO_ANSWER
+        hybrid_valid = hybrid is not None and hybrid.get("type") not in NO_ANSWER
+
+        # Tầng 1: Value Agreement
+        if p0_valid and llm_valid and not disagree(p0, llm):
+            if expected_type is None or p0.get("type") == expected_type:
+                return p0, "consensus_p0_llm_agree"
+
+        # Tầng 3: Discrepancy Breakdown on 4 Axes
+        if expected_type is not None:
+            if p0_valid and p0.get("type") != expected_type:
+                p0_valid = False
+            if llm_valid and llm.get("type") != expected_type:
+                llm_valid = False
+            if hybrid_valid and hybrid.get("type") != expected_type:
+                hybrid_valid = False
+
+        if unmatched:
+            p0_valid = False
+
+        # Tầng 4: Consensus Rule (2/3 majority)
+        if hybrid_valid and llm_valid and not disagree(hybrid, llm):
+            return llm, "consensus_hybrid_llm"
+
+        if hybrid_valid and p0_valid and not disagree(hybrid, p0):
+            return p0, "consensus_hybrid_p0"
+
+        if llm_valid and not p0_valid and not hybrid_valid:
+            return llm, "consensus_llm_by_type"
+
+        if p0_valid and not llm_valid and not hybrid_valid:
+            return p0, "consensus_p0_by_type"
+
+        # Tầng 5: Zero-Error Shield
+        return None, "zero_error_shield"
+
 
     def save(self, path: Path = ARBITER_PATH) -> None:
         payload = {"min_disagreements": MIN_DISAGREEMENTS, "columns": ["p0_right", "llm_right", "neither"],

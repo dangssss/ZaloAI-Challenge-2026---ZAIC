@@ -48,6 +48,7 @@ TOKEN_MAP: dict[str, str] = {
     "sp": "sản phẩm", "ncc": "nhà cung cấp", "nv": "nhân viên", "kh": "khách hàng",
     "dh": "đơn hàng", "hsd": "hạn sử dụng", "sl": "số lượng", "slg": "số lượng", "cos": "có", "ddown": "đơn", "ddon": "đơn", "ddh": "đơn hàng", "đdown": "đơn",
     "dthuu": "doanh thu", "dso": "doanh thu", "aov": "giá trị trung bình một đơn",
+    "tingting": "chuyển khoản", "ting": "chuyển khoản", "loc": "lốc", "ket": "két",
 }
 # Lower-case original token -> replacement, where the folded form is ambiguous
 # ("mô" means nào, but "mo" may be mỡ or mơ in a product name).
@@ -145,6 +146,39 @@ COLLOCATION_RULES: tuple[tuple[re.Pattern[str], str], ...] = (
     (re.compile(r"\btuan\s+vua\s+(?:qua|roi)\b", re.IGNORECASE), "tuần trước"),
     (re.compile(r"\btháng\s+vừa\s+(?:qua|rồi)\b", re.IGNORECASE), "tháng trước"),
     (re.compile(r"\btuần\s+vừa\s+(?:qua|rồi)\b", re.IGNORECASE), "tuần trước"),
+    # Slang revenue / money making
+    (re.compile(r"\b(?:ca\s+kiem|lum\s+duoc|lụm\s+được|kiem\s+dc|thu\s+ve\s+dc|bo\s+tui)\s+(?:duoc\s+)?(?:bao\s+nhieu|bn|may)\b", re.IGNORECASE), "doanh thu bao nhiêu"),
+    (re.compile(r"\bkiem\s+(?:dc|duoc)\s+(?:bao\s+nhieu|bn|may)\s+tien\b", re.IGNORECASE), "doanh thu bao nhiêu"),
+    (re.compile(r"\bthu\s+(?:ve|duoc|dc)\s+(?:tong\s+cong\s+)?(?:bao\s+nhieu|bn|may)\s+tien\b", re.IGNORECASE), "doanh thu bao nhiêu"),
+    # Slang cancelled / returned orders
+    (re.compile(r"\b(?:don\s+)?(?:bi\s+)?(?:boom|bom|bung)(?:\s+(?:don|hang))?\b", re.IGNORECASE), "đơn bị huỷ"),
+    (re.compile(r"\b(?:khach\s+)?(?:bom|bung)\s+(?:don|hang)\b", re.IGNORECASE), "đơn bị huỷ"),
+    (re.compile(r"\bhang\s+(?:bi\s+)?quay\s+(?:dau|xe)\b", re.IGNORECASE), "hàng trả lại"),
+    (re.compile(r"\b(?:don\s+)?quay\s+(?:dau|xe)\b", re.IGNORECASE), "hàng trả lại"),
+    # Debt slang expressions
+    (re.compile(r"\bmua\s+chiu\b", re.IGNORECASE), "mua nợ"),
+    (re.compile(r"\bcho\s+(?:mua\s+)?thieu\b", re.IGNORECASE), "cho nợ"),
+    (re.compile(r"\bgoi\s+dau\b", re.IGNORECASE), "ghi nợ"),
+    (re.compile(r"\btreo\s+no\b", re.IGNORECASE), "còn nợ"),
+    (re.compile(r"\bom\s+no\b", re.IGNORECASE), "còn nợ"),
+    # Unsold / Stock slang
+    (re.compile(r"\b(?:hang|mat\s+hang|mon)\s+dap\s+chieu\b", re.IGNORECASE), "mặt hàng ế"),
+    (re.compile(r"\b(?:hang|mat\s+hang|mon)\s+ngam\s+kho\b", re.IGNORECASE), "mặt hàng ế"),
+    (re.compile(r"\b(?:hang|mat\s+hang|mon)\s+nam\s+kho\b", re.IGNORECASE), "mặt hàng ế"),
+    (re.compile(r"\bban\s+khong\s+troi\b", re.IGNORECASE), "bán không được"),
+    (re.compile(r"\bkhong\s+ai\s+ngo\s+ngang\b", re.IGNORECASE), "không bán được"),
+    # Best-seller expressions
+    (re.compile(r"\b(?:ban\s+)?dat\s+nhu\s+tom\s+tuoi\b", re.IGNORECASE), "bán chạy nhất"),
+    (re.compile(r"\bhang\s+hot\s+nhat\b", re.IGNORECASE), "bán chạy nhất"),
+    (re.compile(r"\bchay\s+hang\s+nhat\b", re.IGNORECASE), "bán chạy nhất"),
+    (re.compile(r"\bhut\s+khach\s+nhat\b", re.IGNORECASE), "bán chạy nhất"),
+    # Customer slang
+    (re.compile(r"\bkhach\s+(?:ruot|moi|quen)\b", re.IGNORECASE), "khách thân thiết"),
+    (re.compile(r"\bkhach\s+vang\s+lai\b", re.IGNORECASE), "khách lẻ"),
+    (re.compile(r"\bkhach\s+qua\s+duong\b", re.IGNORECASE), "khách lẻ"),
+    # Money slang: "3 củ" -> 3 triệu đồng, "5 loét" -> 500.000 đồng
+    (re.compile(r"(?<![\w.,/])(\d+)\s*(?:củ|cu)\b(?!\s*(?:cải|cai|dền|den|khoai|sắn|san|hành|hanh|tỏi|toi|gừng|gung|sả|sa|đậu|dau|sạc|sac|loa))", re.IGNORECASE), r"\1 triệu đồng"),
+    (re.compile(r"(?<![\w.,/])(\d+)\s*(?:loét|loet|xị|xi)\b(?!\s*(?:rượu|ruou|nước|nuoc))", re.IGNORECASE), r"\100.000 đồng"),
 )
 
 

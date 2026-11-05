@@ -521,3 +521,35 @@ def execute_spec(question: dict[str, Any], spec: Optional[QuerySpec], ws: Any,
     if value is None:
         return OutputFormatter.format(qid, "abstain", None), "no_value"
     return OutputFormatter.format(qid, answer_type, value), f"sql:{spec.operation}"
+
+
+def execute_hybrid_duckdb(question: dict[str, Any], spec: Any, ws: Any,
+                          engine: Optional[TemporalEngine] = None) -> tuple[Optional[dict[str, Any]], str]:
+    """Execute the semantic QuerySpec directly on DuckDB (Tầng 2: Semantic-Guided Hybrid Execution)."""
+    if spec is None:
+        return None, "no_spec"
+    engine = engine or TemporalEngine()
+    qid = question["id"]
+    try:
+        layer = get_layer(ws)
+        if isinstance(spec, dict):
+            from demo_lab.llm.query_spec import parse_spec
+            spec = parse_spec(spec, layer)
+        if spec is None or not getattr(spec, "answerable", False):
+            return None, "unanswerable_spec"
+        if spec.measure.metric in STATE_SQL_METRICS:
+            val = _state_value(question, spec, layer, engine)
+            if val is not None:
+                return OutputFormatter.format(qid, spec.answer_type, val), "hybrid_state_sql"
+        target_spec = spec
+        if spec.source in ("order_lines", "orders"):
+            target_spec = replace(spec, source="order_lines")
+        query = SqlQuery(layer, target_spec, question["as_of_date"], engine)
+        ans_type, val = _sql_operate(query, target_spec)
+        if val is not None:
+            return OutputFormatter.format(qid, ans_type, val), f"hybrid_sql:{target_spec.operation}"
+    except PlanError as pe:
+        return None, f"hybrid_plan_error:{pe.reason}"
+    except Exception as exc:
+        return None, f"hybrid_error:{type(exc).__name__}"
+    return None, "no_value"
