@@ -167,6 +167,9 @@ def contradiction(question: str, answer_type: Optional[str], reason: Optional[st
         return "stock_vs_expiry"
     if re.search(r"don gia|gia ban|gia bao nhieu", words) and re.search(r"sold weight / count", reason_str, re.IGNORECASE):
         return "price_vs_count"
+    if re.search(r"product unit price", reason_str, re.IGNORECASE) and not re.search(r"\b(?:gia|don gia)\b", words):
+        # the unit-price branch matches "gia" inside "giặt" ("nước giặt xả … tiền bán bao nhiêu"): no price was asked
+        return "price_unasked"
     if reason_str == "Unit quantity sold":
         return "unfiltered_unit_quantity"
     return None
