@@ -219,6 +219,16 @@ class SolverTests(unittest.TestCase):
         self.assertEqual(keys("Trong 3 tháng th 5/26, th6/2026, tháng rồi, tháng nào nhiều tiền nhất"),
                          ["2026-05", "2026-06", "2026-07"])
         self.assertEqual(keys("doanh thu tháng 5/2026 so với tháng trước"), [])  # a comparison, not a list of months
+        # "tháng sau cao hơn tháng trước" compares the listed months: no month is added
+        self.assertEqual(keys("Doanh thu tu 12/25 den 2/26 co thang sau luon cao hon thang truoc khong?"),
+                         ["2025-12", "2026-01", "2026-02"])
+
+    def test_a_price_branch_needs_a_price_word(self):
+        from demo_lab.p0.intent import contradiction
+        self.assertEqual(contradiction("Nước giặt xả tháng 9/2025 tiền bán bao nhiêu vậy?", "number",
+                                       "planner E2. Product unit price"), "price_unasked")  # "giặt" is not "giá"
+        self.assertIsNone(contradiction("Giá bán Bia Tiger lon tháng 5 là bao nhiêu?", "number",
+                                        "planner E2. Product unit price"))
 
     def test_change_reads_months_written_bare(self):
         from demo_lab.p0.percent_solvers import _explicit_months, _q

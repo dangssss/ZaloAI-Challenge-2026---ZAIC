@@ -116,11 +116,13 @@ def asked_months(q_raw: str, as_of_date: str) -> list[tuple[str, str, str]]:
 
     # 2. Months written any way ("T4/2026", "tháng 5 năm 2026", "06/2025", "th 5/25"), in the order
     #    asked; two of them with "từ ... đến/tới ..." between are a span (§2: both ends included)
-    #    "tháng trước" / "tháng rồi" in the list is the month before the question's day; not
-    #    "tháng trước đó / nữa", and not the other side of a comparison ("so với tháng trước")
+    #    "tháng trước" / "tháng rồi" listed as an item (after a comma, "và", "với") is the month
+    #    before the question's day; not "tháng trước đó / nữa", and not the other side of a
+    #    comparison ("so với tháng trước", "tháng sau cao hơn tháng trước")
     mentions = []
     before = pd.Timestamp(as_of_date).replace(day=1) - pd.Timedelta(days=1)
-    relative = "" if re.search(r"\bso (?:voi|sanh)\b", q) else r"|\bthang (?:truoc|roi)\b(?! (?:do|nua|no)\b)"
+    relative = "" if re.search(r"\bso (?:voi|sanh)\b", q) else \
+        r"|(?:(?<=, )|(?<=\bva )|(?<=\bvoi ))thang (?:truoc|roi)\b(?! (?:do|nua|no)\b)"
     for found in re.finditer(r"(?<![\d/])(\d{1,2})\s*(?:/|-|\s+nam\s+)\s*(\d{4}|\d{2})(?![\d/])" + relative, q):
         if found.group(1) is None:
             if (before.year, before.month) not in mentions:
