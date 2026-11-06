@@ -168,6 +168,10 @@ FALLBACK_SECTIONS: dict[str, dict[str, str]] = {
                        "thanh_tien": "tiền nhập của cả dòng", "nha_cung_cap": "nhà cung cấp",
                        "lo": "số lô", "hsd": "hạn sử dụng", "mo_ta": "ghi chú", "luu_y": "ghi chú"},
     "banhang_lohang": {"ma_phieu_nhap": "mã phiếu nhập", "ma_mon": "mã hàng", "lo": "số lô", "hsd": "hạn sử dụng", "sl_nhap_dvt_co_ban": "số lượng nhập (đơn vị cơ bản)"},
+    # Supplier lists: a receipt names its supplier by code, the list gives the name
+    **{key: {"manhacungcap": "mã nhà cung cấp", "ma_ncc": "mã nhà cung cấp", "ma_nha_cung_cap": "mã nhà cung cấp",
+             "tengoi": "nhà cung cấp", "ten_ncc": "nhà cung cấp", "ten_nha_cung_cap": "nhà cung cấp"}
+       for key in ("nha_cung_cap", "nhacungcap", "danhsachnhacungcap", "danh_sach_nha_cung_cap")},
     "lo_hang": {"maphieunhap": "mã phiếu nhập", "mahanghoa": "mã hàng", "malo": "số lô", "hansudung": "hạn sử dụng", "slnhapquydoi": "số lượng nhập (đơn vị cơ bản)"},
 
     # Purchase lines
@@ -328,17 +332,20 @@ class CanonicalViews:
         """
         key = name_key(product)
         inventory = self.views.get("inventory")
+        ledger = self.views.get("stock_ledger")
         if inventory is not None and day == self.meta.get("data_end_date") and "product" in inventory:
             rows = inventory[_keys(inventory) == key]
-            if not rows.empty:
+            # Many rows of one item next to a stock card are the card's own movements, each
+            # with its running balance (read below), not stock to add up.
+            card = len(rows) > 1 and ledger is not None and "product" in ledger and (_keys(ledger) == key).any()
+            if not rows.empty and not card:
                 return float(rows["stock_base_qty"].sum())
-        ledger = self.views.get("stock_ledger")
         if ledger is not None and "product" in ledger:
-            rows = ledger[(_keys(ledger) == key) & (ledger["date"] <= day)]
+            rows = ledger[(_keys(ledger) == key) & (ledger["date"].astype(str).str[:10] <= day)]
             return None if rows.empty else float(rows.sort_values(["date", "seq"])["balance"].iloc[-1])
         moves = self.views.get("stock_moves")
         if moves is not None and "product" in moves:
-            rows = moves[(_keys(moves) == key) & (moves["date"] <= day)]
+            rows = moves[(_keys(moves) == key) & (moves["date"].astype(str).str[:10] <= day)]
             if not include_cancelled_orders:
                 rows = rows[~rows["order_cancelled"]]
             return None if rows.empty else float(rows["qty"].sum())
@@ -438,6 +445,8 @@ def _kinds(roles: set[str]) -> list[str]:
         return []  # other sales files stay with app.ingestion
     if "customer_code" in roles and "name" in roles:
         return ["customers"]
+    if {"supplier_code", "supplier"} <= roles and not has_product:
+        return ["suppliers"]
     kinds = []
     if "stock_base_qty" in roles:
         kinds.append("inventory")
@@ -632,6 +641,23 @@ def _build_purchase(views: CanonicalViews, lines: list[pd.DataFrame], headers: l
         views.views["lots"] = _fill_products(lot_frame, catalog)
 
 
+def _name_suppliers(views: CanonicalViews, frames: list[pd.DataFrame]) -> None:
+    """Receipts that name the supplier by code get the name from the supplier list ("NCC003" -> "Cty Trương Hoa")."""
+    purchase = views.views.get("purchase")
+    if purchase is None or not frames or "supplier_code" not in purchase:
+        return
+    names: dict[str, Any] = {}
+    for frame in frames:
+        for code, name in zip(frame["supplier_code"], frame["supplier"]):
+            if pd.notna(code) and pd.notna(name) and str(name).strip():
+                names.setdefault(str(code).strip(), str(name).strip())
+    mapped = purchase["supplier_code"].map(lambda code: names.get(str(code).strip()) if pd.notna(code) else None)
+    if "supplier" in purchase:
+        mapped = purchase["supplier"].where(purchase["supplier"].fillna("").astype(str).str.strip().ne(""), mapped)
+    if mapped.notna().any():
+        purchase["supplier"] = mapped
+
+
 def _build_inventory(views: CanonicalViews, frames: list[pd.DataFrame], catalog: Optional[pd.DataFrame]) -> None:
     if not frames:
         return
@@ -793,6 +819,7 @@ def build_canonical_views(ws: Any, readme: Optional[ShopReadme] = None) -> Canon
         views.views["catalog"] = catalog
     _build_purchase(views, grouped.get("purchase_lines", []), grouped.get("purchase_header", []),
                     grouped.get("lots", []), catalog)
+    _name_suppliers(views, grouped.get("suppliers", []))
     _build_inventory(views, grouped.get("inventory", []), catalog)
     _build_stock_ledger(views, ws, catalog, grouped.get("sales_lots", []))
     _build_payments(views, grouped.get("payments", []))

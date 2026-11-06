@@ -34,6 +34,13 @@ STOCK_IN_WAREHOUSE = re.compile(r"\b(ton kho|nam trong kho|trong kho|ton cuoi|lu
 DEBT_WORDS = re.compile(r"\b(cong no|khoan no|tuoi no|khach tra no|thu hoi.*no|no qua.*ngay|con no bn|con no bao nhieu)\b")
 PRESCRIPTION_WORDS = re.compile(r"\b(ke don|khong ke don|hok ke don|hong ke don|khong can don|don bac si)\b")
 TOTAL_REVENUE_REASON = re.compile(r"total revenue|planner e5", re.IGNORECASE)
+# One value per channel / side / kind asked; the whole-shop total is none of them.
+PER_PART = re.compile(r"\b(?:moi|tung) (?:kenh|ben|loai|nhom|phuong thuc|hinh thuc)\b")
+AVERAGE_WORDS = re.compile(r"\b(?:trung binh|binh quan|tb)\b")
+# "mấy khách mua từ 9 đơn trở lên": customers counted by their order count.
+COUNTS_CUSTOMERS = re.compile(r"\b(?:bao nhieu|may|bn|bnhiu|so|dem) khach\b")
+DELIVERED_SO_FAR = re.compile(r"\b(?:da giao|giao duoc|da cho di|cho di|da cho|xe da giao|da van chuyen)\b")
+ORDER_THRESHOLD_REASON = re.compile(r"orders with revenue|so don co (?:tien hang|doanh thu)", re.IGNORECASE)
 # "nhóm mắt mũi họng", "nhóm vitamin": a product group the total revenue branch does not
 # filter by (it filters customer groups: sỉ, thân thiết, lẻ). It summed the whole shop on train.
 PRODUCT_GROUP = re.compile(r"\bnhom (?!khach\b|si\b|le\b|than thiet\b|vip\b|ban si\b)[a-z]")
@@ -42,6 +49,15 @@ PRODUCT_RANKING_REASON = re.compile(r"product ranking|planner d2", re.IGNORECASE
 EXPIRY_WORDS = re.compile(r"het han|han dung|lo thuoc|lo hang")
 PURCHASE_REASON = re.compile(r"purchase|nhap|nhập|import", re.IGNORECASE)
 SCALAR_TYPES = ("number", "percent")
+# The plain order count (every valid order of the window) and what it does not read
+ORDER_COUNT_REASON = re.compile(r"order / bill count|^§1/§2 số lượng đơn hàng$", re.IGNORECASE)
+COUNT_CONDITION = re.compile(r"ngay phai tra|han (?:tra|thanh toan)|ban chiu|mua chiu|ban thieu|ghi no|\bgiao\b|\bcho\b.*\bdot\b|\bdot\b"
+                             r"|tro len|tro xuong|it nhat \d|\btren \d|\bduoi \d|\bdat \d")
+COUNTS_PEOPLE = re.compile(r"\b(?:bao nhieu|may|bn|bnhiu|nhieu) nguoi\b")
+UNIT_ASKED = re.compile(r"\b(?:bao nhieu|may|bn|bnhiu|nhieu)\s+(?:noi|lon|ly|chai|hop|goi|kg|vi|vien|loc|cay|bo|m|m2|m3|lo|ong|con|phan|dia|to|"
+                        r"bich|thung|tuyp|cai|chiec|mieng|bao|cuon|tam|doi|bat|chen|coc|can|set|suat|xe|tan)\b")
+COUNT_ASKED = re.compile(r"\b(?:bao nhieu|may|bn|bnhiu|nhieu)\s+(?:don|hoa don|bill|ngay|bua|khach|mat hang|mon|san pham)\b")
+AMOUNT_REASON = re.compile(r"\btong\b|\btien\b|doanh thu|revenue")
 # Parts of a question that narrow or reshape its answer. A P0 solver matches a keyword and
 # may answer the wider question when one of these is there and its reason does not name it
 # ("doanh thu ca chiều tuần trước" answered with the whole week's revenue). On train, 6 of the
@@ -50,7 +66,7 @@ QUALIFIERS = re.compile(
     r"\bca (?:sang|chieu|toi|trua|dem)\b|\bnhom\b|\bkenh\b|dien thoai|tai quay|zalo|grab|shopee|online|"
     r"\b(?:hang|mon|san pham|mat hang|khach|nha cung cap|ncc) nao\b|\bai\b|\btung\b|\bmoi (?:ben|loai|nguoi)\b|"
     r"\blan luot\b|\bchuyen khoan\b|\btien mat\b|\bcod\b|\bvi dien tu\b|\bhoat chat\b|\bke don\b|"
-    r"\bthu (?:hai|ba|tu|nam|sau|bay|[2-7])\b|\bchu nhat\b|\bcuoi tuan\b|\bngay thuong\b")
+    r"(?<!doanh )\bthu (?:hai|ba|tu|nam|sau|bay|[2-7])\b|\bchu nhat\b|\bcuoi tuan\b|\bngay thuong\b")  # "doanh thu 3 tháng" is no weekday
 # "khách Trần Văn Bình": a named customer. Adding "của khách <name>" to train questions left
 # P0's answer unchanged in 376 of 408 probes; weekdays in 415 of 418.
 NAMED_CUSTOMER = re.compile(r"\b(?:khách|khach|kh)(?: hàng| hang)?\s+((?:[A-ZĐ][\wÀ-ỹ]*\s*){2,4})")
@@ -82,12 +98,20 @@ def contradiction(question: str, answer_type: Optional[str], reason: Optional[st
     reason_fold = " ".join(fold_tokens(reason_str))
     if STATUS_REASON.search(reason_str) and not STATUS_WORDS.search(words):
         return "order_status"
+    if ORDER_COUNT_REASON.search(reason_str) and COUNT_CONDITION.search(words):
+        return "count_condition"  # "mấy đơn bán chịu ghi ngày phải trả sau hôm nay" answered with every order
+    if ORDER_COUNT_REASON.search(reason_str) and (re.search(r"nhom hang|danh muc|loai hang", words) or PRODUCT_GROUP.search(words)):
+        return "category_vs_order_count"  # "bao nhiêu đơn mua hàng nhóm điện" answered with every order
+    if answer_type == "number" and COUNTS_PEOPLE.search(words) and AMOUNT_REASON.search(reason_fold) and "so khach" not in reason_fold:
+        return "count_vs_amount"  # "đếm khách còn thiếu tiền được bao nhiêu người" answered with the debt total
     if answer_type in ("number", "percent") and ASKS_ENTITY.search(words) and not ASKS_AMOUNT.search(words):
         return "asks_entity"  # "mặt hàng nào thu về nhiều tiền nhất" names an item, not an amount
     if answer_type in SCALAR_TYPES and TWO_VALUES.search(words):
         return "two_values"
     if STOCK_CHANGE.search(words) and not PURCHASE_REASON.search(reason_str):
         return "stock_change"
+    if re.search(r"\bnhap (?:ve|vo|vao)\b|\bnhap (?:bao nhieu|bnhiu|bn|may)\b", words) and re.search(r"\bE3\b|specific product", reason_str, re.IGNORECASE):
+        return "purchase_vs_sales"  # "nhập về bao nhiêu viên X" answered with what was sold
     if STOCK_IN_WAREHOUSE.search(words) and re.search(r"revenue|doanh thu|order count", reason_str, re.IGNORECASE):
         return "stock_vs_revenue"
     if DEBT_WORDS.search(words) and TOTAL_REVENUE_REASON.search(reason_str):
@@ -109,6 +133,23 @@ def contradiction(question: str, answer_type: Optional[str], reason: Optional[st
         return "category_vs_total_revenue"
     if re.search(r"\b(bao nhieu|may)\s+(noi|lon|ly|chai|hop|goi)\b", words) and TOTAL_REVENUE_REASON.search(reason_str):
         return "unit_quantity_vs_total_revenue"
+    if UNIT_ASKED.search(words) and not re.search(r"\btien\b|doanh thu", words) and TOTAL_REVENUE_REASON.search(reason_str):
+        return "unit_quantity_vs_total_revenue"  # "tháng 11 bán được bao nhiêu kg" answered with the month's revenue
+    if COUNT_ASKED.search(words) and TOTAL_REVENUE_REASON.search(reason_str):
+        return "count_vs_total_revenue"  # "có nhiêu đơn tiền hàng từ 70k trở lên" answered with revenue
+    if answer_type in SCALAR_TYPES and re.search(r"\btung thang\b|\bmoi thang\b|\blan luot\b", words) and TOTAL_REVENUE_REASON.search(reason_str):
+        return "sequence_vs_total_revenue"
+    if answer_type in SCALAR_TYPES and PER_PART.search(words) and TOTAL_REVENUE_REASON.search(reason_str):
+        return "per_part_vs_total_revenue"  # "đơn Zalo và đơn điện thoại, mỗi kênh bao nhiêu" asks one value per channel
+    if answer_type in SCALAR_TYPES and AVERAGE_WORDS.search(words) and TOTAL_REVENUE_REASON.search(reason_str):
+        return "average_vs_total_revenue"  # "doanh thu bình quân mỗi đơn" is an average, not the period's total
+    if answer_type == "number" and DELIVERED_SO_FAR.search(words) and re.search(r"so luong san pham|specific product", reason_fold):
+        return "delivered_vs_sold"  # "đơn đặt tháng 3, tới hôm nay đã chở đi bao nhiêu thùng" counts deliveries, not the month's sales
+    if answer_type in ("list", "string") and COUNTS_CUSTOMERS.search(words) and not ASKS_ENTITY.search(words) \
+            and re.search(r"ranking|xep hang", reason_fold):
+        return "count_vs_ranking"  # "số khách thành viên đăng ký mới" is a number, not a ranking
+    if answer_type == "number" and COUNTS_CUSTOMERS.search(words) and ORDER_THRESHOLD_REASON.search(reason_fold):
+        return "customers_vs_order_threshold"  # "mấy khách mua từ 9 đơn" counts customers, not orders over an amount
     if answer_type in SCALAR_TYPES:
         if re.search(r"lai gop|loi nhuan gop|lai rong|loi nhuan", words) and TOTAL_REVENUE_REASON.search(reason_str):
             return "profit_vs_total_revenue"
@@ -122,7 +163,7 @@ def contradiction(question: str, answer_type: Optional[str], reason: Optional[st
         return "channel_vs_ranking"
     if re.search(r"ai la khach|khach hang nao|khach nao", words) and re.search(r"so luong don|order count", reason_str, re.IGNORECASE):
         return "customer_vs_order_count"
-    if re.search(r"het hang\b", words) and (re.search(r"het han|lo het han", reason_str, re.IGNORECASE) or re.search(r"het han|lo het han", reason_fold)):
+    if re.search(r"het hang\b", words) and (re.search(r"het han\b|lo het han\b", reason_str, re.IGNORECASE) or re.search(r"het han\b", reason_fold)):
         return "stock_vs_expiry"
     if re.search(r"don gia|gia ban|gia bao nhieu", words) and re.search(r"sold weight / count", reason_str, re.IGNORECASE):
         return "price_vs_count"

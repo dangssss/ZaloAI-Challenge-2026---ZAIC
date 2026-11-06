@@ -17,7 +17,7 @@ PAIRS = (
     ("hoa qua", "trai cay"), ("qua", "trai"), ("gang tay", "bao tay"), ("tat", "vo"), ("coc sac", "cu sac"),
     ("ke", "gia do"), ("bat", "chen"), ("ngo", "bap"), ("vung", "me"), ("xi dau", "nuoc tuong"),
     ("mi chinh", "bot ngot"), ("thia", "muong"), ("bong ngo", "bap rang"), ("dua chuot", "dua leo"),
-    ("rau mui", "ngo ri"), ("hanh tay", "cu hanh"), ("roi", "man"),
+    ("rau mui", "ngo ri"), ("hanh tay", "cu hanh"), ("roi", "man"), ("pho mat", "pho mai"),
 )
 MAX_VARIANTS = 64
 

@@ -56,7 +56,9 @@ def check(prediction: dict[str, Any], question: str, ws: Any) -> tuple[dict[str,
             return OutputFormatter.format(qid, "abstain", None), "list contains strings but question asks numbers"
         if re.search(r"san pham nao|mat hang nao|khach nao|mon nao|nhung san pham|nhung mat hang|best seller", q_fold) and any(isinstance(x, (int, float)) for x in value):
             return OutputFormatter.format(qid, "abstain", None), "list contains numbers but question asks names"
-    expected = detect_expected_type(question)
+    from demo_lab.question.normalizer import LONE_HOW_MANY
+    # "có nhiêu mặt hàng không bán được" asks how many, not yes or no
+    expected = detect_expected_type(LONE_HOW_MANY.sub("bao nhiêu", question))
     if expected == "percent" and answer_type == "number":
         from demo_lab.question.normalizer import fold
         q_fold = fold(question)

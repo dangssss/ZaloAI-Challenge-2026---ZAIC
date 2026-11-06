@@ -241,7 +241,7 @@ class SemanticPlanner:
                 return "unanswerable", None, 0.95, "Dữ liệu doanh nghiệp không có theo dõi công nợ"
 
         # Domain-specific specialized solvers (P0 Execution)
-        from app.domain_solvers import PharmacySolver, RepairShopSolver, PhoneStoreSolver, MomBabySolver, CafeSolver, ConstructionSolver, DebtSolver, LotsSolver
+        from app.domain_solvers import PharmacySolver, RepairShopSolver, PhoneStoreSolver, MomBabySolver, DebtSolver, LotsSolver
         
         is_asking_purchase = any(k in q_clean for k in ["gia_nhap", "nhap_binh_quan", "gia_mua", "nhap_vao_gia", "binh_quan_mot_thung", "binh_quan_mot_hop", "binh_quan_mot_cay", "binh_quan_mot_lon", "binh_quan_mot_chai", "binh_quan_mot_bo"])
         is_asking_staff = any(k in q_clean for k in ["nguoi_ban", "nhan_vien", "seller"]) or bool(re.search(r'\b(NV\d{3,4})\b', q_raw, re.I))
@@ -261,14 +261,6 @@ class SemanticPlanner:
         res_mb = MomBabySolver.solve(q_clean, q_raw, as_of_date, ws)
         if res_mb:
             return self._enforce_type_guard(*res_mb, expected_type, ws, q_raw)
-
-        res_cafe = CafeSolver.solve(q_clean, q_raw, as_of_date, ws)
-        if res_cafe:
-            return self._enforce_type_guard(*res_cafe, expected_type, ws, q_raw)
-
-        res_cons = ConstructionSolver.solve(q_clean, q_raw, as_of_date, ws)
-        if res_cons:
-            return self._enforce_type_guard(*res_cons, expected_type, ws, q_raw)
 
         res_debt = DebtSolver.solve(q_clean, q_raw, as_of_date, ws)
         if res_debt:

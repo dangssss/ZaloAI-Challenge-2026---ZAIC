@@ -20,6 +20,7 @@ from app.temporal import TemporalEngine
 from demo_lab.engine.cash import cash_received
 from demo_lab.engine.catalog_attributes import catalog_answer
 from demo_lab.engine.instalments import instalment_answer
+from demo_lab.engine.order_books import order_book_answer
 from demo_lab.engine.phone_shop import phone_answer
 from demo_lab.engine.repair_shop import repair_answer
 from demo_lab.ingest.shop_readme import load_shop_readme
@@ -191,6 +192,8 @@ def _purchase_value(measure: str, rows: pd.DataFrame, by_line: bool) -> Optional
     if measure == "purchase_quantity":
         return float(rows["base_qty"].sum()) if "base_qty" in rows else None
     if measure == "avg_import_price":
+        if not {"qty", "line_amount"} <= set(rows.columns):
+            raise PlanError("not_recorded")  # the receipts give no quantity or line money (§7)
         if rows.empty or not rows["qty"].sum():
             return None
         return float(rows["line_amount"].sum() / rows["qty"].sum())
@@ -239,6 +242,15 @@ class PlanExecutor:
         return _finish(measure, _sales_value(measure, rows))
 
     def by_group(self, plan: QueryPlan, period: Period) -> pd.Series:
+        if plan.measure in PURCHASE_MEASURES and plan.group_by in ("supplier", "product"):
+            # "tháng này nhập của nhà cung cấp nào nhiều tiền nhất": the receipts of the period by supplier / item
+            check_coverage(self.context, period)
+            rows = _purchase_rows(self.context, period, plan.filters, plan)
+            if plan.group_by not in rows:
+                raise PlanError(f"{plan.group_by}_not_recorded")
+            rows = rows[rows[plan.group_by].fillna("").astype(str).str.strip() != ""]
+            return pd.Series({key: _purchase_value(plan.measure, group, by_line=True)
+                              for key, group in rows.groupby(plan.group_by)}, dtype=float).dropna()
         if plan.group_by not in GROUP_COLUMNS or plan.measure not in SALES_MEASURES:
             raise PlanError(f"group_{plan.group_by}_{plan.measure}_unsupported")
         check_coverage(self.context, period)
@@ -397,6 +409,8 @@ def _lot_answer(executor: PlanExecutor, plan: QueryPlan) -> tuple[str, Any]:
             raise PlanError("not_recorded")
         raise PlanError("lots_unsupported")
     day = _as_of_day(executor, plan)
+    if plan.measure == "expiring_stock_value" and not any(item.field in EXPIRY_FILTERS for item in plan.filters):
+        raise PlanError("expiry_window_missing")  # "lô hết hạn trong N ngày tới": a plan without the window
     stock = lot_stock(context, day)
     for item in plan.filters:
         if item.field == "expiry_between":
@@ -693,7 +707,9 @@ def _repair(plan: QueryPlan) -> QueryPlan:
 
 
 # Words of the repair-shop rules (§6 sửa xe); the shop must also be one (engine/repair_shop.py).
-REPAIR_WORDS = (r"\bphieu\b", r"\bluot xe\b", r"\bbao hanh\b", r"\bhoa hong\b", r"\bxe\b", r"\btho\b")
+# Broad on purpose: repair_answer answers only a shop whose README describes repair tickets.
+REPAIR_WORDS = (r"\bphieu\b", r"\bluot xe\b", r"\bbao hanh\b", r"\bhoa hong\b", r"\bxe\b", r"\btho\b", r"\bsua\b",
+                r"\bchiec\b")
 
 
 PHONE_WORDS = re.compile("|".join(chr(92) + "b" + w + chr(92) + "b" for w in (
@@ -763,6 +779,10 @@ def word_rule_answer(question: dict[str, Any], ws: Any,
         found = phone_answer(text, as_of, ws, _readme(ws), engine)
         if found is not None and found[1] is not None:
             return OutputFormatter.format(qid, found[0], found[1]), "phone_shop"
+    found = order_book_answer(text, as_of, ws, _readme(ws), engine)
+    if found is not None and found[1] is not None:
+        # Delivery trips and due dates of credit orders (sổ giao hàng, sổ hạn nợ).
+        return OutputFormatter.format(qid, found[0], found[1]), "order_books"
     if CATALOG_WORDS.search(folded):
         # Brand / size of the product list, fee lines (ship, voucher, points).
         found = catalog_answer(text, as_of, ws, _readme(ws), engine)

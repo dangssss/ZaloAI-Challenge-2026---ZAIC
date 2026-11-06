@@ -219,6 +219,8 @@ def parse_spec(raw: Any, tables: dict[str, list[str]]) -> tuple[Optional[QuerySp
     part_filters = _conditions(raw.get("part_filters"), columns, errors, "part_filters")
     if operation == "share" and not part_filters:
         errors.append("share needs part_filters")
+    if operation != "share" and part_filters:  # only a share reads a part; elsewhere it narrows the rows
+        filters, part_filters = filters + part_filters, []
     series_raw = raw.get("series") or []
     series = [_conditions(group, columns, errors, "series") for group in series_raw] if isinstance(series_raw, list) else []
     measures_raw = raw.get("measures") or []

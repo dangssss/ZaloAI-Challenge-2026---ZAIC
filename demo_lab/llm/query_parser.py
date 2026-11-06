@@ -458,6 +458,12 @@ class QueryParser:
             return None
         return {**self._follow_up(parsed, note, layer_tables(layer)), "revised": failure_reason(status)}
 
+    def rewrite(self, layer: SemanticLayer, parsed: dict[str, Any], note: str, reason: str) -> Optional[dict[str, Any]]:
+        """Another try after a check found the spec ran but answers another question (guard/spec_check.py)."""
+        if parsed.get("spec") is None:
+            return None
+        return {**self._follow_up(parsed, note, layer_tables(layer)), "revised": reason}
+
 
 def layer_tables(layer: SemanticLayer) -> dict[str, list[str]]:
     """Every table the spec may name: the business views and the shop's own tables."""

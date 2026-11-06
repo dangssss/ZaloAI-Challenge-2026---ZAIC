@@ -24,6 +24,7 @@ from typing import Any, Optional
 import pandas as pd
 
 from app.ingestion import parse_numeric, strip_accents
+from demo_lab.engine.order_books import asked_period
 from demo_lab.engine.plan_context import PlanError, build_sales_context, model_line, product_key, resolve_period
 from demo_lab.question.normalizer import fold
 
@@ -109,13 +110,13 @@ def phone_answer(question: str, as_of: str, ws: Any, readme: Any, engine: Any) -
     if not kinds.isin(PHONE_KINDS).any():
         return None
     text = fold(question)
-    # "Máy bán ra tháng 8, tới hôm nay ...": the clause names the day of the count, not the period
-    spanned = re.sub(r"[,;]\s*(?:tới|đến|toi|den)\s+(?:hôm nay|hom nay|hnay|bây giờ|bay gio|giờ|gio)\b",
-                     ",", question, flags=re.I)
-    try:
-        period = resolve_period(engine, spanned, as_of)
-    except Exception:  # noqa: BLE001
-        return None
+    # "Máy bán ra tháng 8, tới hôm nay ...": "tới hôm nay" names the day of the count, not the period
+    period = asked_period(question, as_of, engine)
+    if period is None:
+        try:
+            period = resolve_period(engine, question, as_of)
+        except Exception:  # noqa: BLE001
+            return None
     within = lines[lines["order_valid"] & (lines["day"] >= period.start) & (lines["day"] <= period.end)]
     phones = within[within["category"].map(lambda c: fold(str(c)).strip()).isin(PHONE_KINDS)]
     asks_count = re.search(r"\b(?:may|bao nhieu|bn|bnhiu|so)\b", text)
@@ -153,8 +154,10 @@ def phone_answer(question: str, as_of: str, ws: Any, readme: Any, engine: Any) -
             imei_column = next((c for c in sales.columns if re.search(r"^imei", str(c))), None)
             if imei_column is None:
                 return None
-            # the context's lines keep the sales rows' index
-            for cell in sales.loc[sales.index.intersection(phones.index), imei_column].dropna():
+            day = sales["_order_date"].astype(str).str[:10]
+            sold = sales[sales["_is_valid_order"].astype(bool) & (day >= period.start) & (day <= period.end)
+                         & sales["_category"].map(lambda c: fold(str(c)).strip()).isin(PHONE_KINDS)]
+            for cell in sold[imei_column].dropna():
                 sold_imeis.update(IMEI.findall(str(cell).replace(" ", "")))
             seen = set(visits.loc[visits["day"] <= as_of, "imei"])
             return "number", len(sold_imeis & seen)

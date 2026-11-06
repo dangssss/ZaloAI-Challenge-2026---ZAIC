@@ -73,10 +73,19 @@ class SolverTests(unittest.TestCase):
 
     def test_customer_threshold_skips_walk_ins_and_shares(self):
         from demo_lab.p0.customer_solvers import solve_customer_threshold
-        result = solve_customer_threshold("Tháng 3/2026 có bao nhiêu khách mua ít nhất 2 đơn?", AS_OF, self.ws, self.engine)
+        # KH1 is written "Khách A" and "Khách A 0912345678": one customer (§9); the walk-in has no key
+        lines = pd.DataFrame({"order_id": ["O1", "O2", "O3", "O4", "O5", "O6"],
+                              "day": ["2026-03-02", "2026-03-05", "2026-03-09", "2026-03-12", "2026-03-15", "2026-03-20"],
+                              "order_valid": [True, True, True, True, True, False],
+                              "customer_key": ["KH1", "KH1", "KH2", "KH3", None, "KH1"],
+                              "customer_name": ["Khách A", "Khách A 0912345678", "Khách B", "Khách C", "Khách lẻ", "Khách A"]})
+        ws = _workspace(_sales(), SimpleNamespace(lines=lines, data_start="2026-01-01", data_end="2026-03-31"))
+        result = solve_customer_threshold("Tháng 3/2026 có bao nhiêu khách mua ít nhất 2 đơn?", AS_OF, ws, self.engine)
         self.assertEqual(result[:2], ("number", 1))  # Khách A; the cancelled order does not count
+        result = solve_customer_threshold("Tháng 3/2026 có mấy khách mua từ 2 đơn trở lên?", AS_OF, ws, self.engine)
+        self.assertEqual(result[:2], ("number", 1))  # "mua từ 2 đơn" with the space before the number
         self.assertIsNone(solve_customer_threshold(
-            "Tháng 3/2026 khách mua từ 2 đơn trở lên chiếm bao nhiêu % số khách?", AS_OF, self.ws, self.engine))
+            "Tháng 3/2026 khách mua từ 2 đơn trở lên chiếm bao nhiêu % số khách?", AS_OF, ws, self.engine))
 
     def test_payment_revenue_one_or_two_methods(self):
         from demo_lab.p0.payment_solver import solve_payment_revenue
@@ -149,6 +158,103 @@ class SolverTests(unittest.TestCase):
         self.assertEqual(family("Có bao nhiêu mặt hàng vẫn đang bán mà trong giai đoạn từ 12/02/2026 đến hết "
                                 "18/02/2026 không bán ra được cái nào?"), "unsold_items_count")
         self.assertNotEqual(family("Có bao nhiêu mặt hàng bán ra được trong tháng 2/2026?"), "unsold_items_count")
+
+    def test_top_revenue_item_of_a_named_group(self):
+        from demo_lab.p0.ranking_solvers import solve_group_top_revenue
+        lines = pd.DataFrame({
+            "day": ["2026-03-02", "2026-03-05", "2026-03-09", "2026-03-12"],
+            "order_valid": [True, True, True, False],
+            "is_service_fee": [False] * 4,
+            "product": ["Muối", "Dầu ăn", "Bia", "Muối"],
+            "product_key": ["muoi", "dau an", "bia", "muoi"],
+            "category": ["Gia vị", "Gia vị", "Đồ uống", "Gia vị"],
+            "amount": [10000.0, 30000.0, 90000.0, 50000.0],  # the cancelled order does not count
+        })
+        context = SimpleNamespace(lines=lines, data_start="2026-01-01", data_end="2026-03-31",
+                                  product_codes={}, product_names={"muoi": "Muối", "dau an": "Dầu ăn", "bia": "Bia"})
+        ws = _workspace(_sales(), context)
+        result = solve_group_top_revenue("Trong nhóm gia vị, mặt hàng nào có doanh thu cao nhất tháng 3/2026?",
+                                         AS_OF, ws, self.engine)
+        self.assertEqual(result[:2], ("string", "Dầu ăn"))
+        for question in ["Mặt hàng nào có doanh thu cao nhất tháng 3/2026?",       # no group: other paths
+                         "Nhóm gia vị tháng 3/2026 doanh thu bao nhiêu?",          # an amount
+                         "Top 3 mặt hàng nhóm gia vị doanh thu cao nhất tháng 3/2026"]:
+            with self.subTest(question=question):
+                self.assertIsNone(solve_group_top_revenue(question, AS_OF, ws, self.engine))
+
+    def test_whole_shop_unit_count_with_words_between(self):
+        from demo_lab.p0.unit_solvers import _whole_shop_unit
+        self.assertTrue(_whole_shop_unit("30 ngay gan nhat quan ban duoc tat ca bao nhieu ly"))
+        self.assertTrue(_whole_shop_unit("tuan nay quan ban duoc bao nhieu dia?"))
+        self.assertFalse(_whole_shop_unit("thang 5/2025 mat hang ma heo nuong ban duoc bao nhieu dia"))
+        self.assertFalse(_whole_shop_unit("thang nay otrivin xit mui ban duoc bao nhieu chai"))  # names an item
+
+    def test_ranking_families_in_other_words(self):
+        from demo_lab.p0.ranking_solvers import family
+        cases = {"11/2025 khách đông nhất vào mấy giờ?": "peak_hour", "Trong th11/2025, khung giờ nào đông đơn nhất?": "peak_hour",
+                 "Ngay nao trong 4/2025 co nhieu don nhat rua?": "busiest_day",
+                 "tháng 5 năm 2025 khách nào ghé mua nhiều ngày nhất?": "loyal_customer",
+                 "Món nào có mặt trong nhiều đơn nhất tháng 10 năm 2025?": "favourite_product",
+                 "Món nào có doanh thu cao nhất tháng 7/2025?": "top_revenue_product",
+                 "khách nào mua nhiều tiền nhất tháng 7": "top_spender"}
+        for question, expected in cases.items():
+            with self.subTest(question=question):
+                self.assertEqual(family(question), expected)
+        self.assertIsNone(family("nhóm gia vị món nào có doanh thu cao nhất"))  # a group: its own solver
+        # "ai" asks the customer too, and "nhiềuđơn" may be typed glued
+        self.assertEqual(family("08/2025 ai mua nhieu don nhat?"), "most_orders_customer")
+        self.assertEqual(family("Th6/2025 ai là khách mua nhiềuđơn nhất quán z?"), "most_orders_customer")
+        self.assertNotEqual(family("mai mua nhieu don nhat"), "most_orders_customer")
+
+    def test_months_written_any_way_and_spans(self):
+        from demo_lab.p0.sequence_solvers import asked_months
+        keys = lambda q: [m for m, _, _ in asked_months(q, "2026-08-01")]
+        self.assertEqual(keys("Doanh thu tháng 4/2026, thang 5/2026, thang 6 nam 2026 lan luot"), ["2026-04", "2026-05", "2026-06"])
+        self.assertEqual(keys("Từ tháng 7/2025 đến tháng 9/25, tháng nào ít tiền nhất"), ["2025-07", "2025-08", "2025-09"])
+        self.assertEqual(keys("So sánh tháng 11/2025, 12/2025 và 1/2026"), ["2025-11", "2025-12", "2026-01"])
+        self.assertEqual(keys("từ 15/05/2026 đến 20/05/2026"), [])  # days, not months
+        self.assertEqual(keys("tháng 2, tháng 3, tháng 4/2026 tháng nào bán nhiều tiền nhất"), ["2026-02", "2026-03", "2026-04"])
+        self.assertEqual(keys("doanh thu tháng 2, 3 và 4/2026"), ["2026-02", "2026-03", "2026-04"])
+        # "tháng rồi / tháng trước" in the list is the month before the question's day, in place
+        self.assertEqual(keys("Trong 3 tháng th 5/26, th6/2026, tháng rồi, tháng nào nhiều tiền nhất"),
+                         ["2026-05", "2026-06", "2026-07"])
+        self.assertEqual(keys("doanh thu tháng 5/2026 so với tháng trước"), [])  # a comparison, not a list of months
+
+    def test_change_reads_months_written_bare(self):
+        from demo_lab.p0.percent_solvers import _explicit_months, _q
+        self.assertEqual(_explicit_months(_q("So voi 2/2025, doanh thu thang 2/2026 tang may %")), [(2, 2025), (2, 2026)])
+        self.assertEqual(_explicit_months(_q("So với tháng 5/2025, doanh thu 05/2026 tăng mấy %")), [(5, 2025), (5, 2026)])
+        self.assertEqual(_explicit_months(_q("ngày 16/03/2025 so với tháng 2/2025")), [(2, 2025)])  # a day, not March
+
+    def test_same_days_of_last_month(self):
+        from demo_lab.engine.plan_context import Period, compare_period
+        base = compare_period(Period("2026-08-01", "2026-08-17", "2025-08-01", "2025-08-17"), "same_days_previous_month")
+        self.assertEqual((base.start, base.end), ("2026-07-01", "2026-07-17"))
+        base = compare_period(Period("2026-03-01", "2026-03-31"), "same_days_previous_month")
+        self.assertEqual((base.start, base.end), ("2026-02-01", "2026-02-28"))
+
+    def test_whole_shop_unit_with_a_trailing_clause(self):
+        from demo_lab.p0.unit_solvers import _whole_shop_unit
+        self.assertTrue(_whole_shop_unit("14 ngay gan nhat tiem ban ra tong cong may loc, tinh moi mat hang?"))
+        self.assertFalse(_whole_shop_unit("thang nay mat hang sua ban ra tong cong may hop"))
+
+    def test_repair_models_written_short_are_one_model(self):
+        from demo_lab.engine.repair_shop import _model_of
+        self.assertEqual(_model_of("wave alpha 50K2-994.07"), "wave alpha")
+        self.assertEqual(_model_of("Wave α 59F3-176.76"), "wave alpha")
+        self.assertEqual(_model_of("AB 72B2-643.38"), "air blade")
+        self.assertEqual(_model_of("Vision 110 59B6-219.16"), "vision")
+        self.assertEqual(_model_of("SHmode 59E1-603.87"), "sh mode")
+
+    def test_a_topping_in_the_drink_cell_is_its_own_item(self):
+        from demo_lab.engine.plan_context import split_toppings
+        lines = pd.DataFrame({"product": ["Cà phê sữa (M) + Trân châu đen (7.000đ)", "Topping Trân châu đen", "Trà sữa (M) + 2 Pudding (20.000đ)"],
+                              "qty": [2.0, 1.0, 1.0], "base_qty": [2.0, 1.0, 1.0], "amount": [72000.0, 7000.0, 55000.0],
+                              "cost": [None, None, None], "price": [None, None, None]})
+        out = split_toppings(lines)
+        got = sorted(zip(out["product"], out["qty"], out["amount"]))
+        self.assertEqual(got, [("Cà phê sữa (M)", 2.0, 58000.0), ("Topping Pudding", 2.0, 20000.0), ("Topping Trân châu đen", 1.0, 7000.0),
+                               ("Topping Trân châu đen", 2.0, 14000.0), ("Trà sữa (M)", 1.0, 35000.0)])
 
     def test_owner_purchase_notebook_keeps_its_lines(self):
         from demo_lab.ingest.canonical_views import FALLBACK_SECTIONS

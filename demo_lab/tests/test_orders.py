@@ -86,5 +86,29 @@ class RepairTests(unittest.TestCase):
         self.assertEqual(out["_amount"].tolist(), [10.0, 40.0, 10.0, 30.0])
 
 
+BASE_README = """# x
+
+## Cột trong `so.xlsx`
+- **Bill**: mã đơn
+- **SLg**: số lượng
+- **SL lẻ**: số lượng đã đổi ra đơn vị cơ bản
+- **Khách**: tên khách (Khách lẻ nếu không lưu)
+"""
+
+
+class QuantityAndNoteTests(unittest.TestCase):
+    def test_base_and_line_quantities_from_the_readme(self):
+        sales = _sales(slg=["1 thùng", "2 lon", "3", "1 thùng"], sl_le=[24, 2, 3, 24],
+                       _qty=[24.0, 2.0, 3.0, 24.0], _base_qty=[24.0, 2.0, 3.0, 24.0])
+        out, _ = repair(sales, parse_shop_readme(BASE_README, "x"))
+        self.assertEqual(out["_qty"].tolist(), [1.0, 2.0, 3.0, 1.0])
+        self.assertEqual(out["_base_qty"].tolist(), [24.0, 2.0, 3.0, 24.0])
+
+    def test_a_sheet_footnote_is_no_sale(self):
+        sales = _sales(khach=["An", "Bình", "Chi", "Ghi chú: tiền tính bằng đồng"], _product=["A", "B", "A", None])
+        out, _ = repair(sales, parse_shop_readme(BASE_README, "x"))
+        self.assertEqual(out["khach"].tolist(), ["An", "Bình", "Chi"])
+
+
 if __name__ == "__main__":
     unittest.main()

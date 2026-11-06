@@ -130,6 +130,50 @@ class TimeAndOrderWordTests(unittest.TestCase):
         self.assertTrue(normalize_question("tuan truoc ban bao nhieu").text.startswith("tuần truoc"))
         self.assertIn("bao nhiêu đơn", normalize_question("Quý 4 năm 2025 tiệm chốt được bao nhiêu o đờ hả?").text)
         self.assertEqual(normalize_question("o do co may cai").text.split()[:2], ["o", "do"])  # "ở đó"
+        self.assertTrue(normalize_question("Ca th8/2025 quan ban duoc bao nhieu tien").text.startswith("Cả tháng 8"))
+        self.assertTrue(normalize_question("ca chiều tháng 8 bán bao nhiêu").text.startswith("ca chiều"))
+        self.assertIn("bao nhiêu tiền", normalize_question("Tuần trước bán được bao nhiêu tền ha?").text)
+        self.assertTrue(normalize_question("Thang nay toi gio dthu so voi thang roi").text.startswith("tháng này"))
+        self.assertIn("mấy tháng nay", normalize_question("mấy tháng nay bán sao").text)  # lately, not this month
+        self.assertIn("có bao nhiêu mặt hàng", normalize_question("có nhiêu mặt hàng không bán được").text)
+        self.assertIn("bấy nhiêu", normalize_question("bấy nhiêu thôi").text)
+
+    def test_month_words_and_up_to_now(self):
+        from demo_lab.question.normalizer import normalize_question
+        self.assertTrue(normalize_question("Tháng ba quán có bao nhiêu đơn bị huỷ?").text.startswith("Tháng 3 quán"))
+        self.assertIn("tháng 12", normalize_question("doanh thu tháng mười hai năm 2025").text)
+        self.assertTrue(normalize_question("Đầu năm tới chừ quán được mấy đơn?").text.startswith("từ đầu năm đến hôm nay"))
+        self.assertTrue(normalize_question("Dau nam den hnay tong so dh bnhiu?").text.startswith("tu dau nam den hôm nay"))
+        self.assertNotIn("từ từ", normalize_question("Từ đầu năm tới hôm nay bán bao nhiêu").text.lower())
+
+    def test_spoken_words_for_money_days_and_change(self):
+        from demo_lab.question.normalizer import normalize_question as n
+        self.assertIn("bao nhiêu ngày", n("th 3/26 có bao nhiêu bữa tiệm bán được từ 12 củ trở lên?").text)
+        self.assertIn("12.000.000 đồng trở lên", n("th 3/26 có bao nhiêu bữa tiệm bán được từ 12 củ trở lên?").text)
+        self.assertEqual(n("bán 2 củ sạc").text, "bán 2 củ sạc")  # a charger, not money
+        self.assertTrue(n("Tháng năm có mấy đơn huỷ?").text.startswith("Tháng 5"))
+        self.assertIn("tháng năm ngoái", n("tháng năm ngoái doanh thu").text)  # not a month
+        self.assertIn("doanh thu tăng hay giảm", n("th11/2025 DT lên hay xuống mấy %").text)
+        self.assertIn("sop nhat", n("Khach sop nhat thang 4/2026 la ai").text.lower())  # not "shop"
+        self.assertTrue(n("Dau nam toi chu tiem co nhieu don vay?").text.startswith("tu dau nam den hom nay"))
+
+    def test_number_words_after_top_and_southern_speech(self):
+        from demo_lab.question.normalizer import normalize_question
+        self.assertTrue(normalize_question("Top năm món bán chạy nhất tuần này").text.startswith("Top 5 món"))
+        self.assertIn("top năm 2025", normalize_question("món nào top năm 2025").text)  # a year, not five
+        self.assertIn("ngày nào", normalize_question("Tháng 4/2026 bữa nào tiệm bán được nhiều tiền nhứt?").text)
+        self.assertIn("đơn trả COD", normalize_question("doanh thu các đơn trả xi ô đi tháng 3").text)
+        self.assertIn("nhập hàng", normalize_question("Tháng 8/2026 quán cất hàng hết bao nhiêu tiền?").text)
+        self.assertIn("quán nhập hàng hết", normalize_question("Tháng 6/2025 quán đánh hàng về hết bao nhiêu tiền?").text)
+        self.assertIn("ngày nào", normalize_question("T9/2025 ngàynào dthu cao nhất?").text)
+        self.assertIn("bình quân mỗi đơn", normalize_question("Dthu bq mỗi đơn tuần trc là bnhiu?").text)
+        self.assertIn("danh sách hàng", normalize_question("danh sách hàng tháng 3").text)
+
+    def test_spelling_by_sound(self):
+        self.assertIn("có nhiều lượt bảo hành nhất", normalize_question("dòng máy nào kó nhìu lượt bảo hành nhứt").text)
+        self.assertIn("bán bao nhiêu cái", normalize_question("bán bao nhìu cái").text)
+        self.assertIn("bình quân 1 đơn", normalize_question("Bìn quân 1 đơn th3/2026 bao nhiêu tiền?").text)
+        self.assertIn("voucher giảm", normalize_question("Tháng 12/2025 vâu chơ giảm cho khách bao nhiêu?").text)
 
 
 if __name__ == "__main__":

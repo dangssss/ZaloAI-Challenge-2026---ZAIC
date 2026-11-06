@@ -79,6 +79,8 @@ def _tickets(ws: Any, readme: Any) -> Optional[pd.DataFrame]:
         "work": sales[work].fillna("").astype(str),
         "plate": sales[vehicle].map(lambda v: (PLATE.search(fold(str(v)).replace(" ", "")) or [None])[0]),
         "warranty": sales[notes].map(lambda v: "bao hanh" in fold(str(v))) if notes else False,
+        "vehicle": sales[vehicle].fillna("").astype(str),
+        "model": sales[vehicle].map(_model_of),
     }).dropna(subset=["day"])
     return tickets
 
@@ -114,6 +116,43 @@ def _named_staff(text: str, tickets: pd.DataFrame) -> Optional[str]:
     return None
 
 
+# §6 Sửa xe: model names that differ only in case or a short form are one model
+MODEL_ALIASES = {"ab": "air blade", "airblade": "air blade", "alpha": "wave alpha", "wave α": "wave alpha", "wave a": "wave alpha",
+                 "ex": "exciter", "shmode": "sh mode", "rsx": "wave rsx", "vision 110": "vision", "future 125": "future",
+                 "vario 125": "vario", "sirius fi": "sirius", "winner x": "winner"}
+
+
+def _model_of(vehicle: Any) -> str:
+    """The model written before the plate ("wave alpha 50K2-994.07" -> "wave alpha")."""
+    text = re.sub(r"\s+", " ", str(vehicle).lower().replace("α", " α ")).strip()
+    text = re.sub(r"\s*\b\d{2}[a-z]{1,2}\d?[- ]?[\d.]{4,7}\b.*$", "", text).strip()
+    text = text.replace(" α", " α").replace("  ", " ")
+    return MODEL_ALIASES.get(text, text)
+
+
+def _model_answer(text: str, question: str, as_of: str, tickets: pd.DataFrame, engine: Any) -> Optional[tuple[str, Any]]:
+    """Distinct vehicles of a model ("bao nhiêu chiếc SH Mode khác nhau") and the model earning the most."""
+    if "model" not in tickets:
+        return None
+    known = {m for m in tickets["model"].dropna().unique() if m}
+    asked = next((m for m in sorted(known, key=len, reverse=True) if re.search(rf"(?<![a-z]){re.escape(fold(m))}(?![a-z])", text)), None)
+    if asked is None:
+        asked = next((MODEL_ALIASES[a] for a in sorted(MODEL_ALIASES, key=len, reverse=True)
+                      if re.search(rf"(?<![a-z]){re.escape(fold(a))}(?![a-z])", text)), None)
+    if asked and re.search(r"\b(?:may|bao nhieu|bn|bnhiu)\b.*\b(?:chiec|xe)\b", text) and \
+            re.search(r"khac nhau|moi xe tinh mot lan|chiec", text):
+        within = _within(tickets, _period(question, as_of, engine))
+        return "number", int(within[within["model"] == asked]["plate"].nunique())
+    if re.search(r"\bdong xe (?:nao|mo|gi)\b", text) and re.search(r"\btien\b|doanh thu", text) and re.search(r"\bnhat\b", text):
+        within = _within(tickets, _period(question, as_of, engine))
+        money = within.groupby("model")["amount"].sum()
+        if money.empty:
+            return None
+        best = sorted(money.index, key=lambda m: (-money[m], m))[0]
+        return "string", within[within["model"] == best]["vehicle"].map(lambda v: re.sub(r"\s*\b\d{2}[A-Za-z]{1,2}\d?[- ]?[\d.]{4,7}\b.*$", "", str(v)).strip()).value_counts().index[0]
+    return None
+
+
 def _commissions(ws: Any, tickets: pd.DataFrame) -> Optional[pd.Series]:
     for table in ws.tables.values():
         rate = next((c for c in table.columns if re.search(r"hoa_hong", str(c))), None)
@@ -131,18 +170,32 @@ def repair_answer(question: str, as_of: str, ws: Any, readme: Any, engine: Any) 
     tickets = _tickets(ws, readme)
     if tickets is None:
         return None
-    asks_count = re.search(r"\b(?:may|bao nhieu|bn|bnhiu|so)\b", text)
-    if "hoa hong" in text:
+    # "sửa được nhiêu lượt xe" asks how many too; "nhiều lượt xe nhất" asks who
+    asks_count = re.search(r"\b(?:may|bao nhieu|bn|bnhiu|so)\b", text) or (
+        re.search(r"\bnhieu (?:phieu|luot|xe|chiec)\b", text) and not re.search(r"\bnhat\b", text))
+    if re.search(r"\b(?:hoa|hue) hong\b", text):  # "huê hồng" is the southern "hoa hồng"
         period = _period(question, as_of, engine)
         series = _commissions(ws, _within(tickets, period))
         if series is None or series.empty:
             return None
         series = series.map(lambda v: int(v + 0.5))
+        named = _named_staff(text, tickets)
+        if named is not None:
+            return ("number", int(series[named])) if named in series else None
         ordered = sorted(series.index, key=lambda key: (-series[key], key))
         if re.search(r"\bbang\b|\btung tho\b|\bmoi tho\b|\bxep\b", text):
             return "table", {"columns": ["tho", "hoa_hong"], "rows": [[k, int(series[k])] for k in ordered]}
         return "string", ordered[0]
+    models = _model_answer(text, question, as_of, tickets, engine)
+    if models is not None:
+        return models
     staff = _named_staff(text, tickets)
+    if re.search(r"\btho\b", text) and re.search(r"\bcham chi nhat\b|\bsieng nang nhat\b", text):
+        # §3 "chăm chỉ nhất": the mechanic with the most working days (days with a ticket)
+        within = _within(tickets, _period(question, as_of, engine))
+        within = within[within["staff"].astype(str).str.strip() != ""]
+        days = within.groupby("staff")["day"].nunique()
+        return ("string", sorted(days.index, key=lambda s: (-days[s], s))[0]) if len(days) else None
     asks_who = re.search(r"\btho\b", text) and re.search(r"\btho (?:nao|mo|gi)\b|\bai\b", text) \
         and re.search(r"\bnhieu\b.*\bnhat\b", text)
     money = re.search(r"\btien\b|\bdoanh thu\b|\bdthu\b", text)
@@ -199,4 +252,7 @@ def repair_answer(question: str, as_of: str, ws: Any, readme: Any, engine: Any) 
                 paid = _within(tickets, period)
                 paid = paid[~paid["warranty"]]
                 return "number", int(paid["work"].map(lambda w: _has_job(w, tokens)).sum())
+        if re.search(r"\bphieu\b|\bluot xe\b", text) and not re.search(r"\bnao\b|\bmo\b|\bgi\b|\bnhat\b", text):
+            # every ticket of the period, warranty visits included: "tiệm lên bnhiu phiếu sửa xe"
+            return "number", int(len(_within(tickets, _period(question, as_of, engine))))
     return None

@@ -35,14 +35,73 @@ UNITS_MAP = {
     "thung": ("thùng", "thung"),
     "cuc": ("cục", "cuc"),
     "cai": ("cái", "cai"),
+    # more base units of the shops (pharmacy, building materials, grocery, restaurants)
+    "loc": ("lốc", "loc"), "vi": ("vỉ", "vi"), "vien": ("viên", "vien"), "kg": ("kg", "kg"), "phan": ("phần", "phan"),
+    "cay": ("cây", "cay"), "bo": ("bộ", "bo"), "m": ("m", "m"), "m2": ("m2", "m2"), "m3": ("m3", "m3"),
+    "lo": ("lọ", "lo"), "ong": ("ống", "ong"), "con": ("con", "con"), "tuyp": ("tuýp", "tuyp"), "bao": ("bao", "bao"),
+    "cuon": ("cuộn", "cuon"), "tam": ("tấm", "tam"), "chiec": ("chiếc", "chiec"), "mieng": ("miếng", "mieng"), "doi": ("đôi", "doi"),
 }
 
 AGGREGATE_UNIT_PATTERN = re.compile(
     r"cong moi (?:mon|mat hang|hang|san pham) tinh theo|"
     r"tinh theo (?:lon|ly|noi|chai|hop|goi|bat|dia|to|chen|coc|bich|can|thung|cuc|cai)|"
-    r"(?:tuan nay|tuan trc|tuan truoc|hom qua|bua qua|hqua|hom nay|thang nay|thang trc|thang truoc)\s+(?:cua hang\s+)?(?:tong cong\s+)?ban (?:duoc|dc|ra)\s+(?:tong cong\s+)?(?:may|bao nhieu|bn|bnhiu)\s+(?:lon|ly|noi|chai|hop|goi|bat|dia|to|chen|coc|bich|can|thung|cuc|cai)|"
+    r"(?:tuan nay|tuan trc|tuan truoc|hom qua|bua qua|hqua|hom nay|thang nay|thang trc|thang truoc)\s+(?:cua hang\s+)?(?:tong cong\s+)?ban (?:ra\s+)?(?:duoc|dc|ra)\s+(?:tong cong\s+)?(?:may|bao nhieu|bn|bnhiu|nhieu)\s+(?:lon|ly|noi|chai|hop|goi|bat|dia|to|chen|coc|bich|can|thung|cuc|cai)|"
     r"so (?:lon|ly|noi|chai|hop|goi|bat|dia|to|chen|coc|bich|can|thung|cuc|cai)\s+ban (?:duoc|dc)\s+(?:hom qua|bua qua|hqua|tuan nay|tuan trc|tuan truoc|thang nay)",
 )
+
+
+_UNIT_WORDS = "|".join(UNITS_MAP)
+# "30 ngay gan nhat quan ban duoc tat ca bao nhieu ly", "tuan nay quan ban dc bnhiu dia": the
+# words before "bán" only name the window and the shop, the unit ends the question
+_WHOLE_SHOP_UNIT = re.compile(
+    rf"^(?P<before>.*?)\bban (?:ra )?(?:duoc |dc )?(?:(?:tat ca|tong cong|tong|het|ca thay) )?"
+    rf"(?:may|bao nhieu|bn|bnhiu|bao nheiu|nhieu) (?:{_UNIT_WORDS})"
+    rf"(?:,? (?:tinh|cong) (?:moi|tat ca|het)(?: cac)? (?:mat hang|mon|san pham|hang))?"  # "..., tính mọi mặt hàng"
+    rf"(?: (?:vay|z|ha|a|nhi|the|nhe|nha))*\s*[?.]?\s*$")
+_WINDOW_WORDS = frozenset(
+    "tuan nay truoc trc thang nam ngay hom qua bua hqua hnay gan nhat vua roi tu den het quy trong cuoi dau "
+    "quan tiem cua hang shop minh nha ca tat tong cong suot toan bo nguyen vay".split())
+
+
+def _whole_shop_unit(q: str) -> bool:
+    found = _WHOLE_SHOP_UNIT.search(q)
+    if not found or re.search(r"\bmat hang\b|\bsan pham\b|\bmon\b", found.group("before")):
+        return False
+    words = re.findall(r"[a-z]+", found.group("before"))
+    return all(word in _WINDOW_WORDS for word in words)
+
+
+def _base_unit_items(ws: Any, unit_plain: str) -> list[str]:
+    """Sold item names whose base unit (canonical views) is `unit_plain`."""
+    try:
+        from demo_lab.ingest.canonical_views import get_canonical_views, name_key
+        base_units = get_canonical_views(ws).base_units
+        names = ws.tables["sales"]["_product"].dropna().astype(str).unique()
+    except Exception:
+        return []
+    return [name for name in names if fold(str(base_units.get(name_key(name)) or "")).strip() == unit_plain]
+
+
+def _context_unit_total(ws: Any, period: Any, unit_plain: str) -> Optional[float]:
+    """Base quantity of the valid lines of items whose base unit is `unit_plain` (§3), from the
+    sales context (README / unit-table conversions applied); None when no item has that base unit."""
+    try:
+        from demo_lab.engine.plan_context import build_sales_context
+        from demo_lab.ingest.canonical_views import name_key
+        context = build_sales_context(ws)
+    except Exception:
+        return None
+    lines = context.lines
+    goods = lines[~lines["is_service_fee"] & (lines["product"].astype(str).str.strip() != "")]
+    known = {k: fold(str(v)).strip() for k, v in (context.views.base_units or {}).items() if v}
+    plain = goods[(goods["qty"] == goods["base_qty"]) & (goods["unit"].astype(str).str.strip() != "")]
+    seen = plain.groupby("product_key")["unit"].agg(lambda u: fold(str(u.value_counts().index[0])).strip()).to_dict()
+    base = {key: known.get(name_key(context.product_names.get(key, key))) or seen.get(key) for key in goods["product_key"].unique()}
+    keys = [key for key, unit in base.items() if unit == unit_plain]
+    if not keys:
+        return None
+    rows = goods[goods["order_valid"] & goods["product_key"].isin(keys) & (goods["day"] >= period.start) & (goods["day"] <= period.end)]
+    return float(rows["base_qty"].sum())
 
 
 def _q(text: str) -> str:
@@ -62,7 +121,7 @@ def solve_unit_quantity(question: str, as_of_date: str, ws: Any, engine: Any) ->
         return None
 
     # Must match aggregate unit query pattern
-    if not AGGREGATE_UNIT_PATTERN.search(q):
+    if not AGGREGATE_UNIT_PATTERN.search(q) and not _whole_shop_unit(q):
         return None
 
     # Find which unit is asked
@@ -71,7 +130,7 @@ def solve_unit_quantity(question: str, as_of_date: str, ws: Any, engine: Any) ->
     if m_unit and m_unit.group(1) in UNITS_MAP:
         matched_unit_key = m_unit.group(1)
     else:
-        m_unit2 = re.search(r"(?:may|bao nhieu|bn|bnhiu|so)\s+(\w+)\b", q)
+        m_unit2 = re.search(r"(?:may|bao nhieu|bao nheiu|bn|bnhiu|so|nhieu)\s+(\w+)\b", q)
         if m_unit2 and m_unit2.group(1) in UNITS_MAP:
             matched_unit_key = m_unit2.group(1)
 
@@ -83,6 +142,10 @@ def solve_unit_quantity(question: str, as_of_date: str, ws: Any, engine: Any) ->
     try:
         period = resolve_period(engine, question, as_of_date)
         
+        converted = _context_unit_total(ws, period, unit_plain)
+        if converted is not None:  # §3: items whose base unit is the asked one, larger units converted
+            return "number", quantity(converted), CONFIDENCE, f"§1/§2 tổng số lượng tính theo đơn vị {unit_vn}"
+
         extra_filter = ""
         if matched_unit_key == "lon":
             extra_filter = "AND NOT (LOWER(s._product) LIKE '%(lớn)%' OR LOWER(s._product) LIKE '%(lon)%' OR LOWER(s._product) LIKE '% lớn%' OR LOWER(s._product) LIKE '% lơn%')"
@@ -103,11 +166,17 @@ def solve_unit_quantity(question: str, as_of_date: str, ws: Any, engine: Any) ->
                 join_clause = f'LEFT JOIN "{cat_tbl}" sp ON LOWER(TRIM(s._product)) = LOWER(TRIM(sp.{p_col}))'
                 dvt_clause = f"OR LOWER(TRIM(COALESCE(sp.{d_col}, ''))) = '{unit_vn}' OR LOWER(TRIM(COALESCE(sp.{d_col}, ''))) = '{unit_plain}'"
 
+        # items whose base unit the README or unit table gives as the asked one (a café's
+        # sales lines name no unit; its drinks are counted in ly)
+        based = _base_unit_items(ws, unit_plain)
+        based_clause = ("OR s._product IN (" + ", ".join("'" + name.replace("'", "''") + "'" for name in based) + ")"
+                        if based else "")
         unit_condition = f"""
         (
-            LOWER(TRIM(s._unit)) = '{unit_vn}' 
+            LOWER(TRIM(s._unit)) = '{unit_vn}'
             OR LOWER(TRIM(s._unit)) = '{unit_plain}'
             {dvt_clause}
+            {based_clause}
             OR LOWER(s._product) LIKE '% {unit_plain}' 
             OR LOWER(s._product) LIKE '% {unit_plain} %'
             OR LOWER(s._product) LIKE '%({unit_plain})%'

@@ -76,8 +76,9 @@ def solve_specific_product(question: str, as_of_date: str, ws: Any, engine: Any)
     is_unit_price = bool(re.search(r"\b(?:don gia|gia ban|bao nhieu tien (?:mot|1)\b|bao nhieu 1 (?:cay|vien|hop|cai|lon|chai|ly|thung|kg|bao))\b", q))
     is_revenue = bool(re.search(r"\b(?:bao nhieu tien|dthu|doanh thu|thu ve|thu dc|thu duoc|tien hang|kiem duoc|doanh so|tien ban|mang ve|mang lai)\b", q)) and not is_unit_price
     is_quantity = bool(re.search(
-        r"\b(?:bao nhieu kg|so kg|may kg|bn kg|so luong|bao nhieu|may|nhieu|bn)\s+(?:kg|binh|chai|lon|hop|vi|vien|cai|cay|ly|thung|bao|chiec|tup|lo|don vi)\b|"
-        r"\b(?:ban ra|ban duoc|ban dc|tieu thu|xuat ban)\s*(?:tong cong)?\s*(?:bao nhieu|nhieu|bn|may)\b",
+        r"\b(?:bao nhieu kg|so kg|may kg|bn kg|so luong|bao nhieu|may|nhieu|bn)\s+(?:kg|binh|chai|lon|hop|vi|vien|cai|cay|ly|thung|bao|chiec|tup|tuyp|lo|don vi|"
+        r"goi|loc|m|m2|m3|ong|bo|cuon|tam|mieng|doi|con|phan|dia|to|bich)\b|"
+        r"\b(?:ban ra|ban duoc|ban dc|tieu thu|xuat ban)\s*(?:tong cong|tong)?\s*(?:bao nhieu|nhieu|bn|may)\b",
         q
     ))
 
@@ -193,6 +194,9 @@ def solve_specific_product(question: str, as_of_date: str, ws: Any, engine: Any)
             val = ws.duckdb_conn.execute(query).fetchone()[0] or 0.0
             return "number", half_up((val)), CONFIDENCE, f"§1/§2 doanh thu sản phẩm {best_match}"
         else:
+            converted = _base_quantity(ws, period, matching_prods)
+            if converted is not None:  # the README conversions (§10: "1 bó = 10 cây") applied to each line
+                return "number", quantity(converted), CONFIDENCE, f"§1/§2 số lượng sản phẩm {best_match}"
             cols = [c[1] for c in ws.duckdb_conn.execute("PRAGMA table_info(sales)").fetchall()]
             qty_col = "_base_qty" if "_base_qty" in cols else "_qty"
             query = f"""
@@ -206,3 +210,16 @@ def solve_specific_product(question: str, as_of_date: str, ws: Any, engine: Any)
             return "number", quantity((val)), CONFIDENCE, f"§1/§2 số lượng sản phẩm {best_match}"
     except Exception:
         return None
+
+
+def _base_quantity(ws: Any, period: Any, names: list[str]) -> Optional[float]:
+    """Base-unit quantity of the named item over the valid orders of the window, from the sales
+    context, whose base quantity applies the README conversions; None when it has no such lines."""
+    try:
+        from demo_lab.engine.plan_context import build_sales_context, product_key
+        lines = build_sales_context(ws).lines
+    except Exception:
+        return None
+    keys = {product_key(n) for n in names}
+    rows = lines[lines["order_valid"] & lines["product_key"].isin(keys) & (lines["day"] >= period.start) & (lines["day"] <= period.end)]
+    return float(rows["base_qty"].sum()) if len(rows) else None

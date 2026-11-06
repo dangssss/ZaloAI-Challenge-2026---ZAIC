@@ -57,9 +57,9 @@ def lot_stock(context: SalesContext, day: str) -> pd.DataFrame:
     lots, moves = views.get("lots"), views.get("stock_moves")
     if lots is None or moves is None or "expiry" not in lots:
         raise PlanError("lots_not_recorded")
-    done = moves[(moves["date"] <= day) & ~moves["order_cancelled"]]
+    done = moves[(moves["date"].astype(str).str[:10] <= day) & ~moves["order_cancelled"]]
     remaining = done.groupby("lot")["qty"].sum()
-    frame = lots[lots["receipt_date"] <= day].drop_duplicates("lot").set_index("lot")
+    frame = lots[lots["receipt_date"].astype(str).str[:10] <= day].drop_duplicates("lot").set_index("lot")
     frame = frame.assign(remaining=remaining.reindex(frame.index).fillna(0.0))
     frame = frame[frame["remaining"] > HALF_UNIT]
     costs = _lot_costs(context)

@@ -23,15 +23,23 @@ SAMPLE_SEED = 20261030  # the same --limit sample every time
 
 
 def run_split(pipeline: Pipeline, split: str = "train", limit: Optional[int] = None,
-              progress_every: int = 25, workers: int = 1) -> tuple[dict[str, Any], Path]:
-    """(report, run folder). The report holds aggregates; train runs also write trace.jsonl."""
+              progress_every: int = 25, workers: int = 1, synthetic: Optional[Path] = None) -> tuple[dict[str, Any], Path]:
+    """(report, run folder). The report holds aggregates; train runs also write trace.jsonl.
+
+    `synthetic`: a folder written by scripts/synth_questions.py (its questions.jsonl and
+    answers.jsonl, on the train shops of that split) instead of the labeled split."""
     if split not in ("train", *SPLITS):
         raise ValueError(f"split must be train or one of {SPLITS}")
-    name = f"pipeline-{split}-{pipeline.policy}-" + datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
+    kind = "synth-" if synthetic else ""
+    name = f"pipeline-{kind}{split}-{pipeline.policy}-" + datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
     config = LabConfig(root=ROOT, run_dir=RUNS_DIR / name)
     prepare_run(config)
     split_by_shop(config)
-    questions, truths = load_split(config, split)
+    if synthetic:
+        read = lambda file: [json.loads(line) for line in (Path(synthetic) / file).open(encoding="utf-8") if line.strip()]
+        questions, truths = read("questions.jsonl"), read("answers.jsonl")
+    else:
+        questions, truths = load_split(config, split)
     pairs = list(zip(questions, truths))
     if limit:
         random.Random(SAMPLE_SEED).shuffle(pairs)
@@ -40,6 +48,10 @@ def run_split(pipeline: Pipeline, split: str = "train", limit: Optional[int] = N
     held_out = split in SPLITS
     predictions, statuses, branches, llm_statuses, llm_calls = [], [], Counter(), Counter(), []
     by_branch: dict[str, Counter] = {}
+    families: dict[str, str] = {}
+    if synthetic and (Path(synthetic) / "families.jsonl").exists():
+        families = {r["id"]: r["family"] for r in read("families.jsonl")}
+    by_family: dict[str, Counter] = {}
     overruled = Counter()  # how the LLM's answer would have scored where the arbiter kept P0's
     log = None if held_out else (config.run_dir / "trace.jsonl").open("w", encoding="utf-8")
     try:
@@ -53,6 +65,8 @@ def run_split(pipeline: Pipeline, split: str = "train", limit: Optional[int] = N
             statuses.append(status)
             branches[trace.final_branch] += 1
             by_branch.setdefault(trace.final_branch, Counter())[status] += 1
+            if families:
+                by_family.setdefault(families.get(question["id"], "?"), Counter())[status] += 1
             if trace.final_branch == "p0_arbiter":
                 overruled[score_answer(trace.extra["llm_prediction"], truth)[1]] += 1
             if trace.llm:
@@ -75,6 +89,7 @@ def run_split(pipeline: Pipeline, split: str = "train", limit: Optional[int] = N
               "questions": len(pairs), "metrics": compute_pa_metrics(predictions, [t for _, t in pairs]),
               "branches": dict(branches), "status_by_branch": {b: dict(c) for b, c in by_branch.items()},
               "overruled_llm_status": dict(overruled),
+              **({"status_by_family": {f: dict(c) for f, c in sorted(by_family.items())}} if by_family else {}),
               "llm_status_counts": dict(llm_statuses.most_common(30)), "llm": llm_summary(llm_calls)}
     write_json(config.run_dir / "report.json", report)
     return report, config.run_dir

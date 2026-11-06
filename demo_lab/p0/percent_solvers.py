@@ -29,7 +29,7 @@ import pandas as pd
 
 from demo_lab.engine.plan_context import (
     AFTERNOON_HOURS, MORNING_HOURS, Period, PlanError, SalesContext,
-    build_sales_context, check_coverage, compare_period, item_key, repair_telex, resolve_period,
+    build_sales_context, check_coverage, compare_period, item_key, product_key, repair_telex, resolve_period,
 )
 from demo_lab.question.entity_linker import link
 from demo_lab.question.normalizer import fold, fold_tokens
@@ -38,6 +38,8 @@ CONFIDENCE = 0.95
 Result = tuple[str, Any, float, Optional[str]]
 # "tháng 6/2025", "thang 6 nam 2025", "T6/2025", "th 6/2025".
 MONTH_SPAN = re.compile(r"(?:thang|th)\s*(\d{1,2})\s*(?:[/.-]\s*|nam\s*)(\d{4})")
+# a month written bare, "So với 2/2025", "DT 05/2026"; not the tail of a day ("16/03/2025")
+BARE_MONTH = re.compile(r"(?<![\d/.,])(\d{1,2})\s*[/-]\s*(\d{4})(?![\d/])")
 # "ngày 16/03/2025", "từ 16/3/2025".
 EXPLICIT_DAY = re.compile(r"(\d{1,2})/(\d{1,2})/(\d{4})")
 # "giảm từ 45.000đ xuống 44.500đ", "tăng giá lên 23.000đ", "23.000 dong/tuyp".
@@ -199,7 +201,41 @@ def _day_of_price_change(rows: pd.DataFrame, question: str) -> Optional[str]:
     return first if earlier else None
 
 
-def _price_window_answer(question: str, context: SalesContext) -> Result:
+PRICE_DAY_COLUMN = re.compile(r"^ngay_?ap_?dung|^ngay_?hieu_?luc|^tu_ngay|^effective")
+PRICE_COLUMN = re.compile(r"^gia_?moi$|^gia_?ban_?le$|^gia_?ban$|^gia_?ap_?dung$")
+
+
+def _recorded_change_day(ws: Any, context: SalesContext, key: str, new_price: float) -> Optional[str]:
+    """§5 with a price list: the first day the list sets the item to `new_price`, up from the price before.
+
+    The first sale at the new price can come days later, when nobody bought it on the day.
+    """
+    code = context.product_codes.get(key)
+    for table in (getattr(ws, "tables", None) or {}).values():
+        day_col = next((c for c in table.columns if PRICE_DAY_COLUMN.search(str(c))), None)
+        price_col = next((c for c in table.columns if PRICE_COLUMN.search(str(c))), None)
+        if day_col is None or price_col is None:
+            continue
+        mine = None
+        for column in table.columns:
+            if str(column).startswith("_") or column in (day_col, price_col):
+                continue
+            values = table[column].astype(str).str.strip()
+            hit = (values == str(code)) if code else values.map(product_key) == key
+            if hit.any():
+                mine = table[hit]
+                break
+        if mine is None:
+            continue
+        history = pd.DataFrame({"day": pd.to_datetime(mine[day_col], errors="coerce"),
+                                "price": pd.to_numeric(mine[price_col], errors="coerce")}).dropna().sort_values("day")
+        raised = history[(abs(history["price"] - new_price) <= new_price * 0.01) & (history["price"] > history["price"].shift())]
+        if not raised.empty:
+            return raised["day"].iloc[0].strftime("%Y-%m-%d")
+    return None
+
+
+def _price_window_answer(question: str, context: SalesContext, ws: Any = None) -> Result:
     q = _q(question)
     window = WINDOW.search(q)
     if window is None:
@@ -208,7 +244,11 @@ def _price_window_answer(question: str, context: SalesContext) -> Result:
     if not 1 <= days <= 366:
         raise PlanError("window_invalid")
     rows = _product_lines(context, question)
-    day = _day_of_price_change(rows, question)
+    prices = [float(re.sub(r"[.,]", "", raw)) for raw in PRICE_AMOUNT.findall(_q(question))]
+    day = None
+    if prices and not EXPLICIT_DAY.search(_q(question)):
+        day = _recorded_change_day(ws, context, rows["product_key"].iloc[0], max(prices))
+    day = day or _day_of_price_change(rows, question)
     if day is None:
         raise PlanError("price_day_unknown")
     start = date.fromisoformat(day)
@@ -294,7 +334,11 @@ def _cancel_rate(period: Period, context: SalesContext) -> Result:
 def _explicit_months(question: str) -> list[tuple[int, int]]:
     """Months written in the question, in reading order, without repeats."""
     found: list[tuple[int, int]] = []
-    for month, year in MONTH_SPAN.findall(question):
+    written = [(m.start(), m.groups()) for m in MONTH_SPAN.finditer(question)]
+    covered = [m.span() for m in MONTH_SPAN.finditer(question)]
+    written += [(m.start(), m.groups()) for m in BARE_MONTH.finditer(question)
+                if not any(a <= m.start() < b for a, b in covered)]
+    for _, (month, year) in sorted(written):
         pair = (int(month), int(year))
         if 1 <= pair[0] <= 12 and pair not in found:
             found.append(pair)
@@ -453,7 +497,7 @@ def solve(question: str, as_of_date: str, ws: Any, engine: Any) -> Optional[Resu
     try:
         context = build_sales_context(ws)
         if kind == "price_window":
-            return _price_window_answer(question, context)
+            return _price_window_answer(question, context, ws)
         calendar = _calendar(engine)
         if TET.search(_q(question)):
             period = _tet_period(question, as_of_date, calendar)

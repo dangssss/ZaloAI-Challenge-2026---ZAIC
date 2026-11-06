@@ -27,6 +27,8 @@ from typing import Iterable, Optional
 from demo_lab.paths import RESOURCES
 
 VOCAB_PATH = RESOURCES / "question_vocab.json"
+# "có nhiêu mặt hàng", "nhiêu z": "nhiêu" alone asks how many (not "nhiều", many)
+LONE_HOW_MANY = re.compile(r"(?<!\w)(?<!bao )(?<!bấy )(?<!bây )nhiêu(?!\w)", re.IGNORECASE)
 
 # Accent-folded token -> replacement: common Vietnamese chat short forms (dthu, bnhiu, ...).
 TOKEN_MAP: dict[str, str] = {
@@ -54,7 +56,7 @@ TOKEN_MAP: dict[str, str] = {
 # ("mô" means nào, but "mo" may be mỡ or mơ in a product name).
 ORIGINAL_MAP: dict[str, str] = {
     "mô": "nào", "rứa": "vậy", "mí": "mấy", "dảm": "giảm", "xố": "số", "nệ": "lệ", "dề": "về",
-    "đượt": "được", "lựơt": "lượt", "kó": "có", "nhìu": "nhiều",
+    "đượt": "được", "lựơt": "lượt", "kó": "có", "nhìu": "nhiều", "bìn": "bình", "tền": "tiền",
 }
 MONTH_RULES: tuple[tuple[re.Pattern[str], str], ...] = (
     (re.compile(r"(?<![\w/])[Tt]h\s?(\d{1,2})(?=\b)"), r"tháng \1"),          # th3/2026, Th 7
@@ -64,6 +66,27 @@ MONTH_RULES: tuple[tuple[re.Pattern[str], str], ...] = (
     (re.compile(r"(?<![\w/])[Tt]hang(?=\s+(?:này|nay|ni|trước|trc|truoc|sau|rồi|roi|\d))"), "tháng"),
     (re.compile(r"(?<![\w/])[Tt]uan(?=\s+(?:này|nay|ni|trước|trc|truoc|sau|rồi|roi)\b)"), "tuần"),
     (re.compile(r"(?<![\w/])[Nn]am(?=\s+(?:này|nay|ni|trước|trc|truoc|ngoái|ngoai|rồi|roi|\d{4}))"), "năm"),
+    # "Ca th8/2025 bán bao nhiêu" is "cả tháng 8": a shift names its part of the day (ca sáng, ca chiều)
+    (re.compile(r"(?<![\w/])([Cc])a(?=\s+(?:tháng|thang|th\s?\d|tuần|tuan|năm|nam|quý|quy|ngày|ngay)\b)"), r"\1ả"),
+    # months written as words ("tháng ba quán có bao nhiêu đơn huỷ"), the longest first
+    *((re.compile(rf"(?<![\w/])([Tt])háng {word}(?![\w/])"), rf"\1háng {number}")
+      for word, number in (("mười một", 11), ("mười hai", 12), ("một", 1), ("giêng", 1), ("hai", 2), ("ba", 3), ("tư", 4),
+                           ("bốn", 4), ("sáu", 6), ("bảy", 7), ("tám", 8), ("chín", 9), ("mười", 10), ("chạp", 12))),
+    # "tới chừ", "đến giờ" are up to now; unmarked "dau nam den" gets its "tu"
+    (re.compile(r"(?<![\w/])(?:tới|đến) (?:chừ|giờ)(?![\w/])", re.IGNORECASE), "đến hôm nay"),
+    (re.compile(r"(?<![\w/])(?:toi|den) (?:chu|gio)(?![\w/])", re.IGNORECASE), "den hom nay"),
+    # "tháng năm" is May unless a year or "nay / ngoái" follows ("tháng năm ngoái" is not a month)
+    (re.compile(r"(?<![\w/])([Tt])háng năm(?!\s*(?:nay|ngoái|ngoai|trước|truoc|rồi|roi|\d|năm|nam))(?![\w/])"), r"\1háng 5"),
+    # "DT" in capitals is doanh thu; "lên hay xuống" is "tăng hay giảm"; "bữa" counted is a day
+    (re.compile(r"(?<![\w/])DT(?![\w/])"), "doanh thu"),
+    (re.compile(r"(?<![\w/])lên hay xuống|lên xuống(?![\w/])", re.IGNORECASE), "tăng hay giảm"),
+    (re.compile(r"(?<![\w/])len hay xuong|len xuong(?![\w/])", re.IGNORECASE), "tang hay giam"),
+    (re.compile(r"(?<![\w/])((?:bao nhiêu|mấy|bao nhieu|may|bn|bnhiu) )(?:bữa|bua)(?![\w/])", re.IGNORECASE), r"\1ngày"),
+    (re.compile(r"(?<!tu )(?<!Tu )(?<![\w/])([Dd])au nam (den|toi)(?![\w/])"), r"tu dau nam \2"),
+    (re.compile(r"(?<!từ )(?<!tu )(?<!Từ )(?<!Tu )(?<![\w/])[Đđ]ầu năm (?:đến|tới)(?![\w/])"), "từ đầu năm đến"),
+    # "năm nay tính tới hôm nay" is from 1/1 to today, not today alone
+    (re.compile(r"(?<![\w/])([Nn])ăm nay,? tính (?:tới|đến) (?:hết )?(?=hôm nay|bữa nay|nay\b)"), r"\1ăm nay, từ đầu năm đến "),
+    (re.compile(r"(?<![\w/])[Nn](?:am|ăm) nay,? tinh (?:toi|den) (?:het )?(?=hom nay|bua nay|nay\b)"), "nam nay, tu dau nam den "),
     (re.compile(r"(?<![\w/])[Bb]ữa nay(?![\w/])", re.IGNORECASE), "hôm nay"),
     (re.compile(r"(?<![\w/])[Bb]ua nay(?![\w/])", re.IGNORECASE), "hôm nay"),
     (re.compile(r"(?<![\w/])[Bb]ữa qua(?![\w/])", re.IGNORECASE), "hôm qua"),
@@ -72,12 +95,13 @@ MONTH_RULES: tuple[tuple[re.Pattern[str], str], ...] = (
 # No "tỷ"/"tỉ": "tỉ lệ" follows a year ("tháng 4/2026 tỉ lệ huỷ") and "2 tỷ" counts
 # bacteria in a product name (Enterogermina 2 tỷ/5ml); shop questions do not ask in tỷ.
 _SCALES = {"k": 1_000, "nghìn": 1_000, "nghin": 1_000, "ngàn": 1_000, "ngan": 1_000,
-           "tr": 1_000_000, "triệu": 1_000_000, "trieu": 1_000_000}
+           "tr": 1_000_000, "triệu": 1_000_000, "trieu": 1_000_000, "củ": 1_000_000}  # "12 củ" is 12 triệu
 # "3tr7", "1tr250", "50k5": the digits after the scale are its fraction (3,7 triệu).
 _MONEY_GLUED = re.compile(r"(?<![\w.,/])(\d+)(k|tr)(\d{1,3})(?![\w.,])", re.IGNORECASE)
 # "100k", "1.5tr" glued to the number; "1,8 triệu", "200 nghìn" may take a space
 # ("5kg", "250g" are not money; a number after "/" is part of a date).
-_MONEY_SCALED = re.compile(r"(?<![\w.,/])(\d+(?:[.,]\d+)?)(?:(k|tr)|\s?(nghìn|nghin|ngàn|ngan|triệu|trieu))(?![\w])",
+# "củ" is triệu only before "trở lên / đồng / tiền" or the end ("2 củ sạc" is two chargers)
+_MONEY_SCALED = re.compile(r"(?<![\w.,/])(\d+(?:[.,]\d+)?)(?:(k|tr)|\s?(nghìn|nghin|ngàn|ngan|triệu|trieu|củ(?=\s*(?:trở|tro|đồng|dong|tiền|tien|[?.,!]|$))))(?![\w])",
                            re.IGNORECASE)
 
 
@@ -99,6 +123,8 @@ def money_shorthand(text: str) -> str:
 
 
 COLLOCATION_RULES: tuple[tuple[re.Pattern[str], str], ...] = (
+    # "vâu chơ", "vau cho", "vâuchơ": voucher written as it sounds
+    (re.compile(r"\b(?:vâu|vau)\s?(?:chơ|chờ|cho|chơr)\b(?!\s+(?:khách|khach|mình|minh|em|anh|chị|chi))", re.IGNORECASE), "voucher"),
     # Revenue & monetary expressions
     (re.compile(r"\b(?:doan|doang|dthu|dthuu)\s+thu\b", re.IGNORECASE), "doanh thu"),
     (re.compile(r"\bdoanh\s+so\b", re.IGNORECASE), "doanh thu"),
@@ -140,6 +166,18 @@ COLLOCATION_RULES: tuple[tuple[re.Pattern[str], str], ...] = (
     (re.compile(r"\bbet\s+nhat\b", re.IGNORECASE), "ít nhất"),
     (re.compile(r"\be\s+nhat\b", re.IGNORECASE), "ít nhất"),
     (re.compile(r"\btop\s+1\b", re.IGNORECASE), "cao nhất"),
+    # "top năm món" is top 5 (not "top năm 2025")
+    *((re.compile(rf"(?<!\w)([Tt]op)\s+{word}(?!\w)(?!\s*\d)", re.IGNORECASE), rf"\1 {number}")
+      for word, number in (("hai", 2), ("ba", 3), ("bốn", 4), ("bon", 4), ("năm", 5), ("sáu", 6),
+                           ("bảy", 7), ("tám", 8), ("mười", 10), ("muoi", 10))),
+    # Southern speech: "bữa nào" is which day, "xi ô đi" is COD, "cất hàng" is buying stock in
+    (re.compile(r"(?<!\w)(?:bữa|bua)\s+(?:nào|nao)(?!\w)", re.IGNORECASE), "ngày nào"),
+    (re.compile(r"(?<!\w)xi\s?-?\s?[ôo]\s?-?\s?(?:đi|di)(?!\w)", re.IGNORECASE), "COD"),
+    (re.compile(r"(?<!\w)cất\s+hàng(?!\w)", re.IGNORECASE), "nhập hàng"),
+    # "đánh hàng về" is buying stock in too; "ngàynào" glued is "ngày nào"; "bq mỗi đơn" is the average
+    (re.compile(r"(?<!\w)đánh\s+hàng(?:\s+về)?(?!\w)|(?<!\w)danh\s+hang\s+ve(?!\w)", re.IGNORECASE), "nhập hàng"),
+    (re.compile(r"(?<!\w)(ngày|ngay|tháng|thang|món|mon|hàng|hang|khách|khach)(nào|nao)(?!\w)", re.IGNORECASE), r"\1 \2"),
+    (re.compile(r"(?<!\w)bq(?=\s+(?:mỗi|moi|một|mot|1)(?!\w))", re.IGNORECASE), "bình quân"),
     (re.compile(r"\bso\s+1\b", re.IGNORECASE), "cao nhất"),
     # Relative time expressions
     (re.compile(r"\bthang\s+vua\s+(?:qua|roi)\b", re.IGNORECASE), "tháng trước"),
@@ -179,6 +217,16 @@ COLLOCATION_RULES: tuple[tuple[re.Pattern[str], str], ...] = (
     # Money slang: "3 củ" -> 3 triệu đồng, "5 loét" -> 500.000 đồng
     (re.compile(r"(?<![\w.,/])(\d+)\s*(?:củ|cu)\b(?!\s*(?:cải|cai|dền|den|khoai|sắn|san|hành|hanh|tỏi|toi|gừng|gung|sả|sa|đậu|dau|sạc|sac|loa))", re.IGNORECASE), r"\1 triệu đồng"),
     (re.compile(r"(?<![\w.,/])(\d+)\s*(?:loét|loet|xị|xi)\b(?!\s*(?:rượu|ruou|nước|nuoc))", re.IGNORECASE), r"\100.000 đồng"),
+    # Miss 1 fix: "khách trung thực nhất" -> "khách trung thành nhất"
+    (re.compile(r"\btrung\s+th[uự]c\s+nh[aấ]t\b", re.IGNORECASE), "trung thành nhất"),
+    (re.compile(r"\btrung\s+thuc\s+nhat\b", re.IGNORECASE), "trung thành nhất"),
+    (re.compile(r"\btrung\s+th[uự]c\b", re.IGNORECASE), "trung thành"),
+    (re.compile(r"\btrung\s+thuc\b", re.IGNORECASE), "trung thành"),
+    (LONE_HOW_MANY, "bao nhiêu"),
+    # "Thang nay toi gio" without marks is this month; "mấy tháng nay" (lately) is not one month
+    (re.compile(r"(?<!\w)(?<!mấy )(?<!may )(?<!các )(?<!cac )(?<!vài )(?<!vai )(?<!những )(?<!nhung )(?<!\d )"
+                r"(tháng)\s+nay(?!\w)", re.IGNORECASE), r"\1 này"),
+
 )
 
 
@@ -358,6 +406,8 @@ def normalize_question(question: str, protected: Iterable[str] = (), vocab: Opti
             replacement, rule = ORIGINAL_MAP[lower], "abbreviation"
             if folded == "nhiu" and fold(out[-2] if len(out) > 1 else "").endswith("bao"):
                 replacement = "nhiêu"  # "bao nhìu" is "bao nhiêu"
+        elif folded == "sop" and fold(out[-2] if len(out) > 1 else "") in ("khach", "kh"):
+            replacement, rule = "sộp", "abbreviation"  # "khách sộp nhất" (§3), not "khách shop"
         elif folded in TOKEN_MAP:
             replacement, rule = TOKEN_MAP[folded], "abbreviation"
         elif (folded in vocab or folded in UNIT_WORDS or fold(word) != lower or not folded.isascii()

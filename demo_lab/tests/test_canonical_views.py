@@ -75,6 +75,13 @@ def _workspace():
 
 
 class ShopReadmeTests(unittest.TestCase):
+    def test_items_listed_with_one_conversion(self):
+        text = ("# Dữ liệu x\n\n## Quy ước\n- Dữ liệu có đến hết 10/06/2026.\n"
+                "- **Hàng theo bó**: Ống D32 cây 4m, Ống D50 cây 4m bán theo bó, 1 bó = 10 cây; khách lấy nguyên bó thì sổ ghi số bó.\n")
+        units = parse_shop_readme(text, "x").inline_units
+        self.assertEqual([(u.product, u.large_unit, u.factor, u.base_unit) for u in units],
+                         [("Ống D32 cây 4m", "bó", 10.0, "cây"), ("Ống D50 cây 4m", "bó", 10.0, "cây")])
+
     def test_parses_end_date_sections_inline_units_and_conventions(self):
         readme = parse_shop_readme(README, "demo")
         self.assertEqual(readme.data_end_date, "2026-03-05")
@@ -173,6 +180,14 @@ class FallbackAndStockTests(unittest.TestCase):
         self.assertEqual(list(purchase["product"]), ["Panadol", "Panadol"])
         self.assertEqual(list(purchase["receipt_total"]), [500.0, 900.0])
         self.assertEqual(list(purchase["is_cancelled"]), [False, True])
+
+    def test_receipts_by_supplier_code_get_the_supplier_name(self):
+        ws = self._pos_workspace()
+        ws.tables["phieu_nhap"]["manhacungcap"] = ["NCC1", "NCC2"]
+        ws.tables["nha_cung_cap"] = pd.DataFrame({"manhacungcap": ["NCC1", "NCC2"], "tengoi": ["Cty An", "Cty Bình"]})
+        purchase = build_canonical_views(ws, parse_shop_readme(POS_README, "pos")).views["purchase"]
+        self.assertEqual(list(purchase["supplier"]), ["Cty An", "Cty Bình"])
+        self.assertEqual(list(purchase["supplier_code"]), ["NCC1", "NCC2"])
 
     def test_stock_card_gives_stock_on_any_day(self):
         views = build_canonical_views(self._pos_workspace(), parse_shop_readme(POS_README, "pos"))

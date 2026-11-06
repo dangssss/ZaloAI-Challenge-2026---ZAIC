@@ -30,6 +30,8 @@ def main() -> None:
     args = argparse.ArgumentParser(description="Run evaluation pipeline on a data split")
     args.add_argument("--split", default="train", choices=["train", *SPLITS])
     args.add_argument("--limit", type=int, default=None)
+    args.add_argument("--synthetic", type=Path, default=None,
+                      help="score a folder of scripts/synth_questions.py (questions.jsonl, answers.jsonl) instead of the split")
     args.add_argument("--policy", default="router", choices=POLICIES)
     args.add_argument("--model", default=DEFAULT_MODEL, choices=sorted(MODELS))
     args.add_argument("--lora-path", type=Path, default=DEFAULT_LORA,
@@ -48,7 +50,7 @@ def main() -> None:
         options.model, lora_path=None if options.no_lora else options.lora_path, backend=options.backend, vllm_url=options.vllm_url)
     pipeline = build_pipeline(policy=options.policy, model=model, use_micro_canonicalizer=options.micro_llm)
     report, run_dir = run_split(pipeline, options.split, options.limit,
-                                workers=options.workers)
+                                workers=options.workers, synthetic=options.synthetic)
     metrics = report["metrics"]
     print(json.dumps({k: v for k, v in report.items() if k != "metrics"}, ensure_ascii=False))
     print(f"PA {metrics['PA']} correct {metrics['Correct']} wrong {metrics['Incorrect']} abstain {metrics['Abstain']}")
