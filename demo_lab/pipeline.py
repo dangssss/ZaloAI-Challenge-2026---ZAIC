@@ -199,6 +199,16 @@ class Pipeline:
             trace.llm = llm_record(revised)
             with timed(trace, "execute"):
                 return execute_spec(question, revised["spec"], ws, self.engine)
+        if found[0] == "value_not_asked" and isinstance(parsed.get("spec"), dict):
+            bad_val = fold(found[1]).strip()
+            spec = parsed["spec"]
+            new_filters = [f for f in spec.get("filters", []) if fold(str(f.get("value", ""))).strip() != bad_val]
+            new_part_filters = [f for f in spec.get("part_filters", []) if fold(str(f.get("value", ""))).strip() != bad_val]
+            pruned_spec = {**spec, "filters": new_filters, "part_filters": new_part_filters}
+            with timed(trace, "execute"):
+                pruned_pred, pruned_status = execute_spec(question, pruned_spec, ws, self.engine)
+            if pruned_pred.get("type") not in (None, "abstain"):
+                return pruned_pred, f"pruned:{found[1]}"
         return OutputFormatter.format(question["id"], "abstain", None), f"misread:{found[0]}"
 
     def _fallback_ok(self, p0: dict[str, Any], reason: Optional[str], expected_type: Optional[str] = None) -> bool:

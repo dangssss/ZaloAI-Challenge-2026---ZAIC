@@ -78,38 +78,63 @@ def split_toppings(sales: pd.DataFrame) -> pd.DataFrame:
     if not candidates.any():
         return sales
     toppings = known_toppings(sales)
+    if not toppings:
+        return sales
+
+    # Check unique candidate product strings first (typically < 100 strings vs 100k rows!)
+    unique_candidates = sales.loc[candidates, "_product"].dropna().unique()
+    split_map = {}
+    for p in unique_candidates:
+        s = split_cell(str(p), toppings)
+        if s is not None:
+            split_map[p] = s
+    if not split_map:
+        return sales
+
+    # Check which rows actually need splitting
+    needs_split = sales["_product"].isin(split_map)
+    if not needs_split.any():
+        return sales
+
+    split_records = sales.loc[needs_split].to_dict("records")
     rows: list[dict[str, Any]] = []
-    changed = False
-    for index, row in sales.iterrows():
-        split = split_cell(str(row["_product"]), toppings) if candidates.loc[index] else None
+    for row in split_records:
+        prod = row.get("_product")
+        split = split_map.get(prod)
         if split is None:
-            rows.append(row.to_dict())
+            rows.append(row)
             continue
-        changed = True
         main, found = split
-        qty = pd.to_numeric(row.get("_qty"), errors="coerce")
-        qty = 1.0 if pd.isna(qty) else float(qty)
-        amount = pd.to_numeric(row.get("_amount"), errors="coerce")
+        qty = row.get("_qty")
+        try:
+            qty = float(qty) if qty is not None and not pd.isna(qty) else 1.0
+        except (ValueError, TypeError):
+            qty = 1.0
+        amount = row.get("_amount")
+        try:
+            amount_val = float(amount) if amount is not None and not pd.isna(amount) else None
+        except (ValueError, TypeError):
+            amount_val = None
         lines = []
         for name, count in found:
             info = toppings.get(_key(name), {})
             price = info.get("price")
-            lines.append({**row.to_dict(), "_product": name, "_qty": qty * count, "_base_qty": qty * count,
+            lines.append({**row, "_product": name, "_qty": qty * count, "_base_qty": qty * count,
                           "_unit": info.get("unit") or row.get("_unit"), "_cost": None,
-                          "_price": price, "_amount": price * qty * count if price is not None else None})
-        for line in lines:
-            if line["_amount"] is None:  # no usual price: its money stays with the drink
-                line["_amount"] = 0.0
+                          "_price": price, "_amount": price * qty * count if price is not None else 0.0})
         topping_money = sum(line["_amount"] for line in lines)
-        if pd.notna(amount) and topping_money <= float(amount):
-            main_amount = float(amount) - topping_money
-        else:  # the usual prices do not fit this line: the whole amount stays with the drink
+        if amount_val is not None and topping_money <= amount_val:
+            main_amount = amount_val - topping_money
+        else:
             main_amount = amount
             for line in lines:
                 line["_amount"], line["_price"] = 0.0, None
-        main_line = {**row.to_dict(), "_product": main, "_amount": main_amount}
-        if pd.notna(main_amount) and qty:
-            main_line["_price"] = float(main_amount) / qty
+        main_line = {**row, "_product": main, "_amount": main_amount}
+        if main_amount is not None and qty:
+            try:
+                main_line["_price"] = float(main_amount) / qty
+            except (ValueError, TypeError):
+                pass
         rows.append(main_line)
         rows.extend(lines)
-    return pd.DataFrame(rows, columns=sales.columns) if changed else sales
+    return pd.concat([sales.loc[~needs_split], pd.DataFrame(rows, columns=sales.columns)], ignore_index=True)

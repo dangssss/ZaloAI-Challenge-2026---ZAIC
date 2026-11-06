@@ -155,8 +155,9 @@ def phone_answer(question: str, as_of: str, ws: Any, readme: Any, engine: Any) -
             if imei_column is None:
                 return None
             day = sales["_order_date"].astype(str).str[:10]
+            target_kinds = ("may moi",) if not re.search(r"\bcu\b|\bmay cu\b", text) else PHONE_KINDS
             sold = sales[sales["_is_valid_order"].astype(bool) & (day >= period.start) & (day <= period.end)
-                         & sales["_category"].map(lambda c: fold(str(c)).strip()).isin(PHONE_KINDS)]
+                         & sales["_category"].map(lambda c: fold(str(c)).strip()).isin(target_kinds)]
             for cell in sold[imei_column].dropna():
                 sold_imeis.update(IMEI.findall(str(cell).replace(" ", "")))
             seen = set(visits.loc[visits["day"] <= as_of, "imei"])

@@ -60,7 +60,7 @@ _WHOLE_SHOP_UNIT = re.compile(
     rf"(?: (?:vay|z|ha|a|nhi|the|nhe|nha))*\s*[?.]?\s*$")
 _WINDOW_WORDS = frozenset(
     "tuan nay truoc trc thang nam ngay hom qua bua hqua hnay gan nhat vua roi tu den het quy trong cuoi dau "
-    "quan tiem cua hang shop minh nha ca tat tong cong suot toan bo nguyen vay".split())
+    "quan tiem cua hang shop minh nha ca tat tong cong suot toan bo nguyen vay tinh luon thi ke xem cho biet hoi la neu luc".split())
 
 
 def _whole_shop_unit(q: str) -> bool:
@@ -144,7 +144,7 @@ def solve_unit_quantity(question: str, as_of_date: str, ws: Any, engine: Any) ->
         
         converted = _context_unit_total(ws, period, unit_plain)
         if converted is not None:  # §3: items whose base unit is the asked one, larger units converted
-            return "number", quantity(converted), CONFIDENCE, f"§1/§2 tổng số lượng tính theo đơn vị {unit_vn}"
+            return "number", quantity(converted), CONFIDENCE, f"§1 / §2 tổng số lượng tính theo đơn vị {unit_vn}"
 
         extra_filter = ""
         if matched_unit_key == "lon":
@@ -195,7 +195,7 @@ def solve_unit_quantity(question: str, as_of_date: str, ws: Any, engine: Any) ->
         val = ws.duckdb_conn.execute(query).fetchone()[0]
         if val is None or val == 0:
             return None
-        return "number", quantity((val)), CONFIDENCE, f"§1/§2 tổng số lượng tính theo đơn vị {unit_vn}"
+        return "number", quantity((val)), CONFIDENCE, f"§1 / §2 tổng số lượng tính theo đơn vị {unit_vn}"
     except Exception:
         return None
 

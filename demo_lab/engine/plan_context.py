@@ -46,7 +46,7 @@ PAYMENT_WORDS = {
 CHANNEL_WORDS = {
     "tai quay": "store", "tai cua hang": "store", "tai tiem": "store", "tai quan": "store",
     "truc tiep": "store", "offline": "store", "dien thoai": "phone", "goi dien": "phone",
-    "hotline": "phone", "zalo oa": "zalo_oa", "zalo": "zalo_oa", "san tmdt": "san", "tmdt": "san",
+    "hotline": "phone", "zalo oa": "zalo_oa", "zalo": "zalo_oa", "san thuong mai dien tu": "san", "thuong mai dien tu": "san", "san tmdt": "san", "tmdt": "san",
     "thuong mai dien tu": "san",
     "online": "online", "website": "online", "grab": "grab", "shopee": "shopee",
     "facebook": "facebook", "fanpage": "facebook", "instagram": "facebook", "tiktok": "tiktok",

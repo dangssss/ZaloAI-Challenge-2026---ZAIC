@@ -19,8 +19,8 @@ import pandas as pd
 
 from demo_lab.engine.debt import aged_debt, debt_by_customer, debt_value
 from demo_lab.engine.plan_context import (
-    Period, PlanError, build_sales_context, check_coverage, customer_name_key,
-    product_key
+    Period, PlanError, build_sales_context, check_coverage, customer_display,
+    customer_name_key, product_key
 )
 from demo_lab.p0.rounding import half_up
 from demo_lab.question.normalizer import fold
@@ -184,7 +184,11 @@ def solve_debt(question: str, as_of_date: str, ws: Any, temporal_engine: Any) ->
             top = by_cust.sort_values(ascending=False).head(limit_n)
             rows = []
             for c_key, debt_amt in top.items():
-                c_name = name_map.get(str(c_key), str(c_key))
+                c_name = customer_display(context, c_key)
+                if not c_name or c_name == str(c_key):
+                    c_name = name_map.get(str(c_key), str(c_key))
+                c_name = re.sub(r"\s*[-–]\s*\+?\d[\d\s]+$", "", str(c_name))
+                c_name = re.sub(r"\s*\(\s*\+?\d[\d\s]+\s*\)$", "", str(c_name)).strip()
                 rows.append([c_name, half_up(debt_amt)])
 
             table_data = {

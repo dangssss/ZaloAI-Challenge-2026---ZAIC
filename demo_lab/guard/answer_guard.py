@@ -80,6 +80,17 @@ def check(prediction: dict[str, Any], question: str, ws: Any) -> tuple[dict[str,
         else:
             return OutputFormatter.format(qid, "abstain", None), f"type {answer_type} but question asks a list"
     checked_type, checked_value, _, error = DPCVerifier(ws).sanity_check(answer_type, value, 1.0, question)
+    if checked_type == "table" and isinstance(checked_value, dict) and "rows" in checked_value:
+        cleaned_rows = []
+        for row in checked_value["rows"]:
+            cleaned_row = []
+            for cell in row:
+                if isinstance(cell, str):
+                    cell = re.sub(r"\s*[-–]\s*\+?\d[\d\s]+$", "", cell)
+                    cell = re.sub(r"\s*\(\s*\+?\d[\d\s]+\s*\)$", "", cell).strip()
+                cleaned_row.append(cell)
+            cleaned_rows.append(cleaned_row)
+        checked_value["rows"] = cleaned_rows
     if checked_type == "abstain":
         return OutputFormatter.format(qid, "abstain", None), f"sanity: {error}"
     return OutputFormatter.format(qid, checked_type, checked_value, prediction.get("reason")), "ok"

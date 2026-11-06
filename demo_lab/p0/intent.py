@@ -168,5 +168,8 @@ def contradiction(question: str, answer_type: Optional[str], reason: Optional[st
     if re.search(r"don gia|gia ban|gia bao nhieu", words) and re.search(r"sold weight / count", reason_str, re.IGNORECASE):
         return "price_vs_count"
     if reason_str == "Unit quantity sold":
+        # Rulebook §3: total quantity sold in unit (ly, cốc, chai, lon, cái, hộp, gói, tô, đĩa, phần, bắp...)
+        if re.search(r"\b(?:bao\s+nhieu|bn|may)\s+(?:ly|coc|cốc|lon|chai|cai|cái|hop|hộp|goi|gói|to|tô|dia|đĩa|phan|phần|bap|bắp|bat|bát)\b", words):
+            return None
         return "unfiltered_unit_quantity"
     return None

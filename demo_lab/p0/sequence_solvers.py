@@ -59,6 +59,9 @@ CHANNEL_KEYWORDS = {
     "shopee": "shopee",
     "lazada": "lazada",
     "tiki": "tiki",
+    "san thuong mai dien tu": "marketplace",
+    "thuong mai dien tu": "marketplace",
+    "san tmdt": "marketplace",
     "tmdt": "marketplace",
     "san": "marketplace",
     "online": "online",
@@ -247,7 +250,8 @@ def solve_dual(question: str, as_of_date: str, ws: Any, engine: Any) -> Optional
     """Solve dual payment method or dual channel revenue comparison questions."""
     q = _q(question)
     has_dual_keywords = re.search(r"doanh thu .* va doanh thu|dthu .* va dthu|moi loai (bao nhieu|bn|bnhiu|nhiu)|"
-                                  r"lan luot (la bao nhieu|bao nhieu|bn)|tra loi hai so|hai so", q)
+                                  r"lan luot (la bao nhieu|bao nhieu|bn)|tra loi hai so|hai so|" \
+                                  r"(?:tung|moi)\s+(?:ben|kenh|hinh thuc|nguon)\s+(?:doanh thu|dthu|la)?\s*(?:bao nhieu|bn|bnhiu|nhiu)", q)
     if not has_dual_keywords:
         return None
 
