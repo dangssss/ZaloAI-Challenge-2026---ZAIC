@@ -20,10 +20,13 @@ demo_lab/
 ├── paths.py             đường dẫn repo, train/, resources/, thư mục kết quả
 ├── ingest/              A–B  đọc file shop, README của BTC, hồ sơ shop, view nghiệp vụ trên DuckDB
 ├── question/            1    chuẩn hoá câu (teencode, thiếu dấu), gắn tên hàng / khách
-├── guard/               3,6,7 schema guard, router, verifier
+├── guard/               3,6,7 schema guard, router, verifier; spec_check: spec trái chữ của câu hỏi
+│                             (hỏi số ly mà tính tiền, nói "nhóm X" mà không lọc nhóm, lọc giá trị câu không nói)
+│                             thì hỏi lại mô hình một lần, vẫn trái thì bỏ trống
 ├── p0/                  4a   solver P0 (app/planner.py + view solver của lab)
 ├── llm/                 4b   nạp mô hình, prompt, QuerySpec, chọn luật rulebook liên quan
-├── engine/              5    QuerySpec → SQL DuckDB; đường rulebook (Pandas); nợ, tồn, lô; đối chiếu DPC
+├── engine/              5    QuerySpec → SQL DuckDB; đường rulebook (Pandas); nợ, tồn, lô; đối chiếu DPC;
+│                             luật đọc từ câu cho sổ riêng (trả góp, sửa xe, điện thoại, sổ giao hàng, sổ hạn nợ)
 ├── evaluation/          chia split theo shop, chạy một split, chấm điểm, so cách điều hướng, so sánh mô hình
 ├── scripts/             lệnh dòng lệnh (mỗi file chỉ gọi hàm ở trên)
 ├── tests/               unit test
@@ -89,6 +92,16 @@ Khi luật đọc README / tên cột / giá trị không tìm ra kênh bán, h�
 | Chấm trên shop giữ lại (server đang chạy) | `.venv/Scripts/python.exe demo_lab/scripts/column_roles.py eval --model columns` (`--model base`: mốc so sánh) |
 
 `vllm_wsl.sh serve` phục vụ adapter này tên `columns` cạnh `datamate` khi có `demo_lab/checkpoints/columns-latest`. Train trên 18 shop train, chấm trên 12 shop validation + internal_test (2026-11-04): mô hình gốc few-shot 91,8%, adapter 99,7% (865 cột); robustness `undescribed` trên 12 shop giữ lại: 5/12 không đổi khi tắt, 12/12 khi bật; `reworded` (tên cột "Cột k", mô tả README viết bằng lời luật không đọc) trên 7 shop giữ lại có cột như vậy: 0/7 khi tắt, 7/7 khi bật.
+
+## Bộ câu hỏi tổng hợp theo rulebook
+
+Câu hỏi train chỉ phủ một số dạng; rulebook còn định nghĩa những dạng shop khác hay hỏi ("bán được bao nhiêu lon" §3, giờ cao điểm, tháng nào cao nhất trong 3 tháng, doanh thu từng tháng, có tăng liên tục không, từ đầu năm tới chừ, mấy đơn tiền hàng từ X trở lên, mấy ngày đạt X, mặt hàng ế, mặt hàng có trong ít nhất N đơn, so cùng kỳ, Tết, khách / mặt hàng xếp hạng, số lượng quy về đơn vị cơ bản, "tháng ba"...). `scripts/synth_questions.py` sinh các câu này trên shop train, đáp án tính từ sales context theo định nghĩa rulebook (câu có đáp án hoà bị bỏ), nhiều mẫu câu, tháng / tiền viết nhiều kiểu, một phần không dấu hoặc viết tắt. Câu được chia theo shop như labeled split: phần `train` để huấn luyện, phần `validation` / `internal_test` để đo khả năng gặp dạng câu lạ trên shop lạ. Đầu ra ở `.cache/datamate_lab/synth/<split>/` (questions, answers, families), không commit.
+
+| Lệnh | |
+|---|---|
+| Sinh (2 câu mỗi dạng mỗi shop) | `.venv/Scripts/python.exe demo_lab/scripts/synth_questions.py --per-family 2` |
+| Chấm P0 theo dạng câu | `.venv/Scripts/python.exe demo_lab/scripts/synth_questions.py --eval-p0 validation` |
+| Chấm cả pipeline (server đang chạy) | `.venv/Scripts/python.exe demo_lab/scripts/run_pipeline.py --split validation --synthetic .cache/datamate_lab/synth/validation --policy router --backend vllm_api --vllm-url http://localhost:8000/v1` (report có `status_by_family`) |
 
 ## Log hệ thống
 

@@ -165,6 +165,16 @@ class QuerySpecTests(unittest.TestCase):
         spec.filters[0].op = "contains"
         self.assertIsNone(to_legacy_plan(spec))
 
+    def test_a_part_outside_a_share_narrows_the_rows(self):
+        spec, _ = parse_spec({"answer_type": "string", "operation": "argmax", "measure": {"metric": "revenue"},
+                              "group_by": "product", "periods": [{"text": "tháng 3/2026"}],
+                              "part_filters": [{"column": "shift", "value": "chiều"}]}, self.TABLES)
+        self.assertEqual([(f.column, f.value) for f in spec.filters], [("shift", "chiều")])
+        self.assertEqual(spec.part_filters, [])
+        share, _ = parse_spec({"answer_type": "percent", "operation": "share", "measure": {"metric": "revenue"},
+                               "part_filters": [{"column": "shift", "value": "chiều"}]}, self.TABLES)
+        self.assertEqual(len(share.part_filters), 1)
+
 
 class SqlPathTests(unittest.TestCase):
     def test_count_distinct_over_two_columns_in_a_month(self):

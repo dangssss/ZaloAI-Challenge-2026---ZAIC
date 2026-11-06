@@ -10,6 +10,7 @@ least MIN_DISAGREEMENTS such questions; everywhere else the LLM's answer stands.
 from __future__ import annotations
 
 import json
+import re
 from collections import defaultdict
 from pathlib import Path
 from typing import Any, Iterable, Optional
@@ -23,11 +24,32 @@ MIN_DISAGREEMENTS = 5
 NO_ANSWER = (None, "abstain")
 
 
+# a phone number written after a customer's name: "Chung Loan Hiếu (0907228085)", "Tống Giang Ngọc - 0930 873 461"
+PHONE = re.compile(r"\s*[-–(]?\s*(?:\+?84|0)\d(?:[ .]?\d){7,10}\s*\)?")
+
+
+def _without_phones(answer: Any) -> Any:
+    if isinstance(answer, str):
+        return PHONE.sub("", answer).strip()
+    if isinstance(answer, list):
+        return [_without_phones(item) for item in answer]
+    if isinstance(answer, dict):
+        return {**answer, "rows": _without_phones(answer.get("rows") or [])}
+    return answer
+
+
 def disagree(p0: dict[str, Any], llm: dict[str, Any]) -> bool:
-    """Both branches answered, and P0's answer would not be scored right against the LLM's."""
+    """Both branches answered, and P0's answer would not be scored right against the LLM's.
+
+    Names that differ only by the phone number written after them are the same answer
+    (§9: a customer's name copied with its phone is accepted too).
+    """
     if p0.get("type") in NO_ANSWER or llm.get("type") in NO_ANSWER:
         return False
-    return score_answer(p0, {"type": llm.get("type"), "answer": llm.get("answer")})[1] != "correct"
+    if score_answer(p0, {"type": llm.get("type"), "answer": llm.get("answer")})[1] == "correct":
+        return False
+    plain = {**p0, "answer": _without_phones(p0.get("answer"))}
+    return score_answer(plain, {"type": llm.get("type"), "answer": _without_phones(llm.get("answer"))})[1] != "correct"
 
 
 class Arbiter:

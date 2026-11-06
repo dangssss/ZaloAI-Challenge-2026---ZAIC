@@ -46,6 +46,8 @@ DESCRIBED = {
     "line_amount": r"^thành tiền",
     "order_goods": r"^tiền hàng của đơn|^tổng tiền hàng của (?:cả )?đơn",
     "customer_name": r"^tên khách|^họ tên khách|^tên người mua",
+    "base_qty": r"^số lượng.*(?:đổi|quy) ra đơn vị cơ bản|^số lượng (?:tính )?theo đơn vị cơ bản",
+    "line_qty": r"^số lượng$",
 }
 NOTES_NAMES = r"^ghi_chu|^note|^luu_y|^ghichu"
 MIN_SHARE = 0.8
@@ -56,8 +58,10 @@ def repair(sales: pd.DataFrame, readme: Any = None,
     """(sales lines, fee lines or None); `tables` are the shop's other tables (an order list)."""
     described = _described(readme, sales)
     sales, fees = _split_fees(sales)
+    sales = _drop_note_rows(sales)
     _order_ids(sales, described)
     _amounts(sales, described)
+    _base_quantities(sales, described)
     _error_cells(sales)
     _statuses(sales, described, readme, tables or {})
     _customers(sales, described)
@@ -78,6 +82,20 @@ def _described(readme: Any, sales: pd.DataFrame) -> dict[str, list[str]]:
                 if re.search(pattern, description.strip().lower()) and column not in found[key]:
                     found[key].append(column)
     return found
+
+
+NOTE_ROW = re.compile(r"^\s*(?:ghi chú|lưu ý|chú thích|chú ý|note)\s*:", re.IGNORECASE)
+
+
+def _drop_note_rows(sales: pd.DataFrame) -> pd.DataFrame:
+    """A sheet's footnote ("Ghi chú: tiền tính bằng đồng") is no sale: it names no item, yet it
+    took the order id, day and status of the row above and would count as a customer."""
+    if "_product" not in sales:
+        return sales
+    text = sales[[c for c in sales.columns if not str(c).startswith("_") and pd.api.types.is_string_dtype(sales[c].dtype)]]
+    labelled = text.apply(lambda column: column.map(lambda v: isinstance(v, str) and bool(NOTE_ROW.match(v)))).any(axis=1)
+    note = labelled & _blank(sales["_product"])
+    return sales[~note].copy() if note.any() else sales
 
 
 def _blank(series: pd.Series) -> pd.Series:
@@ -160,6 +178,28 @@ def _amounts(sales: pd.DataFrame, described: dict[str, list[str]]) -> None:
             best, score = values, candidate
     if best is not None:
         sales["_amount"] = best.fillna(0.0)
+
+
+def _base_quantities(sales: pd.DataFrame, described: dict[str, list[str]]) -> None:
+    """The README's "số lượng đã đổi ra đơn vị cơ bản" column is the line's base quantity
+    (a "thùng" of 24 cans is 24), its "số lượng" column the quantity in the line's unit.
+    Loading may have taken the line's quantity as the base one, or the base one as the line's."""
+    base = next((values for values in (_money(sales[c]) for c in described["base_qty"])
+                 if values.notna().mean() >= MIN_SHARE), None)
+    if base is None:
+        return
+    if "_qty" in sales and (pd.to_numeric(sales["_qty"], errors="coerce") == base).mean() >= MIN_SHARE:
+        own = next((values for values in (sales[c].map(_leading_number) for c in described["line_qty"])
+                    if values.notna().mean() >= MIN_SHARE), None)
+        if own is not None and (own != base).any():
+            sales["_qty"] = own.where(own.notna(), sales["_qty"])
+    sales["_base_qty"] = base.where(base.notna(), sales.get("_base_qty", base))
+
+
+def _leading_number(value: Any) -> float:
+    """2 from "2", "2 lon", "2.0"."""
+    found = re.match(r"\s*(\d+(?:[.,]\d+)?)", str(value)) if pd.notna(value) else None
+    return float(found.group(1).replace(",", ".")) if found else float("nan")
 
 
 def _customers(sales: pd.DataFrame, described: dict[str, list[str]]) -> None:

@@ -66,12 +66,14 @@ def family(question: str) -> Optional[str]:
     q = _q(question)
     words = set(q.split())
     # Clock questions first: they are the only ones a "giờ"/"ngày" word makes ambiguous.
-    if re.search(r"gio cao diem|cao diem nhat|gio nao dong nhat|gio nao nhieu don", q):
+    if re.search(r"gio cao diem|cao diem nhat|gio nao dong nhat|gio nao nhieu don|khung gio nao (?:dong|nhieu)|"
+                 r"(?:khach|don) dong nhat vao may gio|may gio (?:dong|nhieu) (?:khach|don)", q):
         return "peak_hour"
-    if re.search(r"ngay (nao )?(dat khach|nhieu don nhat|dong nhat)|ngay dat khach nhat", q):
+    if re.search(r"ngay (nao )?(dat khach|nhieu don nhat|dong nhat)|ngay dat khach nhat", q) or             (re.search(r"\bngay nao\b.*\bnhieu don nhat\b", q) and "khach" not in words):
         return "busiest_day"
     if re.search(r"(?:nha cung cap|ncc).*(?:nhap nhieu tien|nhap hang nhieu tien|nhieu tien nhat|tien nhap.*cao nhat|gia tri nhap.*cao nhat|tong tien.*lon nhat|tong tien.*cao nhat)", q) or \
-       re.search(r"(?:tien nhap|nhap nhieu tien).*tu (?:nha cung cap|ncc)", q):
+       re.search(r"(?:tien nhap|nhap nhieu tien).*tu (?:nha cung cap|ncc)", q) or \
+       re.search(r"\bnhap tien hang\b.*\b(?:nha cung cap|ncc) nao\b.*\b(?:lon|cao|nhieu) nhat\b", q):
         return "top_supplier_amount"
     if re.search(r"nha cung cap chinh|ncc chinh", q):
         return "main_supplier"
@@ -96,16 +98,17 @@ def family(question: str) -> Optional[str]:
     # thu (§1)".  That is total revenue, NOT the average order value — the AOV
     # ranking belongs to "khách sộp nhất" alone and only among customers with >= 3
     # orders.  Conflating the two picks a big single order over a year of buying.
-    if re.search(r"khach (nao )?(mua|dat) (nhieu|nhiu) (don|hoa don|bill)( hang)? nhat|"
-                 r"khach (nao )?(co )?(nhieu|nhiu) (don|bill)( hang)? nhat|"
-                 r"(nhieu|nhiu) don( hang)? nhat.*khach|khach.*(nhieu|nhiu) don( hang)? nhat", q):
+    # "ai mua nhiều đơn nhất" asks the customer without the word "khách"; "nhiềuđơn" typed glued
+    if re.search(r"(?:khach|\bai)( la khach)? (nao )?(mua|dat) (nhieu|nhiu) ?(don|hoa don|bill)( hang)? nhat|"
+                 r"khach (nao )?(co )?(nhieu|nhiu) ?(don|bill)( hang)? nhat|"
+                 r"(nhieu|nhiu) ?don( hang)? nhat.*khach|khach.*(nhieu|nhiu) ?don( hang)? nhat", q):
         return "most_orders_customer"
     if re.search(r"khach sop nhat|khach nao sop|ong lon nhat", q):
         return "richest_customer"
     if re.search(r"khach mua nhieu tien nhat|khach mua nhieu nhat|khach nao mua nhieu tien|"
                  r"khach chi nhieu nhat|khach nao chi nhieu", q):
         return "top_spender"
-    if re.search(r"khach (trung thanh|quen) nhat|trung thanh nhat", q):
+    if re.search(r"khach (trung thanh|quen) nhat|trung thanh nhat|khach (nao )?(ghe )?mua nhieu ngay nhat|nhieu ngay (co )?mua nhat", q):
         return "loyal_customer"
     if re.search(r"doi y nhat|huy nhieu nhat|nhieu don huy nhat", q) and "khach" in words:
         return "fickle_customer"
@@ -113,8 +116,13 @@ def family(question: str) -> Optional[str]:
         return "hardworking_staff"
     if re.search(r"(nhan vien|tho|nguoi ban) (nao )?(ban (gioi|nhieu tien)|doanh thu cao)", q) or re.search(r"ban gioi nhat", q):
         return "best_staff"
-    if re.search(r"(hang|mon|san pham|mat hang) nao (duoc )?(khach )?(ua chuong|yeu thich)", q) or "ua chuong nhat" in q:
+    if re.search(r"(hang|mon|san pham|mat hang) nao (duoc )?(khach )?(ua chuong|yeu thich)", q) or "ua chuong nhat" in q or             re.search(r"(?:co mat|nam|xuat hien) trong nhieu don nhat", q):
         return "favourite_product"
+    # the whole shop's item earning the most (a named group is solve_group_top_revenue's)
+    if not re.search(r"\bkhach\b|\bnhom\b|\bnhan vien\b|\btho\b", q) and re.search(
+            r"(?:mon|mat hang|san pham|hang|sp) nao (?:co |dem lai |mang ve |thu ve |ban duoc )?(?:doanh thu (?:cao|lon|nhieu) nhat|"
+            r"(?:nhieu|nhiu) tien nhat)", q):
+        return "top_revenue_product"
     if re.search(r"(ban chay nhat|ban duoc nhieu nhat|hot nhat|ban nhieu nhat|chay nhat|khung nhat|top 1|so 1)", q):
         return "best_seller"
     if re.search(r"(loi nhat|loi nhuan nhat|lai gop nhieu nhat|lai gop cao nhat|lai gop.*cao nhat|loi nhuan gop lon nhat|loi nhuan gop cao nhat|sp nao lai|cai nao lai|hang nao.*lai gop)", q):
@@ -212,8 +220,9 @@ def answer(kind: str, question: str, period, context: SalesContext) -> Result:
             from demo_lab.question.normalizer import fold
             stock_prods = {re.sub(r"\s+", " ", re.sub(r"[^\w\s]", " ", fold(str(p)))).strip()
                            for p in stock_raw if str(p).strip()}
-        else:
-            stock_prods = set(context.lines["product_key"].unique())
+        else:  # the items the sales name (§3): a service fee ("Phí phục vụ") is not an item
+            goods = context.lines[~context.lines["is_service_fee"] & (context.lines["product"].astype(str).str.strip() != "")]
+            stock_prods = set(goods["product_key"].unique())
         sold_prods = set(in_period[in_period["order_valid"] & ~in_period["is_service_fee"]]["product_key"].unique())
         unsold = len(stock_prods - sold_prods)
         return "number", unsold, CONFIDENCE, "§2 số mặt hàng ế không ai mua trong kỳ"
@@ -287,10 +296,15 @@ def answer(kind: str, question: str, period, context: SalesContext) -> Result:
         return "string", customer_display(context, _by_code(context, counts)[0]), CONFIDENCE, \
             "§3 khách hay đổi ý nhất: nhiều đơn huỷ nhất"
 
-    if kind in ("favourite_product", "best_seller", "most_profitable"):
+    if kind in ("favourite_product", "best_seller", "most_profitable", "top_revenue_product"):
         goods = in_period[in_period["order_valid"] & ~in_period["is_service_fee"] & (in_period["product"] != "")]
         if goods.empty:
             raise PlanError("no_products")
+
+    if kind == "top_revenue_product":
+        money = goods.groupby("product_key")["amount"].sum()
+        best = sorted(money.index, key=lambda key: (-money[key], str(context.product_codes.get(key, key))))[0]
+        return "string", context.product_names.get(best, best), CONFIDENCE, "§3 mặt hàng doanh thu cao nhất"
 
     if kind == "favourite_product":
         # §3: the item that appears in the most orders — not the largest quantity.
@@ -334,6 +348,51 @@ def answer(kind: str, question: str, period, context: SalesContext) -> Result:
         return "string", str(best), CONFIDENCE, "§3 bán giỏi nhất: doanh thu cao nhất"
 
     raise PlanError(f"family_{kind}_unsupported")
+
+
+# "nhóm gia vị, mặt hàng nào có doanh thu cao nhất": one item named, ranked by §1 revenue
+TOP_REVENUE_ITEM = re.compile(
+    r"\b(?:mat hang|san pham|mon|hang|sp) nao\b.*\b(?:nhieu tien nhat|(?:doanh thu|dthu) (?:cao|lon|nhieu) nhat)\b|"
+    r"\b(?:nhieu tien nhat|(?:doanh thu|dthu) (?:cao|lon|nhieu) nhat)\b.*\b(?:mat hang|san pham|mon) nao\b")
+GROUP_WORD = re.compile(r"\b(?:nhom|danh muc|loai hang|nganh hang|phan nhom)\b")
+
+
+def solve_group_top_revenue(question: str, as_of_date: str, ws: Any, engine: Any) -> Optional[Result]:
+    """The item of one product group with the highest §1 revenue in the period, or None.
+
+    Only when the question names a group the shop's lines carry; without a group, or for
+    several items ("top 3"), the other paths answer.
+    """
+    q = _q(question)
+    if not (TOP_REVENUE_ITEM.search(q) and GROUP_WORD.search(q)) or re.search(r"\bkhach\b", q) \
+            or _limit(TOP_K_PRODUCTS.search(q)):
+        return None
+    try:
+        context = build_sales_context(ws)
+        lines = context.lines
+        groups = {fold(str(g)).strip(): g for g in lines["category"].dropna().astype(str).unique() if str(g).strip()}
+        named = [g for g in sorted(groups, key=len, reverse=True) if re.search(rf"\b{re.escape(g)}\b", q)]
+        if not named:
+            return None
+        period = resolve_period(engine, question, as_of_date)
+        if period.start <= "1970-01-01":
+            return None
+        check_coverage(context, period)
+        in_period = lines[(lines["day"] >= period.start) & (lines["day"] <= period.end)]
+        goods = in_period[in_period["order_valid"] & ~in_period["is_service_fee"] & (in_period["product"] != "")
+                          & (in_period["category"].astype(str) == groups[named[0]])]
+        if goods.empty:
+            return None
+        revenue = goods.groupby("product_key")["amount"].sum()
+        best = sorted(revenue.index, key=lambda key: (-revenue[key], str(context.product_codes.get(key, key))))[0]
+        return "string", context.product_names.get(best, best), CONFIDENCE, \
+            f"§1/§3 mặt hàng doanh thu cao nhất nhóm {groups[named[0]]}"
+    except PlanError as error:
+        if error.reason == "outside_data":
+            return ("unanswerable", None, 0.80, "§7 câu hỏi không trả lời được từ dữ liệu shop")
+        return None
+    except Exception:
+        return None
 
 
 def solve(question: str, as_of_date: str, ws: Any, engine: Any) -> Optional[Result]:

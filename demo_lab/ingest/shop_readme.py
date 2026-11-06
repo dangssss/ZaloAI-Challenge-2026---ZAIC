@@ -68,6 +68,7 @@ _COLUMN = re.compile(r"^- \*\*(.+?)\*\*: (.+)$")
 _FILE = re.compile(r"^- `(.+?)`")
 _TOPIC = re.compile(r"^- \*\*(.+?)\*\*: ?(.*)$")
 _INLINE_UNIT = re.compile(r"^\s+- (.+): 1 (.+?) = ([\d.,]+) (.+?)\s*$")
+_LISTED_UNIT = re.compile(r"(?P<items>[^;:]+?) bán theo (?P<big>[\wÀ-ỹ]+),\s*1 (?P=big) = (?P<n>[\d.,]+) (?P<base>[\wÀ-ỹ]+)")
 _UNIT_SOURCE = re.compile(r"hệ số quy đổi ở (?:bảng |sheet )?`(.+?)`")
 _CONVENTION_COLUMN = re.compile(r"(?:\*\*(.+?)\*\*|`([\w.]+)`) là ([^;.]+)")
 
@@ -126,6 +127,12 @@ def parse_shop_readme(text: str, shop_id: str = "") -> ShopReadme:
                 topic = topic_line.group(1).strip()
                 body = topic_line.group(2).strip()
                 readme.conventions[topic] = body
+                for listed in _LISTED_UNIT.finditer(body):
+                    # "A, B, C bán theo bó, 1 bó = 10 cây": every listed item has that conversion
+                    for product in re.split(r",\s*|\s+và\s+", listed.group("items")):
+                        if product.strip():
+                            readme.inline_units.append(InlineUnit(product=product.strip(), large_unit=listed.group("big").strip(),
+                                                                  factor=_number(listed.group("n")), base_unit=listed.group("base").strip()))
                 source = _UNIT_SOURCE.search(body)
                 if source:
                     readme.unit_source = source.group(1)

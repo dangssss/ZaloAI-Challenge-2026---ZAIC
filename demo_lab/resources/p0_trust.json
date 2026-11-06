@@ -1,78 +1,50 @@
 {
- "prior": 0.9591100420926038,
+ "prior": 0.994413407821229,
  "min_support": 5,
  "signatures": {
   "boolean:# # xu huong doanh thu": [
-   10,
-   10
+   46,
+   46
   ],
   "boolean:planner b# tang truong thay doi": [
    10,
    10
   ],
-  "date:lo dau gio xanh con o": [
-   1,
-   1
+  "date:# # thang co doanh thu": [
+   38,
+   38
   ],
-  "date:lo gan het han nhat con": [
-   3,
-   2
-  ],
-  "date:lo siro an ngon ich nhi": [
-   1,
-   1
+  "date:# ngay dat khach nhat": [
+   13,
+   13
   ],
   "date:planner unlabelled branch": [
-   82,
-   82
+   98,
+   98
   ],
   "list:# # doanh thu cac thang": [
-   11,
-   11
+   44,
+   43
   ],
   "list:# top # ban chay nhat": [
-   29,
-   29
+   38,
+   37
   ],
   "list:# top # khach mua nhieu": [
-   12,
-   12
-  ],
-  "list:danh sach hang het han tu": [
-   1,
-   1
-  ],
-  "list:dual payment method revenue comparison": [
-   2,
-   1
+   40,
+   40
   ],
   "list:no them va tra duoc cua": [
    8,
    8
   ],
-  "list:no them va tra no cua": [
-   3,
-   2
-  ],
   "list:planner d# customer ranking": [
    20,
    20
   ],
-  "list:planner d# multi channel or multi": [
-   4,
-   2
-  ],
   "list:planner d# product ranking": [
    13,
    4
-  ],
-  "list:planner d# three consecutive months revenue": [
-   3,
-   3
-  ],
-  "list:tuoi no khach den het ngay": [
-   3,
-   3
   ],
   "list:view": [
    6,
@@ -91,8 +63,8 @@
    13
   ],
   "number:# # doanh thu san pham": [
-   47,
-   47
+   61,
+   61
   ],
   "number:# # doanh thu thuoc ke": [
    4,
@@ -103,40 +75,48 @@
    31
   ],
   "number:# # gia tri trung binh": [
-   87,
-   87
+   124,
+   124
   ],
   "number:# # so don co doanh": [
-   2,
-   2
+   37,
+   37
   ],
   "number:# # so luong don hang": [
-   105,
-   105
+   128,
+   128
   ],
   "number:# # so luong don huy": [
-   62,
-   62
+   96,
+   92
   ],
   "number:# # so luong san pham": [
-   54,
-   54
+   88,
+   88
   ],
   "number:# # so ngay dat doanh": [
-   8,
-   8
+   45,
+   45
   ],
   "number:# # so san pham co": [
-   2,
-   2
+   40,
+   40
+  ],
+  "number:# # tong so luong tinh": [
+   40,
+   40
+  ],
+  "number:# gio cao diem": [
+   16,
+   16
   ],
   "number:# so khach mua it nhat": [
-   4,
-   4
+   26,
+   26
   ],
   "number:# so mat hang e khong": [
-   4,
-   4
+   13,
+   13
   ],
   "number:day count with rev": [
    10,
@@ -146,49 +126,9 @@
    9,
    9
   ],
-  "number:doanh thu hoat chat cetirizin": [
-   3,
-   3
-  ],
-  "number:doanh thu hoat chat ibuprofen": [
-   4,
-   4
-  ],
-  "number:doanh thu hoat chat loratadin": [
-   3,
-   3
-  ],
-  "number:doanh thu hoat chat natri clorid": [
-   2,
-   2
-  ],
-  "number:doanh thu hoat chat paracetamol": [
-   2,
-   2
-  ],
-  "number:doanh thu hoat chat paracetamol phenylephrin": [
-   3,
-   3
-  ],
-  "number:doanh thu hoat chat povidon iod": [
-   2,
-   2
-  ],
-  "number:doanh thu hoat chat vitamin c": [
-   3,
-   3
-  ],
-  "number:doanh thu nhom si #": [
-   2,
-   1
-  ],
   "number:doanh thu thuoc ke don": [
    6,
    6
-  ],
-  "number:lai gop toan tiem #": [
-   3,
-   0
   ],
   "number:no cac don qua # ngay": [
    5,
@@ -198,37 +138,29 @@
    7,
    7
   ],
-  "number:planner e# average order revenue": [
-   2,
-   2
-  ],
   "number:planner e# cancelled orders count": [
    31,
    31
   ],
-  "number:planner e# customer order threshold count": [
-   1,
-   0
+  "number:planner e# items present in": [
+   8,
+   7
   ],
   "number:planner e# order count": [
    36,
    36
   ],
   "number:planner e# product unit price": [
-   37,
-   37
+   7,
+   7
   ],
   "number:planner e# specific product category revenue": [
-   129,
-   127
-  ],
-  "number:planner e# staff sales orders": [
-   1,
-   1
+   41,
+   41
   ],
   "number:planner e# total revenue": [
-   349,
-   327
+   334,
+   334
   ],
   "number:planner e# unsold products count list": [
    9,
@@ -251,28 +183,16 @@
    23
   ],
   "number:planner e#h orders with revenue": [
-   3,
-   3
+   9,
+   9
   ],
-  "number:purchase ledger sonhaphang thanh tien": [
-   2,
-   0
-  ],
-  "number:purchase ledger sotay nhaphang thanh tien": [
-   1,
-   0
+  "number:so khach con cong no den": [
+   4,
+   4
   ],
   "number:so khach con no den het": [
    13,
    13
-  ],
-  "number:so khach mua": [
-   3,
-   0
-  ],
-  "number:so mat hang co lo het": [
-   2,
-   1
   ],
   "number:staff revenue": [
    9,
@@ -282,81 +202,21 @@
    20,
    20
   ],
-  "number:tien thu no trong thang #": [
-   1,
-   1
+  "number:tien tra bot no ky #": [
+   13,
+   13
+  ],
+  "number:tong cong no con lai den": [
+   2,
+   2
   ],
   "number:tong so no khach con thieu": [
    6,
    6
   ],
-  "number:unit quantity sold": [
-   4,
-   0
-  ],
-  "number:unit quantity sold for bia tiger": [
-   1,
-   1
-  ],
-  "number:unit quantity sold for ca phe": [
-   2,
-   2
-  ],
-  "number:unit quantity sold for cappuccino": [
-   1,
-   1
-  ],
-  "number:unit quantity sold for cold brew": [
-   1,
-   1
-  ],
-  "number:unit quantity sold for keo cha": [
-   1,
-   1
-  ],
-  "number:unit quantity sold for keo dan": [
-   1,
-   1
-  ],
-  "number:unit quantity sold for nuoc ep": [
-   1,
-   1
-  ],
-  "number:unit quantity sold for nurofen for": [
-   2,
-   2
-  ],
-  "number:unit quantity sold for otrivin #": [
-   1,
-   1
-  ],
-  "number:unit quantity sold for pharmaton essential": [
-   1,
-   1
-  ],
-  "number:unit quantity sold for sinh to": [
-   2,
-   2
-  ],
-  "number:unit quantity sold for siro ho": [
-   2,
-   2
-  ],
-  "number:unit quantity sold for siro tiffy": [
-   1,
-   1
-  ],
-  "number:unit quantity sold for tra dao": [
-   1,
-   1
-  ],
-  "number:unit quantity sold for tra sua": [
-   3,
-   3
-  ],
   "number:view": [
-   96,
-   96
+   97,
+   97
   ],
   "percent:# # chenh lech doanh thu": [
    11,
@@ -376,53 +236,49 @@
   ],
   "percent:# so luong don vi co": [
    38,
-   37
+   38
   ],
   "percent:# thay doi revenue # so": [
-   103,
-   103
+   189,
+   189
   ],
   "percent:# ti le khach mua": [
-   6,
-   6
+   21,
+   21
   ],
   "percent:# ti trong category": [
    47,
    47
   ],
   "percent:# ti trong channel": [
-   7,
-   7
+   8,
+   8
   ],
   "percent:# ti trong customer group": [
    11,
    11
   ],
-  "percent:# ti trong payment": [
-   1,
-   1
-  ],
-  "percent:channel share": [
-   1,
-   0
-  ],
-  "percent:planner b# customer loyalty percent": [
-   1,
-   1
-  ],
   "string:# ban chay nhat": [
-   17,
-   17
-  ],
-  "string:# ban gioi nhat": [
-   3,
-   3
+   25,
+   25
   ],
   "string:# hang loi nhat": [
    3,
    3
   ],
+  "string:# khach mua nhieu don nhat": [
+   10,
+   10
+  ],
   "string:# khach mua nhieu tien nhat": [
+   10,
+   10
+  ],
+  "string:# mat hang doanh thu cao": [
+   13,
+   13
+  ],
+  "string:# mat hang ua chuong nhat": [
    8,
    8
   ],
@@ -431,48 +287,24 @@
    1
   ],
   "string:planner d# customer ranking": [
-   14,
-   9
+   17,
+   17
   ],
   "string:planner d# product ranking": [
    5,
    1
   ],
-  "string:planner d# supplier ranking": [
-   2,
-   2
-  ],
-  "string:purchase ledger danhsachnhaphang can tra ncc": [
-   2,
-   2
-  ],
-  "string:purchase ledger sonhaphang thanh tien": [
-   1,
-   1
-  ],
-  "string:top seller": [
-   4,
-   4
-  ],
   "table:# bang top khach no": [
    8,
    8
   ],
-  "unanswerable:du lieu doanh nghiep khong co": [
-   1,
-   1
+  "table:top # khach no nhieu nhat": [
+   10,
+   10
   ],
   "unanswerable:du lieu khong co thong tin": [
    7,
    7
-  ],
-  "unanswerable:shop khong ghi tien nhap hang": [
-   2,
-   2
-  ],
-  "unanswerable:shop khong ghi ton kho": [
-   3,
-   3
   ]
  }
 }

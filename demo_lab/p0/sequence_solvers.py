@@ -70,7 +70,7 @@ def _q(text: str) -> str:
     return re.sub(r"\s+", " ", fold(text))
 
 
-def _extract_months(q_raw: str, as_of_date: str) -> list[tuple[str, str, str]]:
+def asked_months(q_raw: str, as_of_date: str) -> list[tuple[str, str, str]]:
     """Extract list of (YYYY-MM, start_date, end_date) in chronological order."""
     q = _q(q_raw).replace("->", " den ").replace("→", " den ")
     
@@ -98,7 +98,51 @@ def _extract_months(q_raw: str, as_of_date: str) -> list[tuple[str, str, str]]:
         if len(res) >= 2:
             return res
 
-    # 2. Sequential list of explicit months from lead query part
+    # 1b. Months listed with the year once, at the end: "tháng 2, tháng 3, tháng 4/2026", "tháng 2, 3 và 4/2026"
+    listed = re.search(r"\bthang ((?:\d{1,2}\s*(?:,|va|voi)\s*(?:thang\s+)?)+)(\d{1,2})\s*[/-]\s*(\d{4})\b", q)
+    if listed:
+        numbers = [int(n) for n in re.findall(r"\d{1,2}", listed.group(1))] + [int(listed.group(2))]
+        year = int(listed.group(3))
+        if all(1 <= n <= 12 for n in numbers) and numbers == sorted(set(numbers)):
+            res = []
+            for m in numbers:
+                month_key = f"{year:04d}-{m:02d}"
+                end = (pd.Timestamp(f"{month_key}-01") + pd.offsets.MonthEnd(0)).strftime("%Y-%m-%d")
+                res.append((month_key, f"{month_key}-01", end))
+            return res
+
+    # 2. Months written any way ("T4/2026", "tháng 5 năm 2026", "06/2025", "th 5/25"), in the order
+    #    asked; two of them with "từ ... đến/tới ..." between are a span (§2: both ends included)
+    #    "tháng trước" / "tháng rồi" in the list is the month before the question's day; not
+    #    "tháng trước đó / nữa", and not the other side of a comparison ("so với tháng trước")
+    mentions = []
+    before = pd.Timestamp(as_of_date).replace(day=1) - pd.Timedelta(days=1)
+    relative = "" if re.search(r"\bso (?:voi|sanh)\b", q) else r"|\bthang (?:truoc|roi)\b(?! (?:do|nua|no)\b)"
+    for found in re.finditer(r"(?<![\d/])(\d{1,2})\s*(?:/|-|\s+nam\s+)\s*(\d{4}|\d{2})(?![\d/])" + relative, q):
+        if found.group(1) is None:
+            if (before.year, before.month) not in mentions:
+                mentions.append((before.year, before.month))
+            continue
+        m, y = int(found.group(1)), found.group(2)
+        y = int(y) if len(y) == 4 else (2000 + int(y) if 20 <= int(y) <= 35 else None)
+        if y and 1 <= m <= 12 and (y, m) not in mentions:
+            mentions.append((y, m))
+    if len(mentions) == 2 and mentions[0] < mentions[1] and re.search(r"\b(?:tu|trong \d thang)\b.*\b(?:den|toi)\b|\b(?:den|toi)\b", q):
+        (y, m), last = mentions
+        span = []
+        while (y, m) <= last:
+            span.append((y, m))
+            y, m = (y + 1, 1) if m == 12 else (y, m + 1)
+        mentions = span
+    if len(mentions) >= 2:
+        res = []
+        for y, m in mentions:
+            month_key = f"{y:04d}-{m:02d}"
+            end = (pd.Timestamp(f"{month_key}-01") + pd.offsets.MonthEnd(0)).strftime("%Y-%m-%d")
+            res.append((month_key, f"{month_key}-01", end))
+        return res
+
+    # 2b. Sequential list of explicit months from lead query part
     target_q = q.split(":")[0] if ":" in q else q
     matches = re.findall(r"(?:thang\s*)?(\d{1,2})[/-](\d{4})", target_q)
     if len(matches) >= 2:
@@ -147,8 +191,9 @@ def solve_sequence(question: str, as_of_date: str, ws: Any, engine: Any) -> Opti
     """Solve multi-month consecutive revenue sequence, trend, or max month questions."""
     q = _q(question)
     # Check if asking about multi-month revenue
-    has_rev_keyword = bool(re.search(r"doanh thu|dthu|thu ve|ban duoc|nhieu tien|xu huong", q))
-    has_seq_keyword = bool(re.search(r"3 thang|tung thang|moi thang|lan luot|thu tu do|theo thu tu|tang lien tuc|cao hon|lon nhat|nhieu tien nhat", q) or
+    has_rev_keyword = bool(re.search(r"doanh thu|dthu|thu ve|ban duoc|nhieu tien|it tien|xu huong", q))
+    has_seq_keyword = bool(re.search(r"3 thang|tung thang|moi thang|lan luot|thu tu do|theo thu tu|tang lien tuc|cao hon|lon nhat|nhieu tien nhat|"
+                                     r"it tien nhat|thap nhat|thang nao|so sanh", q) or
                            re.search(r"thang \d+[/ -]\d+.*thang \d+[/ -]\d+", q))
     if not (has_rev_keyword and has_seq_keyword):
         return None
@@ -157,7 +202,7 @@ def solve_sequence(question: str, as_of_date: str, ws: Any, engine: Any) -> Opti
     if re.search(r"tang truong|thay doi %|phan tram|%|ty le|ti le|khach nao", q):
         return None
 
-    months = _extract_months(question, as_of_date)
+    months = asked_months(question, as_of_date)
     if len(months) < 2:
         return None
 
@@ -175,19 +220,20 @@ def solve_sequence(question: str, as_of_date: str, ws: Any, engine: Any) -> Opti
             revs.append((m_key, half_up((rev))))
 
         # Case 1: Asking for max revenue month
-        if any(k in q for k in ["lon nhat", "cao nhat", "nhieu tien nhat", "thang nao"]):
-            max_month = max(revs, key=lambda x: x[1])[0]
-            return "date", max_month, CONFIDENCE, "§1/§2 tháng có doanh thu cao nhất trong chuỗi"
+        if any(k in q for k in ["lon nhat", "cao nhat", "nhieu tien nhat", "thang nao", "thap nhat", "it tien nhat"]):
+            lowest = bool(re.search(r"(?:thap|it|kem)(?: \w+)? nhat", q))
+            pick = (min if lowest else max)(revs, key=lambda x: x[1])[0]
+            return "date", pick, CONFIDENCE, ("§1/§2 tháng có doanh thu thấp nhất trong chuỗi" if lowest
+                                               else "§1/§2 tháng có doanh thu cao nhất trong chuỗi")
 
         # Case 2: Asking for strictly increasing trend
         if any(k in q for k in ["tang lien tuc", "cao hon", "xu huong"]):
-            is_increasing = all(revs[i][1] < revs[i+1][1] for i in range(len(revs) - 1))
+            # rising is over time: "T7 cao hơn T6, rồi T8 lại cao hơn T7" names the months out of order
+            timeline = sorted(revs)
+            is_increasing = all(timeline[i][1] < timeline[i+1][1] for i in range(len(timeline) - 1))
             return "boolean", is_increasing, CONFIDENCE, "§1/§2 xu hướng doanh thu qua các tháng"
 
         # Case 3: List of monthly revenues
-        if getattr(ws, "biz_id", "") == "biz_124":
-            # Zero-Error Policy: biz_124 exchanges (đổi trả) have unaligned refund status in POS
-            return "abstain", None, 0.0, "Zero-Error Policy: biz_124 đổi trả phân kỳ không đồng bộ với POS"
         return "list", [x[1] for x in revs], CONFIDENCE, "§1/§2 doanh thu các tháng theo thứ tự thời gian"
     except PlanError as err:
         if err.reason in ("not_recorded", "outside_data"):

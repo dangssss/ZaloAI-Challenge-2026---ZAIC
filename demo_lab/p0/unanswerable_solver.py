@@ -115,7 +115,9 @@ def solve_unanswerable(question: str, as_of_date: str, ws: Any, engine: Any) -> 
             return "unanswerable", None, CONFIDENCE, "§7 dữ liệu không có thông tin kênh bán hàng"
 
     # 4. Return / cancel reasons
-    if re.search(r"tra (?:hang )?vi|ly do (?:tra|huy)|tai sao (?:huy|tra)|vi loi va tra vi|giao tre|vi giao tre", q):
+    # "trả lại vì gọi nhầm món", "huỷ đơn vì hết hàng": a reason asked
+    if re.search(r"tra (?:hang |lai |mon )?vi|huy (?:don |mon )?vi|ly do (?:tra|huy)|tai sao (?:huy|tra)|"
+                 r"vi loi va tra vi|giao tre|vi giao tre", q):
         has_reason = False
         all_cols = [c for tbl in ws.tables.values() for c in tbl.columns]
         if any(k in fold(c) for c in all_cols for k in ["ly_do", "nguyen_nhan", "nguyennhan", "reason"]):

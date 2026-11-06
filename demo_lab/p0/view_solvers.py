@@ -4,6 +4,7 @@
   purchase_total    tổng tiền / giá trị phiếu nhập trong kỳ (rulebook §5: ngày phiếu, bỏ phiếu huỷ)
   avg_import_price  giá nhập bình quân một mặt hàng trong kỳ, theo số lượng nhập, theo đơn vị nhập
   stock_on_day      tồn kho một mặt hàng lúc hết một ngày (số đơn vị cơ bản, hoặc [chẵn, lẻ])
+  stock_out_count   số mặt hàng hết hàng (tồn <= 0) lúc hết một ngày
 
 `solve` returns the planner tuple (answer_type, value, confidence, reason), or
 None when the question is not one of these forms or the views cannot answer;
@@ -42,6 +43,9 @@ def family(question: str) -> Optional[str]:
     if asks_total and not re.search(r"nha cung cap|ncc|binh quan|trung binh|\bban\b|\btru\b|\blo hang\b|\bso lo\b|het han|gia von"
                                     r"|ton kho|trong kho|may cu|nhat\b|nhut\b|moi\b|\bmot\b", q):
         return "purchase_total"
+    if (re.search(r"\b(?:het|chay|dut) hang\b", q) and re.search(r"\b(?:may|bao nhieu|bnhiu|bn|so) mat hang\b", q)
+            and re.search(r"cuoi ngay|hom nay|hnay|het ngay|den het", q)):
+        return "stock_out_count"
     if (re.search(r"\bton\b|trong kho|con (may|bao nhieu|bnhiu|bn)\b", q)
             and re.search(r"cuoi ngay|hom nay|hnay|het ngay|den het|bua nay|bua qua|bữa nay|bữa qua", q)
             and not re.search(r"gia von|tien hang|gia tri|het han|\blo hang\b|\bso lo\b|\blo thuoc\b|\bno\b|tra no|khach", q)):
@@ -126,6 +130,13 @@ def answer(kind: str, question: str, start: str, end: str, views: CanonicalViews
         value = _money(rows["line_amount"].sum() / rows["qty"].sum())
         return ("number", value, CONFIDENCE, f"View: giá nhập bình quân {product}"), "ok"
 
+    if kind == "stock_out_count":
+        stocks = {name_key(name): views.stock_at(name, end) for name in views.stock_products()}
+        known = [stock for stock in stocks.values() if stock is not None]
+        if not known:
+            return None, "no_stock_for_day"
+        return ("number", sum(stock <= 0 for stock in known), CONFIDENCE, f"View: số mặt hàng hết hàng cuối ngày {end}"), "ok"
+
     if kind == "stock_on_day":
         names = views.stock_products()
         if not names:
@@ -162,11 +173,11 @@ def solve(question: str, as_of_date: str, ws: Any, temporal_engine: Any) -> Opti
         timed = re.sub(r"\b([Tt])h(?=\s+(?:này|nay|trước|truoc)\b)", "tháng", question)
         scope = temporal_engine.resolve(timed, as_of_date)
         start, end = str(scope.start_date), str(scope.end_date)
-        if kind == "stock_on_day" and end > as_of_date:
+        if kind in ("stock_on_day", "stock_out_count") and end > as_of_date:
             end = as_of_date
         # TemporalEngine falls back to "all history" when it cannot read the
         # period ("th này"); a sum over that would be a confident wrong answer.
-        if kind != "stock_on_day" and start <= "1970-01-01":
+        if kind not in ("stock_on_day", "stock_out_count") and start <= "1970-01-01":
             return None
         if kind == "cash_by_shift":
             return _cash_by_shift(question, start, end, ws)

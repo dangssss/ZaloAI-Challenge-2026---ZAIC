@@ -119,7 +119,7 @@ def solve_day_count(question: str, as_of_date: str, ws: Any, engine: Any) -> Opt
     q = _q(question)
     if not re.search(r"\b(?:bao nhieu ngay|may ngay|nhieu ngay|so ngay|bn ngay)\b", q):
         return None
-    if not re.search(r"\b(?:dat|dthu|doanh thu|tien hang|thu duoc)\b", q):
+    if not re.search(r"\b(?:dat|dthu|doanh thu|tien hang|thu duoc|thu ve|ban (?:duoc|dc|ra))\b", q):
         return None
 
     m_money = re.search(r"(?:dat|>=|≥|tu)\s*(?:dthu\s*(?:tu|>=|≥)?\s*)?(\d+(?:[\.,]\d+)*)\s*(?:dong|d|trieu|tr)?", q)

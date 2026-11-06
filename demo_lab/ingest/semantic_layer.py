@@ -134,7 +134,9 @@ def _order_lines(context: SalesContext) -> pd.DataFrame:
     out = pd.DataFrame({
         "order_id": lines["order_id"], "order_date": lines["day"], "month": lines["month"],
         "hour": lines["hour"], "shift": _shift(lines["hour"]), "weekday": lines["weekday"],
-        "product": lines["product"], "product_code": lines["product_key"].map(context.product_codes),
+        # one name per item across spellings, so a group or count by product does not split it (§8)
+        "product": lines["product_key"].map(context.product_names).fillna(lines["product"]),
+        "product_code": lines["product_key"].map(context.product_codes),
         "product_key": lines["product_key"],  # one key per item across spellings (§8); not shown to the parser
         "category": lines["category"], "unit": lines["unit"],
         "base_unit": lines["product"].map(lambda n: views.base_units.get(view_key(n))),

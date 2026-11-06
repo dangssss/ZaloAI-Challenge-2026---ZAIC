@@ -179,7 +179,11 @@ class SqlQuery:
                 items = sorted({item for _, values in matched for item in values})
                 sql = f"{_q(target)} {'NOT ' if op == '!=' else ''}IN ({', '.join('?' for _ in items)})"
                 return (f"NOT ({sql})" if condition.negate else sql), items
-        if op == "contains":
+        if kind == "date" and op in ("=", "in") and not isinstance(value, list) and not str(value)[:4].isdigit():
+            # "ngày đăng ký in tháng 5/2026": a period written in words is the days it spans
+            period = resolve_period(self.engine, str(value), self.as_of_date)
+            sql, params = f"{column} BETWEEN ? AND ?", [period.start, period.end]
+        elif op == "contains":
             sql, params = f"strip_accents(lower(CAST({column} AS VARCHAR))) LIKE ?", [f"%{fold(str(value))}%"]
         elif op == "in":
             items = value if isinstance(value, list) else [value]

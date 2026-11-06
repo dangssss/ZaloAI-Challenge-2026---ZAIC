@@ -22,7 +22,7 @@ from typing import Any, Optional
 from app.planner import SemanticPlanner, detect_expected_type
 from app.temporal import TemporalEngine
 from demo_lab.engine.plan_context import UNRESOLVED_START, build_sales_context, product_key, resolve_period
-from demo_lab.p0.intent import EXPIRY_WORDS, contradiction
+from demo_lab.p0.intent import EXPIRY_WORDS, TOTAL_REVENUE_REASON, contradiction
 from demo_lab.question.normalizer import fold_tokens
 
 # What a "which ..." question asks for, on folded words; first match wins.
@@ -45,6 +45,20 @@ def kind_names(ws: Any) -> dict[str, set[str]]:
     supplier = next((c for c in ("supplier", "supplier_name") if purchase is not None and c in purchase), None)
     names["supplier"] = set(purchase[supplier].dropna().map(product_key)) if supplier else set()
     return {kind: {n for n in values if n} for kind, values in names.items()}
+
+# Northern and southern words for one thing, folded: a question says "đậu phụ rán", the menu
+# "đậu hũ chiên". Both sides map to one word before names are compared.
+REGIONAL_WORDS = (("dau phu", "dau hu"), ("ran", "chien"), ("hoa qua", "trai cay"), ("gang tay", "bao tay"),
+                  ("tat chan", "bao chan"), ("coc sac", "cu sac"), ("thit lon", "thit heo"), ("ngo", "bap"),
+                  ("vung", "me"), ("lac", "dau phong"), ("mi chinh", "bot ngot"), ("xi dau", "nuoc tuong"))
+
+
+def regional(words: str) -> str:
+    """Space-padded folded words with each northern word put as its southern twin."""
+    for north, south in REGIONAL_WORDS:
+        words = words.replace(f" {north} ", f" {south} ")
+    return words
+
 
 PlannerResult = tuple[str, Any, float, Optional[str]]
 
@@ -131,8 +145,7 @@ class LabPlanner:
             try:
                 from demo_lab.router.template_router import get_template_router
                 router = get_template_router()
-                shop_id = getattr(ws, "business_id", None) or getattr(ws, "shop", None)
-                matched_q = router.canonicalize(question, shop=shop_id, min_score=0.45)
+                matched_q = router.canonicalize(question, min_score=0.45)
                 if matched_q and matched_q.lower().strip() != question.lower().strip():
                     a2, v2, c2, r2 = self._answer(matched_q, as_of_date, ws)
                     if a2 not in (None, "abstain"):
@@ -153,11 +166,41 @@ class LabPlanner:
         why = contradiction(question, answer_type, reason)
         if not why and answer_type == "string" and self._wrong_kind(question, value, ws):
             why = "wrong_kind"
+        if not why and answer_type in ("number", "percent") and TOTAL_REVENUE_REASON.search(reason or "") \
+                and self._names_one(question, ws):
+            why = "named_vs_total_revenue"
         if not why and answer_type == "date" and self._date_outside(question, as_of_date, value):
             why = "date_outside_period"
+        if not why and answer_type not in (None, "abstain", "unanswerable") and self._read_another_month(question, as_of_date, reason):
+            why = "month_outside_period"
         if why:  # the branch answered another question than the one asked (p0/intent.py)
             return "abstain", None, 0.0, f"intent {why}: {reason}"
         return answer_type, value, confidence, reason
+
+    def _names_one(self, question: str, ws: Any) -> bool:
+        """The question names one product, customer, staff member or supplier of the shop, word for word.
+
+        The whole-shop revenue answers "Tháng 2 Cốc sạc nhanh 25W Samsung thu về bao nhiêu tiền"
+        or "Lương Chí Đức tháng 4 bán bao nhiêu tiền" with every item and every seller.
+        A name of two words or more, all of them in a row, is a name and not a common word.
+        """
+        names = getattr(ws, "_kind_names", None)
+        if names is None:
+            try:
+                names = kind_names(ws)
+            except Exception:
+                return False
+            ws._kind_names = names
+        words = regional(" " + " ".join(fold_tokens(question)) + " ")
+        for known in names.values():
+            for name in known:
+                tokens = regional(" " + " ".join(fold_tokens(name)) + " ").split()
+                if len(tokens) >= 2 and any(len(t) > 2 for t in tokens) and f" {' '.join(tokens)} " in words:
+                    return True
+                # the head word said another way ("cốc sạc nhanh 25W Samsung"): the rest of a long name in a row
+                if len(tokens) >= 4 and f" {' '.join(tokens[1:])} " in words:
+                    return True
+        return False
 
     def _wrong_kind(self, question: str, value: Any, ws: Any) -> bool:
         """The answer names another kind of thing than the question asks (a product for a staff question).
@@ -194,8 +237,24 @@ class LabPlanner:
         except Exception:
             return False
         answer = str(value)
+        if len(answer) == 7:
+            from demo_lab.p0.sequence_solvers import asked_months
+            if answer in {month for month, _, _ in asked_months(question, as_of_date)}:
+                return False  # "tháng 2, tháng 3, tháng 4/2026 tháng nào ...": one of the months listed
         start, end = (period.start[:7], period.end[:7]) if len(answer) == 7 else (period.start, period.end)
         return not start <= answer <= end
+
+    def _read_another_month(self, question: str, as_of_date: str, reason: Any) -> bool:
+        """The branch names the month it read ("Mặt hàng lãi gộp cao nhất 2026-08") and the
+        question names a window outside it ("T6/2025 mặt hàng mô cho lời nhiều nhất")."""
+        months = re.findall(r"(?<![\d-])(\d{4}-\d{2})(?![\d-])", str(reason or ""))
+        if not months:
+            return False
+        try:
+            period = resolve_period(self.temporal_engine, question, as_of_date)
+        except Exception:
+            return False
+        return not any(period.start[:7] <= month <= period.end[:7] for month in months)
 
     def _open_period(self, question: str, as_of_date: str) -> bool:
         """app.planner read everything up to the as-of date where the question names a window.
@@ -282,6 +341,13 @@ class LabPlanner:
             shared = solve_shares(question, as_of_date, ws, self.temporal_engine)
             if shared:
                 return self.planner._enforce_type_guard(*shared, "percent", ws, question)
+
+            # "nhóm X, mặt hàng nào doanh thu cao nhất" names an item; the group's total
+            # below would answer it with a number
+            from demo_lab.p0.ranking_solvers import solve_group_top_revenue
+            group_top = solve_group_top_revenue(question, as_of_date, ws, self.temporal_engine)
+            if group_top:
+                return self.planner._enforce_type_guard(*group_top, group_top[0], ws, question)
 
             cat_rev = solve_category_revenue(question, as_of_date, ws, self.temporal_engine)
             if cat_rev:

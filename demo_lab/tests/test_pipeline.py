@@ -366,6 +366,15 @@ class SchemaGuardTests(unittest.TestCase):
         self.assertIsNone(missing_information("Tháng 3 khách nữ mua bao nhiêu tiền?", full))
         self.assertIsNone(missing_information("Có mấy khách ở đường Lê Lợi?", full))
 
+    def test_hour_and_return_reason(self):
+        from demo_lab.guard.schema_guard import missing_information
+        days = self._profile({"ngay_dat": "ngày bán", "ten_kh": "tên khách"})
+        timed = self._profile({"gio_ban": "thời điểm đặt đơn (ngày giờ)", "ten_kh": "tên khách"})
+        self.assertEqual(missing_information("Tiệm thường đông khách nhất vào mấy giờ?", days), "giờ bán")
+        self.assertIsNone(missing_information("Tiệm thường đông khách nhất vào mấy giờ?", timed))
+        self.assertEqual(missing_information("Khách trả món vì món lỗi nhiều hơn hay vì gọi nhầm?", days), "lý do huỷ / trả")
+        self.assertIsNone(missing_information("Khách trả món qua ví điện tử bao nhiêu đơn?", days))
+
 
 class FinetuneTests(unittest.TestCase):
     @staticmethod
@@ -466,6 +475,15 @@ class SourceTests(unittest.TestCase):
             self.assertFalse(any(ord(ch) < 32 and ch not in "\n\r\t" for ch in text), path.name)
 
 
+class SubmissionLineTests(unittest.TestCase):
+    def test_every_line_has_an_answer_key(self):
+        from demo_lab.pipeline import submission_line
+        self.assertEqual(submission_line({"id": "q1", "type": "unanswerable", "reason": "không ghi"}),
+                         {"id": "q1", "type": "unanswerable", "answer": None, "reason": "không ghi"})
+        self.assertEqual(submission_line({"id": "q2", "type": "abstain"}), {"id": "q2", "type": "abstain", "answer": None})
+        self.assertEqual(submission_line({"id": "q3", "type": "number", "answer": 5}), {"id": "q3", "type": "number", "answer": 5})
+
+
 if __name__ == "__main__":
     unittest.main()
 
@@ -485,6 +503,9 @@ class IntentTests(unittest.TestCase):
         self.assertEqual(unread("Tháng 3/2026 khách Trần Văn Bình mua bao nhiêu tiền?", "planner E5. Total Revenue"),
                          ["khach tran van binh"])
         self.assertEqual(unread("Tháng 3/2026 khách Trần Văn Bình mua bao nhiêu tiền?", "Doanh thu của Trần Văn Bình"), [])
+        self.assertEqual(unread("Doanh thu 3 thang tu tháng 3/2025 den tháng 5/2025, thang nao cao nhat?",
+                                "§1/§2 tháng có doanh thu cao nhất trong chuỗi"), [])  # not "thứ 3"
+        self.assertEqual(unread("Doanh thu thứ 3 tháng 5/2025 bao nhiêu?", "planner E5. Total Revenue"), ["thu 3"])
 
     def test_an_answer_of_the_wrong_kind_is_withheld(self):
         from types import SimpleNamespace
@@ -494,6 +515,22 @@ class IntentTests(unittest.TestCase):
         self.assertTrue(planner._wrong_kind("Ai là nhân viên bán tốt nhất tháng 7?", "Mì Hảo Hảo", ws))
         self.assertFalse(planner._wrong_kind("Ai là nhân viên bán giỏi nhất tháng 7?", "Lan", ws))
         self.assertFalse(planner._wrong_kind("Món nào bán chạy nhất tháng 7?", "Mì Hảo Hảo", ws))
+
+    def test_a_named_item_or_person_is_not_the_whole_shop(self):
+        from types import SimpleNamespace
+        from demo_lab.p0.planner import LabPlanner
+        planner = object.__new__(LabPlanner)
+        ws = SimpleNamespace(_kind_names={"staff": {"lan"}, "customer": {"luong chi duc"},
+                                          "product": {"coc sac nhanh 25w samsung", "mi hao hao", "da"}, "supplier": set()})
+        self.assertTrue(planner._names_one("Tháng 2/2026 mặt hàng Cốc sạc nhanh 25W Samsung thu về bao nhiêu tiền?", ws))
+        self.assertTrue(planner._names_one("Luong Chi Duc thang 4/26 ban tong cong bnhiu tien?", ws))
+        self.assertFalse(planner._names_one("Tháng 2/2026 Lan bán bao nhiêu tiền?", ws))  # one word: maybe not a name
+        self.assertFalse(planner._names_one("Tháng 2/2026 quán thu về bao nhiêu tiền?", ws))
+        ws = SimpleNamespace(_kind_names={"product": {"cu sac nhanh 25w samsung", "dau hu chien gion",
+                                                      "bao tay bao chan so sinh set 3 doi"}})
+        self.assertTrue(planner._names_one("Tháng 2 Cốc sạc nhanh 25W Samsung thu về bao nhiêu tiền?", ws))
+        self.assertTrue(planner._names_one("Tiền bán Đậu phụ rán giòn tháng 10/2025 là bao nhiêu?", ws))  # northern words
+        self.assertTrue(planner._names_one("Tháng 1 bán Găng tay tất chân sơ sinh set 3 đôi được bao nhiêu tiền?", ws))
 
     def test_expenses_sum_the_ledger_inside_the_period_and_need_a_ledger(self):
         from types import SimpleNamespace
@@ -517,6 +554,16 @@ class IntentTests(unittest.TestCase):
         self.assertFalse(planner._date_outside(question, "2026-05-25", "2025-06-07"))
         self.assertFalse(planner._date_outside("lô gần hết hạn nhất tháng 6/2025 có hạn dùng ngày nào", "2026-05-25", "2029-04-20"))
 
+    def test_a_branch_that_read_another_month_is_withheld(self):
+        from app.temporal import TemporalEngine
+        from demo_lab.p0.planner import LabPlanner
+        from demo_lab.paths import TRAIN_DIR
+        planner = LabPlanner(TemporalEngine(str(TRAIN_DIR / "calendar.csv")))
+        question = "tháng 6/2025 mặt hàng nào cho lời nhiều nhất?"
+        self.assertTrue(planner._read_another_month(question, "2026-08-08", "Mặt hàng lãi gộp cao nhất 2026-08"))
+        self.assertFalse(planner._read_another_month(question, "2026-08-08", "Mặt hàng lãi gộp cao nhất 2025-06"))
+        self.assertFalse(planner._read_another_month(question, "2026-08-08", "§3 bán chạy nhất"))
+
     def test_a_named_window_the_planner_read_as_all_data_is_withheld(self):
         from app.temporal import TemporalEngine
         from demo_lab.p0.planner import LabPlanner
@@ -525,6 +572,66 @@ class IntentTests(unittest.TestCase):
         self.assertTrue(planner._open_period("doanh thu tuan trước cua cua hang la bao nhiêu", "2026-04-30"))
         self.assertFalse(planner._open_period("Doanh thu tuần trước là bao nhiêu?", "2026-04-30"))
         self.assertFalse(planner._open_period("Đến hết ngày 15/04/2026 có bao nhiêu khách còn nợ?", "2026-04-30"))
+
+    def test_a_name_off_by_a_letter_is_still_the_name_p0_read(self):
+        from types import SimpleNamespace
+        from demo_lab.pipeline import unmatched_name
+        def trace(value, reason, field="category"):
+            return SimpleNamespace(llm_status=f"rulebook:{field}_unresolved", p0_reason=reason,
+                                   llm={"raw": {"filters": [{"column": field, "value": value}]}})
+        self.assertFalse(unmatched_name(trace("căm sóc cá nhân", "§1/§3 mặt hàng doanh thu cao nhất nhóm chăm sóc cá nhân")))
+        self.assertFalse(unmatched_name(trace("gia vị", "§1/§3 mặt hàng doanh thu cao nhất nhóm gia vị")))
+        self.assertTrue(unmatched_name(trace("đồ uống", "§1/§3 mặt hàng doanh thu cao nhất nhóm gia vị")))
+        self.assertTrue(unmatched_name(trace("Xiaomi Redmi Note 14", "Doanh thu Xiaomi Redmi Note 15", "product")))
+        self.assertTrue(unmatched_name(trace("mì tôm", "Doanh thu mít tôm", "product")))  # short words must match
+        nothing_named = SimpleNamespace(llm_status="period_unresolved", p0_reason="Nhóm tuổi nợ đến hết ngày 2025-07-06",
+                                        llm={"raw": {"filters": [{"column": "customer_key", "value": "khách còn nợ"}]}})
+        self.assertFalse(unmatched_name(nothing_named))  # a period the parser lost names nothing P0 skipped
+
+    def test_counts_with_conditions_the_order_count_does_not_read(self):
+        from demo_lab.p0.intent import contradiction
+        self.assertEqual(contradiction("Tới hôm nay, mấy đơn bán chịu ghi ngày phải trả sau hôm nay?", "number",
+                                       "planner E0.1c Order / Bill Count"), "count_condition")
+        self.assertEqual(contradiction("tháng 5/2025 có mấy đơn tiền hàng từ 760.000đ trở lên", "number",
+                                       "§1/§2 số lượng đơn hàng"), "count_condition")
+        self.assertIsNone(contradiction("tháng 5/2025 có bao nhiêu đơn", "number", "§1/§2 số lượng đơn hàng"))
+        self.assertEqual(contradiction("Đến hết ngày 06/09/2026 đếm khách còn thiếu tiền được nhiêu người?", "number",
+                                       "Tổng số nợ khách còn thiếu đến hết ngày 2026-09-06"), "count_vs_amount")
+        self.assertIsNone(contradiction("Đến hết ngày 06/09/2026 còn bao nhiêu khách nợ?", "number", "§4 số khách nợ"))
+        self.assertEqual(contradiction("tháng 5 có mấy khách mua từ 9 đơn trở lên?", "number",
+                                       "planner E0.1h Orders with Revenue >= Threshold"), "customers_vs_order_threshold")
+        self.assertIsNone(contradiction("tháng 5 có mấy đơn doanh thu từ 900.000 đồng trở lên?", "number",
+                                        "planner E0.1h Orders with Revenue >= Threshold"))
+
+    def test_averages_and_per_channel_values_are_not_the_total(self):
+        from demo_lab.p0.intent import contradiction
+        self.assertEqual(contradiction("doanh thu bình quân mỗi đơn tuần trước là bao nhiêu?", "number",
+                                       "planner E5. Total Revenue"), "average_vs_total_revenue")
+        self.assertEqual(contradiction("tháng 5/2026 đơn trên sàn với đơn qua Zalo OA, từng bên doanh thu bao nhiêu", "number",
+                                       "planner E5. Total Revenue"), "per_part_vs_total_revenue")
+        self.assertEqual(contradiction("doanh thu đơn Zalo OA và đơn điện thoại, mỗi kênh bao nhiêu?", "number",
+                                       "planner E5. Total Revenue"), "per_part_vs_total_revenue")
+        self.assertIsNone(contradiction("doanh thu tháng 5/2026 bao nhiêu?", "number", "planner E5. Total Revenue"))
+
+    def test_deliveries_and_counts_are_not_sales_or_rankings(self):
+        from demo_lab.p0.intent import contradiction
+        self.assertEqual(contradiction("Các đơn đặt tháng 3/2026, tới hôm nay đã chở đi bao nhiêu thùng Sơn Dulux 5L?", "number",
+                                       "§1/§2 số lượng sản phẩm Sơn Dulux 5L"), "delivered_vs_sold")
+        self.assertIsNone(contradiction("Tháng 3/2026 bán được bao nhiêu thùng Sơn Dulux 5L?", "number",
+                                        "§1/§2 số lượng sản phẩm Sơn Dulux 5L"))
+        self.assertEqual(contradiction("Số khách thành viên đăng ký mới tháng 5/26?", "list", "planner D1. Customer Ranking"),
+                         "count_vs_ranking")
+        self.assertIsNone(contradiction("Top 3 khách nào mua nhiều nhất tháng 5?", "list", "planner D1. Customer Ranking"))
+
+    def test_an_llm_answer_of_the_wrong_shape_gives_way(self):
+        from types import SimpleNamespace
+        from demo_lab.pipeline import p0_fits_the_shape
+        trace = SimpleNamespace(normalized="tháng 5/2026 khách nào mua nhiều đơn nhất?")
+        self.assertTrue(p0_fits_the_shape(trace, {"type": "string", "answer": "An"}, {"type": "list", "answer": ["An", "Bình"]}))
+        trace = SimpleNamespace(normalized="top 3 khách nào mua nhiều đơn nhất tháng 5?")
+        self.assertFalse(p0_fits_the_shape(trace, {"type": "string", "answer": "An"}, {"type": "list", "answer": ["An", "Bình"]}))
+        trace = SimpleNamespace(normalized="tháng nào doanh thu cao nhất trong 3 tháng 2/2026, 3/2026, 4/2026?")
+        self.assertTrue(p0_fits_the_shape(trace, {"type": "date", "answer": "2026-03"}, {"type": "date", "answer": "2026-02-28"}))
 
     def test_p0_answers_that_answer_another_question_are_withheld(self):
         from demo_lab.p0.intent import contradiction
@@ -639,6 +746,19 @@ class CrossCheckTests(unittest.TestCase):
         self.assertEqual((final["answer"], branch), ("Cty Hà Sơn", "p0_fallback"))
         from demo_lab.pipeline import asks_a_name
         self.assertFalse(asks_a_name("nhà cung cấp nào nhập bao nhiêu tiền"))
+
+    def test_p0_wins_when_the_llm_drops_a_qualifier_p0_read(self):
+        from types import SimpleNamespace
+        p0 = {"id": "q", "type": "string", "answer": "Dầu gội Clear 630g"}
+        llm = {"id": "q", "type": "string", "answer": "Bột giặt OMO 3kg"}
+        question = "Tháng 11/2025, nhóm chăm sóc cá nhân thì mặt hàng nào thu về nhiều tiền nhất?"
+        trace = lambda spec: SimpleNamespace(normalized=question, llm={"raw": spec}, llm_status="dpc:argmax:revenue",
+                                             p0_reason="§1/§3 mặt hàng doanh thu cao nhất nhóm chăm sóc cá nhân", extra={})
+        unfiltered = {"operation": "argmax", "group_by": "product"}
+        final, branch = self._pipeline(None)._judge({"id": "q"}, p0, llm, trace(unfiltered))
+        self.assertEqual((final["answer"], branch), ("Dầu gội Clear 630g", "p0_reads_more"))
+        filtered = {**unfiltered, "filters": [{"column": "category", "value": "chăm sóc cá nhân"}]}
+        self.assertEqual(self._pipeline(None)._judge({"id": "q"}, p0, llm, trace(filtered))[1], "llm")
 
 
 class ParallelTests(unittest.TestCase):

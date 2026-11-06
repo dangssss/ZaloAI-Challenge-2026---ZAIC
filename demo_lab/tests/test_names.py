@@ -22,6 +22,11 @@ class SynonymTests(unittest.TestCase):
         self.assertIn("dau phong rang muoi", variants("lac rang muoi"))
         self.assertEqual(variants("salonpas"), [])
 
+    def test_the_linker_tries_the_other_word(self):
+        from demo_lab.question.entity_linker import link
+        found = link("tu ngay 07 06 2025 pho mat con bo cuoi hop 8 mieng tang gia", ["Phô mai Con Bò Cười hộp 8 miếng"])
+        self.assertEqual(found.name, "Phô mai Con Bò Cười hộp 8 miếng")
+
 
 class ModelLineTests(unittest.TestCase):
     def test_line_is_the_name_before_its_capacity(self):

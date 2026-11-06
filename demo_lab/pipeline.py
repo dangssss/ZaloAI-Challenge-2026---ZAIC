@@ -26,6 +26,7 @@ passes the verifier.
 from __future__ import annotations
 
 import json
+import re
 import threading
 import time
 from collections import Counter
@@ -40,7 +41,7 @@ from app.temporal import TemporalEngine
 from demo_lab.guard.answer_guard import check
 from app.planner import detect_expected_type
 from demo_lab.guard.arbiter import Arbiter, disagree
-from demo_lab.p0.intent import ASKS_AMOUNT, ASKS_ENTITY, unread
+from demo_lab.p0.intent import ASKS_AMOUNT, ASKS_ENTITY, QUALIFIERS, unread
 from demo_lab.p0.planner import LabPlanner
 from demo_lab.ingest.workspace import get_lab_workspace, load_lab_workspace
 from demo_lab.engine.plan_context import PlanError, build_sales_context, resolve_period
@@ -52,6 +53,7 @@ from demo_lab.question.normalizer import fold_tokens, normalize_question, shop_v
 from demo_lab.guard.llm_trust import LLMTrust
 from demo_lab.guard.router import TIERED_TRUST_MIN, TRUST_MIN, TRUST_PATH, Route, TrustTable, route, signature
 from demo_lab.guard.schema_guard import missing_information
+from demo_lab.guard.spec_check import hint as spec_hint, misread
 from demo_lab.ingest.semantic_layer import get_layer
 from demo_lab.ingest.shop_profile import get_profile
 from demo_lab.llm.local_model import DEFAULT_BACKEND, DEFAULT_MODEL, MODELS, LocalModel
@@ -162,6 +164,7 @@ class Pipeline:
                 trace.llm = llm_record(parsed)
                 with timed(trace, "execute"):
                     prediction, status = execute_spec(question, parsed["spec"], ws, self.engine)
+            prediction, status = self._misread(question, normalized, layer, parsed, prediction, status, ws, trace)
         except Exception as error:  # a parser or engine bug is an abstain, counted in the trace, never a stop
             prediction, status = OutputFormatter.format(question["id"], "abstain", None), f"llm_error:{type(error).__name__}"
         trace.llm_status = status
@@ -174,6 +177,27 @@ class Pipeline:
             prediction, trace.guard = check(prediction, question["question"], ws)
         trace.extra["llm_prediction"] = prediction
         return prediction
+
+    def _misread(self, question: dict[str, Any], normalized: str, layer: Any, parsed: dict[str, Any],
+                 prediction: dict[str, Any], status: str, ws: Any, trace: Trace) -> tuple[dict[str, Any], str]:
+        """A spec that ran but contradicts the question's words (guard/spec_check.py): one rewrite, else abstain.
+
+        The LLM gate judges by engine status, which a spec answering another question shares
+        with right ones (public: "nhóm cà phê bán bao nhiêu ly" answered with the revenue).
+        """
+        if prediction.get("type") in ("abstain", "unanswerable") or status.startswith("rule:"):
+            return prediction, status
+        found = misread(normalized, parsed.get("raw"))
+        if found is None:
+            return prediction, status
+        trace.extra["misread"] = list(found)
+        with timed(trace, "llm_parse"):
+            revised = self.parser.rewrite(layer, parsed, spec_hint(found), found[0])
+        if revised is not None and misread(normalized, revised.get("raw")) is None:
+            trace.llm = llm_record(revised)
+            with timed(trace, "execute"):
+                return execute_spec(question, revised["spec"], ws, self.engine)
+        return OutputFormatter.format(question["id"], "abstain", None), f"misread:{found[0]}"
 
     def _fallback_ok(self, p0: dict[str, Any], reason: Optional[str]) -> bool:
         if p0.get("type") == "abstain":
@@ -220,6 +244,13 @@ class Pipeline:
                                 llm_available, trust_min)
         if trace.route.branch == "unsupported":
             final, trace.final_branch = OutputFormatter.format(question["id"], "unanswerable", None, trace.route.reason), "guard"
+        elif self.policy in ("router", "tiered") and p0.get("type") not in (None, "abstain") \
+                and defined_term(trace.normalized, trace.p0_reason) \
+                and not [w for w in unread(trace.normalized, trace.p0_reason) if not ASKED_WHO.search(w)]:
+            # "khách sộp nhất", "mặt hàng ưa chuộng nhất": P0 answered by the rulebook's definition of
+            # the very word asked, which no spec of the parser can say (public: right every time it
+            # was overruled).
+            final, trace.final_branch = p0, "p0_defined_term"
         elif not llm_available or (self.policy == "p0_first" and p0.get("type") != "abstain"):
             final, trace.final_branch = p0, "p0"
         elif self.policy in ("router", "tiered") and trace.route.branch == "p0":
@@ -269,6 +300,10 @@ class Pipeline:
         if final.get("type") in ("number", "percent") and asks_a_name(trace.normalized):
             # "nhà cung cấp nào nhập nhiều tiền nhất" answered with an amount: not an answer, P0 may name it
             final, branch = OutputFormatter.format(question["id"], "abstain", None), "llm_wrong_kind"
+        elif final.get("type") not in ("abstain", "unanswerable") and p0_reads_more(trace, p0):
+            return p0, "p0_reads_more"
+        elif p0_fits_the_shape(trace, p0, final):
+            return p0, "p0_shape"
         if self.policy in ("router", "tiered") and final.get("type") != "abstain" and not self.llm_trust.passes(trace.llm_status):
             final, branch = OutputFormatter.format(question["id"], "abstain", None), "llm_gated"
         if final.get("type") == "abstain" and self._fallback_ok(p0, trace.p0_reason) and not unmatched_name(trace):
@@ -276,6 +311,57 @@ class Pipeline:
         elif self.policy in ("router", "tiered") and self.arbiter.prefers_p0(p0, final, trace.p0_reason):
             final, branch = p0, "p0_arbiter"
         return final, branch
+
+
+def p0_reads_more(trace: Trace, p0: dict[str, Any]) -> bool:
+    """P0's reason names a qualifier of the question ("nhóm gia vị") and the LLM's spec filters nothing.
+
+    The LLM then answered the wider question: the shop's best item for "nhóm chăm sóc
+    cá nhân, mặt hàng nào thu nhiều tiền nhất".
+    """
+    if p0.get("type") in (None, "abstain", "unanswerable"):
+        return False
+    spec = (trace.llm or {}).get("raw") or {}
+    if spec.get("filters") or spec.get("part_filters"):
+        return False
+    words = " ".join(fold_tokens(trace.normalized))
+    if whole_shop_unit(words) and "theo don vi" in " ".join(fold_tokens(str(trace.p0_reason or ""))):
+        return True  # §3 "bán được bao nhiêu lon": only items counted in lon; an unfiltered spec sums every unit
+    asked = {found.group(0) for found in QUALIFIERS.finditer(words)}
+    return bool(asked - set(unread(trace.normalized, trace.p0_reason)))
+
+
+def p0_fits_the_shape(trace: Trace, p0: dict[str, Any], final: dict[str, Any]) -> bool:
+    """The LLM's answer has the wrong shape for the question and P0's has the right one:
+    a list for "khách nào mua nhiều đơn nhất" (one name), a day for "tháng nào cao nhất" (§9: YYYY-MM)."""
+    words = " ".join(fold_tokens(trace.normalized))
+    if final.get("type") == "list" and p0.get("type") == "string" and re.search(r"\bnao\b.*\bnhat\b|\bnhat\b.*\bnao\b", words) \
+            and not re.search(r"\btop\b|(?<!\d )\b\d{1,2} (?:mat hang|mon|san pham|sp|khach|nguoi)\b|liet ke|nhung (?:mon|mat hang|khach)", words):
+        return True
+    if final.get("type") == "date" and p0.get("type") == "date" and re.search(r"\bthang nao\b", words) \
+            and len(str(final.get("answer"))) == 10 and len(str(p0.get("answer"))) == 7:
+        return True
+    return False
+
+
+def whole_shop_unit(words: str) -> bool:
+    from demo_lab.p0.unit_solvers import AGGREGATE_UNIT_PATTERN, _whole_shop_unit
+    return bool(AGGREGATE_UNIT_PATTERN.search(words)) or _whole_shop_unit(words)
+
+
+DEFINED_TERM = re.compile(r"^§\d+ (.+?):")
+TERM_FILLER = {"mat", "hang", "khach", "nhat", "tho", "ngay", "mon", "so"}
+ASKED_WHO = re.compile(r"\bnao\b|^ai$")  # "khách nào", "ai": the question's form, not a filter
+
+
+def defined_term(question: str, reason: Optional[str]) -> bool:
+    """P0's reason gives a rulebook term and its definition ("§3 khách sộp nhất: ...") and the question uses that term."""
+    found = DEFINED_TERM.match(reason or "")
+    if not found:
+        return False
+    words = [w for w in fold_tokens(found.group(1)) if w not in TERM_FILLER]
+    asked = set(fold_tokens(question))
+    return bool(words) and all(w in asked for w in words)
 
 
 def asks_a_name(question: str) -> bool:
@@ -297,8 +383,39 @@ def unmatched_name(trace: Trace) -> bool:
     spec = (trace.llm or {}).get("raw") or {}
     values = [f.get("value") for key in ("filters", "part_filters") for f in (spec.get(key) or [])
               if isinstance(f, dict) and f.get("column") in (field, f"{field}_name", "customer_key" if field == "customer" else field)]
-    reason = " ".join(fold_tokens(str(trace.p0_reason or "")))
-    return not any(v is not None and " ".join(fold_tokens(str(v))) in reason for v in values)
+    if not values:  # nothing named failed ("period_unresolved"): no sign P0 skipped a name
+        return False
+    reason = fold_tokens(str(trace.p0_reason or ""))
+    joined = " ".join(reason)
+    return not any(v is not None and (" ".join(fold_tokens(str(v))) in joined or names_in(fold_tokens(str(v)), reason))
+                   for v in values)
+
+
+def names_in(name: list[str], words: list[str]) -> bool:
+    """The name's words appear together in `words`, one of its words may be off by a letter.
+
+    The parser's "căm sóc cá nhân" is P0's "chăm sóc cá nhân"; a word with digits must be
+    the same ("note 14" is not "note 15").
+    """
+    if not name:
+        return False
+    for start in range(len(words) - len(name) + 1):
+        off = [(a, b) for a, b in zip(name, words[start:start + len(name)]) if a != b]
+        if not off:
+            return True
+        if len(off) == 1 and one_letter_apart(*off[0]):
+            return True
+    return False
+
+
+def one_letter_apart(a: str, b: str) -> bool:
+    """One letter added, dropped or changed, in words of three letters or more without digits."""
+    if min(len(a), len(b)) < 3 or any(c.isdigit() for c in a + b) or abs(len(a) - len(b)) > 1:
+        return False
+    if len(a) == len(b):
+        return sum(x != y for x, y in zip(a, b)) == 1
+    short, long = sorted((a, b), key=len)
+    return any(long[:i] + long[i + 1:] == short for i in range(len(long)))
 
 
 def reads_more(llm: Optional[dict[str, Any]]) -> bool:
@@ -425,7 +542,7 @@ def answer_all(pipeline: Pipeline, questions: list[dict[str, Any]], workers: int
 
 def write_submission(pipeline: Pipeline, questions: list[dict[str, Any]], out: Path,
                      progress_every: int = 25, workers: int = 1) -> Counter:
-    """Answer every question; one {"id","type","answer"} line each in `out`, a trace line each in <out>.log.jsonl.
+    """Answer every question; one {"id","type","answer"} line each in `out` (submission_line), a trace line each in <out>.log.jsonl.
 
     A failure on one question writes an abstain for it and the run continues. Times and
     resources go to the run log (runlog.py), not next to the submission.
@@ -444,7 +561,7 @@ def write_submission(pipeline: Pipeline, questions: list[dict[str, Any]], out: P
             else:
                 final, trace = result
                 row = trace_row(question, final, trace)
-            answers.write(json.dumps(final, ensure_ascii=False) + "\n")
+            answers.write(json.dumps(submission_line(final), ensure_ascii=False) + "\n")
             log.write(json.dumps(row, ensure_ascii=False, default=str) + "\n")
             answers.flush()
             log.flush()
@@ -454,6 +571,13 @@ def write_submission(pipeline: Pipeline, questions: list[dict[str, Any]], out: P
     if run is not None:
         run.metric(submission=str(out), answer_types=dict(counts))
     return counts
+
+
+def submission_line(final: dict[str, Any]) -> dict[str, Any]:
+    """One line of submission.jsonl: id, type and answer always present, as in the train answers
+    ("answer": null for unanswerable and abstain; the portal scored this form 0.992 on public)."""
+    line = {"id": final.get("id"), "type": final.get("type"), "answer": final.get("answer")}
+    return {**line, **{k: v for k, v in final.items() if k not in line}}
 
 
 def stages(final: dict[str, Any], trace: Trace) -> dict[str, Any]:

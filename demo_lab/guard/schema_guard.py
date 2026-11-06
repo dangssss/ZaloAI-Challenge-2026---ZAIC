@@ -37,7 +37,7 @@ CONCEPTS = (
              r"\bdia chi\b|\baddress\b|\bduong pho\b|\bphuong\b|\bquan huyen\b"),
     # Read with marks: "trả vì" asks a reason, "trả ví điện tử" is a payment method; without
     # marks only "lý do", "vì sao", "tại sao" ask one.
-    _concept("lý do huỷ / trả", r"\b(?:hủy|huỷ|trả|trả hàng|trả lại) (?:vì|bởi)\b|\b(?:hủy|huỷ|trả lại) do\b|"
+    _concept("lý do huỷ / trả", r"\b(?:hủy|huỷ|trả|trả hàng|trả lại)(?: (?!vì\b|bởi\b)\w+){0,2} (?:vì|bởi)\b|\b(?:hủy|huỷ|trả lại) do\b|"
                                 r"\b(?:lý do|vi sao|vì sao|tai sao|tại sao)\b",
              r"\bly do\b|\breason\b|\bnguyen nhan\b", unmarked=r"\bly do\b"),
     # Opinions the books do not hold; the rulebook defines "chăm chỉ", "trung thành", "sộp",
@@ -47,7 +47,10 @@ CONCEPTS = (
              r"\bdanh gia\b|\brating\b|\bnhan xet\b|\bdiem hai long\b"),
     _concept("đánh giá nhân viên", r"\b(?:khen|che|phan nan|than phien|tan tam|le phep|chu dao|thai do|hai long)\b",
              r"\bdanh gia\b|\bphan hoi\b|\bfeedback\b|\brating\b|\bnhan xet\b"),
-    _concept("liều dùng", r"\blieu(?: dung| luong)?\b|\buong moi lan\b|\bmoi lan uong\b|\bcach dung\b",
+    # The hour of a sale: a book that writes only the day ("Ngày đặt hàng: ngày bán") has none.
+    _concept("giờ bán", r"\b(?:may|bao nhieu) gio\b|\bkhung gio\b|\bgio nao\b|\bgio cao diem\b|\bluc may gio\b",
+             r"\bgio\b|\bthoi diem\b|\bthoi gian\b|\bhour\b|\btime\b|\bca (?:lam|ban)\b"),
+    _concept("liều dùng",r"\blieu(?: dung| luong)?\b|\buong moi lan\b|\bmoi lan uong\b|\bcach dung\b",
              r"\blieu\b|\bcach dung\b|\bdosage\b"),
 )
 

@@ -14,6 +14,7 @@ from dataclasses import dataclass, field
 from typing import Iterable, Optional
 
 from demo_lab.question.normalizer import UNIT_WORDS, fold_tokens
+from demo_lab.question.synonyms import variants
 
 # Words that describe packaging or size, not which product it is.
 GENERIC_WORDS = UNIT_WORDS | {"x", "ml", "mg", "g", "gr", "kg", "lit", "size", "loai", "goi", "hop", "va", "co"}
@@ -44,6 +45,19 @@ def _preferred(spellings: list[str]) -> str:
 
 
 def link(question_folded: str, names: Iterable[str]) -> LinkResult:
+    """`_link`, then with the other region's words ("pho mat" / "pho mai") when nothing matched."""
+    names = list(names)
+    found = _link(question_folded, names)
+    if found.name is not None:
+        return found
+    for variant in variants(question_folded):
+        found = _link(variant, names)
+        if found.name is not None:
+            return found
+    return found
+
+
+def _link(question_folded: str, names: Iterable[str]) -> LinkResult:
     """Best name whose distinctive words all appear in the folded question.
 
     Spellings that differ only in marks or case are one name (rulebook §8). A

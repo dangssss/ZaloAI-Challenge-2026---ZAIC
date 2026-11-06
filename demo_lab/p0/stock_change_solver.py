@@ -12,7 +12,7 @@ from __future__ import annotations
 import re
 from typing import Any, Optional
 
-from demo_lab.ingest.canonical_views import get_canonical_views
+from demo_lab.ingest.canonical_views import get_canonical_views, name_key
 from demo_lab.engine.plan_context import resolve_period
 from demo_lab.question.normalizer import fold
 from demo_lab.p0.rounding import quantity
@@ -68,10 +68,14 @@ def solve_stock_change(question: str, as_of_date: str, ws: Any, temporal_engine:
 
         if not matched_product or best_score < 0.4:
             return None
-        # Packs ("hộp 3 vỉ x 10 viên") need the unit the question asks for; base quantities
-        # got both such train questions wrong, so they are left to the rulebook engine.
+        # Packs ("hộp 3 vỉ x 10 viên") need the unit the question asks for. Quantities are in
+        # base units, so they answer only a question that asks that unit ("số viên nhập trừ số
+        # viên bán"); a pack asked in another unit is left to the rulebook engine.
         if re.search(r"\d+\s*(?:goi|vien|mieng|vi|ong|chai|tuyp)\b", fold(str(matched_product))):
-            return None
+            asked = re.search(r"\b(?:so|tong)\s+(\w+)\s+nhap\b|\b(?:bao nhieu|bnhiu|bn|may)\s+(\w+)\s*\??\s*$", _q(question))
+            base = fold(str(cv.base_units.get(name_key(matched_product)) or "")).strip()
+            if not asked or not base or (asked.group(1) or asked.group(2)) != base:
+                return None
 
         # Filter purchase in period (ensure date-only comparison)
         p_sub = p_df[

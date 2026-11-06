@@ -100,8 +100,8 @@ class TemplateRouter:
             logger.warning("TemplateRouter failed to load: %s", err)
             return False
 
-    def route(self, question: str, shop: Optional[str] = None, top_k: int = 1) -> List[Tuple[float, dict[str, Any]]]:
-        """Find the top-K most similar canonical question templates."""
+    def route(self, question: str, top_k: int = 1) -> List[Tuple[float, dict[str, Any]]]:
+        """Find the top-K most similar canonical question templates (any shop: no logic keys on a shop)."""
         if not self.load() or not question:
             return []
         q_norm = normalize_question(question).text
@@ -111,11 +111,6 @@ class TemplateRouter:
             return []
 
         candidates = self._templates
-        if shop:
-            shop_cands = [t for t in candidates if t["business_id"] == shop]
-            if shop_cands:
-                candidates = shop_cands
-
         scored = []
         for cand in candidates:
             c_tokens = cand["tokens"]
@@ -128,15 +123,14 @@ class TemplateRouter:
         scored.sort(key=lambda x: x[0], reverse=True)
         return scored[:top_k]
 
-    def canonicalize(self, question: str, shop: Optional[str] = None, min_score: float = 0.35,
-                     top_k: int = 5) -> Optional[str]:
+    def canonicalize(self, question: str, min_score: float = 0.35, top_k: int = 5) -> Optional[str]:
         """The nearest template that asks the same question, or None.
 
         The template is answered in place of the question, so its own dates, numbers and
         names would be answered too: only a template with the question's slots and no other
         content words is used (see same_slots).
         """
-        for score, cand in self.route(question, shop=shop, top_k=top_k):
+        for score, cand in self.route(question, top_k=top_k):
             if score < min_score:
                 break
             if same_slots(question, cand["raw"]):

@@ -29,6 +29,7 @@ class PhraseTests(unittest.TestCase):
         labels = pd.Series(["Tại tiệm", "Zalo", "Sàn TMĐT"])
         self.assertEqual(_match_codes("tại quầy", labels, CHANNEL_WORDS), {"Tại tiệm"})
         self.assertEqual(_match_codes("qua điện thoại", labels, CHANNEL_WORDS), set())
+        self.assertEqual(_match_codes("sàn thương mại điện tử", labels, CHANNEL_WORDS), {"Sàn TMĐT"})
 
     def test_each_entity_amount_is_a_table(self):
         self.assertTrue(asks_each_amount("3 khách nợ nhìu nhứt là ai, từg ngừi kòn nợ bnhiu giùm nhoa"))

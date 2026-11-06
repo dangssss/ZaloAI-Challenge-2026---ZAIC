@@ -49,7 +49,7 @@ def solve_customer_threshold(question: str, as_of_date: str, ws: Any, engine: An
         return None
 
     # Must ask for customer count with threshold orders
-    m = re.search(r"(?:mua\s+(?:tu|it nhat|>=|≥)|it nhat\s+|>=?\s*|≥\s*)(\d+)\s+don", q)
+    m = re.search(r"(?:mua\s+(?:tu|it nhat|>=|≥)\s*|it nhat\s+|>=?\s*|≥\s*)(\d+)\s+don", q)
     if not m:
         return None
 
@@ -61,61 +61,15 @@ def solve_customer_threshold(question: str, as_of_date: str, ws: Any, engine: An
     try:
         period = resolve_period(engine, question, as_of_date)
         
-        # Check if _customer_id exists in sales and whether customer IDs map 1-to-1 or are fragmented
-        sales_cols = [c[0].lower() for c in ws.duckdb_conn.execute("DESCRIBE sales").fetchall()]
-        has_cid = "_customer_id" in sales_cols
-        
-        use_cid = False
-        if has_cid:
-            stats = ws.duckdb_conn.execute("""
-                SELECT COUNT(DISTINCT _customer), COUNT(DISTINCT _customer_id)
-                FROM sales
-                WHERE _customer IS NOT NULL AND TRIM(_customer) != ''
-                  AND LOWER(_customer) NOT IN ('lẻ', 'kl', 'khách lẻ')
-            """).fetchone()
-            if stats and stats[0] > 0 and stats[1] > 0:
-                ratio = stats[1] / stats[0]
-                if ratio <= 1.05:
-                    use_cid = True
-        
-        anon_list = ", ".join(f"'{x}'" for x in ANONYMOUS_CUSTOMERS)
-        if use_cid:
-            query = f"""
-            SELECT COUNT(*) FROM (
-                SELECT _customer_id
-                FROM sales
-                WHERE CAST(_order_date AS DATE) >= '{period.start}'
-                  AND CAST(_order_date AS DATE) <= '{period.end}'
-                  AND _is_valid_order = true
-                  AND _customer IS NOT NULL AND TRIM(_customer) != ''
-                  AND _customer_id IS NOT NULL AND TRIM(CAST(_customer_id AS VARCHAR)) != ''
-                  AND LOWER(TRIM(_customer)) NOT IN ({anon_list})
-                  AND LOWER(_customer) NOT LIKE '%khách lẻ%'
-                  AND LOWER(_customer) NOT LIKE '%khach le%'
-                  AND LOWER(_customer) NOT LIKE '%vang lai%'
-                GROUP BY _customer, _customer_id
-                HAVING COUNT(DISTINCT _order_id) >= {k_val}
-            )
-            """
-        else:
-            query = f"""
-            SELECT COUNT(*) FROM (
-                SELECT _customer
-                FROM sales
-                WHERE CAST(_order_date AS DATE) >= '{period.start}'
-                  AND CAST(_order_date AS DATE) <= '{period.end}'
-                  AND _is_valid_order = true
-                  AND _customer IS NOT NULL AND TRIM(_customer) != ''
-                  AND LOWER(TRIM(_customer)) NOT IN ({anon_list})
-                  AND LOWER(_customer) NOT LIKE '%khách lẻ%'
-                  AND LOWER(_customer) NOT LIKE '%khach le%'
-                  AND LOWER(_customer) NOT LIKE '%vang lai%'
-                GROUP BY _customer
-                HAVING COUNT(DISTINCT _order_id) >= {k_val}
-            )
-            """
-        cnt = ws.duckdb_conn.execute(query).fetchone()[0] or 0
-        return "number", int(cnt), CONFIDENCE, f"§3 số khách mua ít nhất {k_val} đơn"
+        # One customer is one customer key (the shop's customer code where it has one): a name
+        # written with the phone after it, or with a dash, is the same customer (§9).
+        from demo_lab.engine.plan_context import build_sales_context
+        lines = build_sales_context(ws).lines
+        rows = lines[lines["order_valid"] & lines["customer_key"].notna()
+                     & (lines["day"] >= period.start) & (lines["day"] <= period.end)]
+        orders = rows.groupby("customer_key")["order_id"].nunique()
+        cnt = int((orders >= k_val).sum())
+        return "number", cnt, CONFIDENCE, f"§3 số khách mua ít nhất {k_val} đơn"
     except Exception:
         return None
 
@@ -249,24 +203,14 @@ def solve_product_threshold(question: str, as_of_date: str, ws: Any, engine: Any
 
     try:
         period = resolve_period(engine, question, as_of_date)
-        query = f"""
-        SELECT _order_id, _product, _category
-        FROM sales
-        WHERE CAST(_order_date AS DATE) >= '{period.start}'
-          AND CAST(_order_date AS DATE) <= '{period.end}'
-          AND _is_valid_order = true
-          AND _product IS NOT NULL AND TRIM(_product) != ''
-        """
-        rows = ws.duckdb_conn.execute(query).fetchall()
-        from collections import defaultdict
-        prod_orders = defaultdict(set)
-        for oid, prod_name, cat in rows:
-            p_f = fold(prod_name or "")
-            c_f = fold(cat or "")
-            if any(k in p_f or k in c_f for k in ["phi dich vu", "phi phuc vu", "phu phi", "dich vu"]):
-                continue
-            prod_orders[p_f].add(oid)
-        cnt = sum(1 for prod_name, oids in prod_orders.items() if len(oids) >= k_val)
+        # Items of valid orders (§1), every spelling of an item one item (§8), no service fee (§3).
+        # The sales context holds these on every shop; a raw "_category" column is not on all of them.
+        from demo_lab.engine.plan_context import build_sales_context
+        lines = build_sales_context(ws).lines
+        goods = lines[lines["order_valid"] & ~lines["is_service_fee"] & (lines["product"].astype(str).str.strip() != "")
+                      & (lines["day"] >= period.start) & (lines["day"] <= period.end)]
+        fee = goods["category"].astype(str).map(fold).str.contains("phi dich vu|phi phuc vu|phu phi", regex=True)
+        cnt = int((goods[~fee].groupby("product_key")["order_id"].nunique() >= k_val).sum())
         return "number", int(cnt), CONFIDENCE, f"§1/§2 số sản phẩm có mặt trong ít nhất {k_val} đơn"
     except Exception:
         return None

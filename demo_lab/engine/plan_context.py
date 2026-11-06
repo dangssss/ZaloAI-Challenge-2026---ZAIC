@@ -47,6 +47,7 @@ CHANNEL_WORDS = {
     "tai quay": "store", "tai cua hang": "store", "tai tiem": "store", "tai quan": "store",
     "truc tiep": "store", "offline": "store", "dien thoai": "phone", "goi dien": "phone",
     "hotline": "phone", "zalo oa": "zalo_oa", "zalo": "zalo_oa", "san tmdt": "san", "tmdt": "san",
+    "thuong mai dien tu": "san",
     "online": "online", "website": "online", "grab": "grab", "shopee": "shopee",
     "facebook": "facebook", "fanpage": "facebook", "instagram": "facebook", "tiktok": "tiktok",
 }
@@ -134,6 +135,39 @@ def _order_hours(ws: Any, sales: pd.DataFrame, views: CanonicalViews) -> pd.Seri
                 if parsed.notna().any():
                     return parsed.where(parsed.notna(), hours)
     return hours
+
+
+_COMBO = re.compile(r"^(?P<drink>.+?)\s*\+\s*(?:(?P<n>\d+)\s+)?(?P<top>[^()+]+?)\s*\((?P<price>[\d.,]+)\s*(?:đ|d|k)?\)\s*$")
+
+
+def split_toppings(lines: pd.DataFrame) -> pd.DataFrame:
+    """§6 cà phê: a topping written in the drink's cell ("Cà phê sữa (M) + Trân châu đen (7.000đ)")
+    is a second item; its quantity and money go to the topping item, the drink keeps the rest."""
+    parts = lines["product"].str.extract(_COMBO)
+    combo = parts["drink"].notna()
+    if not combo.any():
+        return lines
+    known = {product_key(n): n for n in lines.loc[~combo, "product"].unique()}
+
+    def topping_name(top: str) -> str:
+        key = product_key(top)
+        hit = next((name for k, name in known.items() if k == key or k.endswith(" " + key)), None)
+        return hit or f"Topping {top.strip()}"
+
+    price = parts.loc[combo, "price"].map(lambda v: float(re.sub(r"[.,]", "", v)))
+    count = parts.loc[combo, "n"].fillna("1").astype(float)
+    drinks = lines.loc[combo].copy()
+    top_money = price * drinks["qty"]
+    tops = drinks.copy()
+    drinks["product"] = parts.loc[combo, "drink"].str.strip()
+    drinks["amount"] = drinks["amount"] - top_money
+    tops["product"] = parts.loc[combo, "top"].map(topping_name)
+    tops["qty"] = tops["base_qty"] = drinks["qty"] * count
+    tops["amount"] = top_money
+    tops["cost"] = float("nan")
+    tops["price"] = price / count
+    tops.index = range(int(lines.index.max()) + 1, int(lines.index.max()) + 1 + len(tops))
+    return pd.concat([lines.loc[~combo], drinks, tops]).sort_index(kind="stable")
 
 
 def _convert_to_base(lines: pd.DataFrame, views: Any) -> pd.Series:
@@ -270,6 +304,7 @@ def build_sales_context(ws: Any) -> SalesContext:
     _repair_quantities(lines)
     lines["month"] = lines["day"].str[:7]
     lines["weekday"] = days.dt.day_of_week + 2  # Vietnamese numbering: thứ 2 = Monday ... 8 = Sunday
+    lines = split_toppings(lines)
     lines["product_key"] = lines["product"].map(product_key)
     lines["is_service_fee"] = lines["product_key"].str.contains(SERVICE_FEE_KEY, regex=False)
     lines["order_cancelled"] = lines["order_id"].isin(cancelled)
@@ -306,7 +341,11 @@ def build_sales_context(ws: Any) -> SalesContext:
     product_codes = {}
     if catalog is not None and {"product", "product_code"} <= set(catalog.columns):
         product_codes = {product_key(n): str(c) for n, c in zip(catalog["product"], catalog["product_code"]) if pd.notna(n)}
-    names = lines.loc[~lines["is_service_fee"] & (lines["product"] != ""), ["product_key", "product"]].drop_duplicates("product_key")
+    # one display name per item: the spelling written most often ("Cà phê muối (M)", not a
+    # line's "CA PHE MUOI (M)"); ties by first appearance
+    named = lines.loc[~lines["is_service_fee"] & (lines["product"] != ""), ["product_key", "product"]]
+    counts = named.groupby(["product_key", "product"], sort=False).size().reset_index(name="n")
+    names = counts.sort_values("n", ascending=False, kind="stable").drop_duplicates("product_key")
     valid_days = lines["day"].dropna()
     context = SalesContext(
         lines=lines, views=views,
@@ -420,6 +459,15 @@ def compare_period(period: Period, kind: str) -> Period:
     """The period a change or difference is measured against."""
     if kind == "same_period_last_year":
         return Period(_shift_year(period.start, -1), _shift_year(period.end, -1))
+    if kind == "same_days_previous_month":
+        # §2 "tháng này so với tháng trước": day 1 to today's day number of last month
+        # (to the month's end when last month is shorter). Computed here: the engine's own
+        # previous window can be another one (the same days a year before).
+        start, end = date.fromisoformat(period.start), date.fromisoformat(period.end)
+        if start.day == 1 and start.year == end.year and start.month == end.month:
+            prev_end = start - timedelta(days=1)
+            prev_start = prev_end.replace(day=1)
+            return Period(prev_start.isoformat(), prev_start.replace(day=min(end.day, prev_end.day)).isoformat())
     if kind in ("previous_period", "same_days_previous_month") and period.prev_start and period.prev_end:
         return Period(period.prev_start, period.prev_end)
     if kind == "previous_period":
