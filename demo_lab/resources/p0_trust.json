@@ -299,28 +299,12 @@
    8
   ],
   "table:top # khach no nhieu nhat": [
-   20,
-   20
+   10,
+   10
   ],
   "unanswerable:du lieu khong co thong tin": [
    7,
    7
-  ],
-  "list:nhom tuoi no den het ngay": [
-   20,
-   20
-  ],
-  "number:tong cong no con lai den het": [
-   20,
-   20
   ]
- },
- "number:# tong so luong tinh": [
-  40,
-  40
- ],
- "number:# # tong so luong tinh": [
-  40,
-  40
- ]
+ }
 }

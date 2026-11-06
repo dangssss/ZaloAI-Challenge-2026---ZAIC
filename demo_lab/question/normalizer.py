@@ -211,17 +211,12 @@ COLLOCATION_RULES: tuple[tuple[re.Pattern[str], str], ...] = (
     (re.compile(r"\bchay\s+hang\s+nhat\b", re.IGNORECASE), "bán chạy nhất"),
     (re.compile(r"\bhut\s+khach\s+nhat\b", re.IGNORECASE), "bán chạy nhất"),
     # Customer slang
-    (re.compile(r"\bkhach\s+(?:ruot|moi|quen)\b", re.IGNORECASE), "khách thân thiết"),
+    (re.compile(r"\bkhach\s+(?:ruot|quen)\b", re.IGNORECASE), "khách thân thiết"),  # "khách mới" is a new customer, not a loyal one
     (re.compile(r"\bkhach\s+vang\s+lai\b", re.IGNORECASE), "khách lẻ"),
     (re.compile(r"\bkhach\s+qua\s+duong\b", re.IGNORECASE), "khách lẻ"),
     # Money slang: "3 củ" -> 3 triệu đồng, "5 loét" -> 500.000 đồng
     (re.compile(r"(?<![\w.,/])(\d+)\s*(?:củ|cu)\b(?!\s*(?:cải|cai|dền|den|khoai|sắn|san|hành|hanh|tỏi|toi|gừng|gung|sả|sa|đậu|dau|sạc|sac|loa))", re.IGNORECASE), r"\1 triệu đồng"),
     (re.compile(r"(?<![\w.,/])(\d+)\s*(?:loét|loet|xị|xi)\b(?!\s*(?:rượu|ruou|nước|nuoc))", re.IGNORECASE), r"\100.000 đồng"),
-    # Miss 1 fix: "khách trung thực nhất" -> "khách trung thành nhất"
-    (re.compile(r"\btrung\s+th[uự]c\s+nh[aấ]t\b", re.IGNORECASE), "trung thành nhất"),
-    (re.compile(r"\btrung\s+thuc\s+nhat\b", re.IGNORECASE), "trung thành nhất"),
-    (re.compile(r"\btrung\s+th[uự]c\b", re.IGNORECASE), "trung thành"),
-    (re.compile(r"\btrung\s+thuc\b", re.IGNORECASE), "trung thành"),
     (LONE_HOW_MANY, "bao nhiêu"),
     # "Thang nay toi gio" without marks is this month; "mấy tháng nay" (lately) is not one month
     (re.compile(r"(?<!\w)(?<!mấy )(?<!may )(?<!các )(?<!cac )(?<!vài )(?<!vai )(?<!những )(?<!nhung )(?<!\d )"
