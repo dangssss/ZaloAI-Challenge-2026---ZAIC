@@ -211,10 +211,10 @@ class Pipeline:
                 return pruned_pred, f"pruned:{found[1]}"
         return OutputFormatter.format(question["id"], "abstain", None), f"misread:{found[0]}"
 
-    def _fallback_ok(self, p0: dict[str, Any], reason: Optional[str], expected_type: Optional[str] = None) -> bool:
+    def _fallback_ok(self, p0: dict[str, Any], reason: Optional[str], expected_type: Optional[str] = None, question_text: str = "") -> bool:
         if p0.get("type") in (None, "abstain"):
             return False
-        if expected_type and p0.get("type") != expected_type:
+        if expected_type and not is_type_compatible(p0.get("type"), expected_type, question_text):
             return False
         precision = self.trust.precision(signature(reason, p0.get("type")))
         # Safe fallback: do not fall back to low-confidence P0 (avoid negative penalty)
@@ -339,15 +339,14 @@ class Pipeline:
                 return p0, "consensus_unanswerable"
 
         # Unanswerable Handling: LLM or P0 recognizes out-of-scope/unanswerable question
-        if llm_type == "unanswerable":
-            if p0_type in (None, "abstain"):
-                if self.policy not in ("router", "tiered") or self.llm_trust.passes(trace.llm_status):
-                    return llm, "llm_unanswerable"
-                return OutputFormatter.format(question["id"], "abstain", None), "llm_gated"
-            elif p0_type == "unanswerable":
-                return llm, "agreed_unanswerable"
-        if p0_type == "unanswerable" and llm_type in (None, "abstain"):
+        if llm_type == "unanswerable" and p0_type == "unanswerable":
+            return llm, "consensus_unanswerable"
+        if p0_type == "unanswerable":
             return p0, "p0_unanswerable"
+        if llm_type == "unanswerable":
+            if self.policy not in ("router", "tiered") or self.llm_trust.passes(trace.llm_status):
+                return llm, "llm_unanswerable"
+            return OutputFormatter.format(question["id"], "abstain", None), "llm_gated"
 
         # Tầng 2: Semantic-Guided Hybrid Execution (DuckDB deterministic calculation)
         engine = getattr(self, "engine", None) or TemporalEngine()
@@ -395,7 +394,7 @@ class Pipeline:
 
         def _check_fallback(cand, r, exp):
             try:
-                return self._fallback_ok(cand, r, exp)
+                return self._fallback_ok(cand, r, exp, q_text)
             except TypeError:
                 return self._fallback_ok(cand, r)
 
@@ -518,11 +517,13 @@ def is_type_compatible(cand_type: Optional[str], expected_type: Optional[str], q
         if expected_type in ("number", "percent", "date", "string"):
             multi_indicators = (
                 "moi ben", "tung ben", "moi loai", "tung loai", "moi thang", "cac thang",
-                "lan luot", "tuoi no", "nhom tuoi", "chan va le", "hop chan", "cai le"
+                "lan luot", "tuoi no", "nhom tuoi", "chan va le", "hop chan", "cai le",
+                "tai quay", "dien thoai", "online", "truc tiep", "nhap", "xuat",
+                "va", "voi", ","
             )
             if any(ind in q_clean for ind in multi_indicators):
                 return True
-            if q_clean.count("bao nhieu") >= 2 or q_clean.count("bnhiu") >= 2 or q_clean.count("may") >= 2:
+            if len(re.findall(r"\b(?:bao nhieu|bn|bnhiu|may|mays)\b", q_clean)) >= 2:
                 return True
             if "top" in q_clean or re.search(r"\b\d+\s+(?:mat hang|mon|khach|sp|loai)\b", q_clean):
                 return True

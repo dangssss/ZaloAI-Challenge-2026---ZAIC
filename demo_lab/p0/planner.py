@@ -36,6 +36,21 @@ ASKED_KINDS = (("staff", re.compile(r"\bnhan vien\b|\bthu ngan\b")),
                ("customer", re.compile(r"\bkhach\b")))
 
 
+def _safe_expected_type(question: str) -> str:
+    from demo_lab.question.normalizer import fold
+    q_fold = fold(question)
+    expected = detect_expected_type(question)
+    if expected == "percent":
+        if re.search(r"\b(?:bao nhieu|bn|bnhiu|may)\s+(?:chai|lon|kg|hop|vien|goi|cai|chiec|khach|don|ly|tuyp|mon|sp)\b", q_fold):
+            return "number"
+        if not any(k in q_fold for k in ["%", "phan tram", "ti le", "ty le", "tang", "giam", "bien dong"]):
+            return "number"
+    if expected == "list":
+        if re.search(r"\b(?:con may|may cai|may chai|may hop|may vien|may don|may mon)\b", q_fold) and not re.search(r"\btop\b|\bcac\b|\bnhung\b|\blan luot\b|\bva\b", q_fold):
+            return "number"
+    return expected
+
+
 def kind_names(ws: Any) -> dict[str, set[str]]:
     """The shop's staff, customer, product and supplier names, as keys."""
     context = build_sales_context(ws)
@@ -437,7 +452,7 @@ class LabPlanner:
             # a deterministic answer beats a model guess whenever both are possible.
             ranked = solve_rankings(question, as_of_date, ws, self.temporal_engine)
             if ranked:
-                return self.planner._enforce_type_guard(*ranked, detect_expected_type(question), ws, question)
+                return self.planner._enforce_type_guard(*ranked, _safe_expected_type(question), ws, question)
             # §1/§3/§6 shares (category, active ingredient, prescription, channel,
             # payment, customer group, loyalty) are one measure over another; the
             # denominator is always the whole shop's revenue in the same period.
@@ -447,7 +462,7 @@ class LabPlanner:
             result = solve(question, as_of_date, ws, self.temporal_engine)
             if result:
                 # Same type/sanity guard the planner applies to its own solvers.
-                return self.planner._enforce_type_guard(*result, detect_expected_type(question), ws, question)
+                return self.planner._enforce_type_guard(*result, _safe_expected_type(question), ws, question)
         answer_type, value, confidence, reason = self._planner_answer(question, as_of_date, ws)
         if answer_type not in (None, "abstain", "unanswerable") and self._open_period(question, as_of_date):
             return "abstain", None, 0.0, f"intent open_period: {reason}"

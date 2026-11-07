@@ -12,6 +12,10 @@ from demo_lab.evaluation.runs import LabConfig, prepare_run, split_by_shop, load
 from demo_lab.evaluation.scoring import score_answer
 from demo_lab.paths import RUNS_DIR
 
+import shutil
+if (RUNS_DIR / "eval_val").exists():
+    shutil.rmtree(RUNS_DIR / "eval_val")
+
 print("Loading held-out validation split (710 questions across held-out businesses)...")
 config = LabConfig(root=ROOT, run_dir=RUNS_DIR / "eval_val")
 prepare_run(config)

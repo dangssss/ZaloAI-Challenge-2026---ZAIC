@@ -17,7 +17,7 @@ def _q(text: str) -> str:
 
 def solve_stock_value(question: str, as_of_date: str, ws: Any, engine: Any) -> Optional[Result]:
     q = _q(question)
-    if not re.search(r"gia von.*tien hang|tien hang.*gia von|gia tri ton kho|gia tri hang ton|tien hang nam trong kho|hang ton.*theo gia von", q):
+    if not re.search(r"gia von.*(?:tien|tri|dang)|(?:tien|tri|dang|con|hang|kho).*gia von|gia tri ton kho|gia tri hang ton|tien hang nam trong kho|hang (?:ton|con).*gia von", q):
         return None
 
     try:

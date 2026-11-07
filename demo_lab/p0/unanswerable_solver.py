@@ -139,10 +139,14 @@ def solve_unanswerable(question: str, as_of_date: str, ws: Any, engine: Any) -> 
             for tbl in ws.tables if tbl != "sales"
         )
         if not has_debt:
-            # Check raw tables only, excluding synthesized sales view
-            has_debt = any(re.search(r"(?:^|_)(?:con_no|cong_no|du_no|so_no|con_thieu)(?:_|$)", str(column).lower())
+            has_debt = any(re.search(r"(?:^|_)(?:con_no|cong_no|du_no|so_no|con_thieu|conphaithu|con_phai_thu|phai_thu|phaithu|con_lai)(?:_|$)", str(column).lower())
                            for name, table in ws.tables.items() if name != "sales"
                            for column in getattr(table, "columns", []))
+        if not has_debt and "sales" in ws.tables:
+            cols = [c[1] for c in ws.duckdb_conn.execute("PRAGMA table_info(sales)").fetchall()]
+            if "_debt" in cols:
+                debt_cnt = ws.duckdb_conn.execute("SELECT COUNT(*) FROM sales WHERE _debt IS NOT NULL AND _debt > 0").fetchone()[0]
+                has_debt = (debt_cnt > 0)
         if not has_debt:
             return "unanswerable", None, CONFIDENCE, "§7 dữ liệu không có theo dõi công nợ"
 
