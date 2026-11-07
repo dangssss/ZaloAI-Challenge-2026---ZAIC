@@ -157,8 +157,7 @@ def contradiction(question: str, answer_type: Optional[str], reason: Optional[st
             return "shift_vs_total_revenue"
         if re.search(r"\b(?:shopee|lazada|tiktok|grab|baemin|fanpage|website|online|kenh)\b", words) and not re.search(r"\b(?:dien thoai|zalo|tai quay|cua hang)\b", words) and TOTAL_REVENUE_REASON.search(reason_str):
             return "channel_vs_total_revenue"
-        if re.search(r"doanh thu tuan trc cua cua hang|doanh thu tuan truoc cua cua hang", words) and TOTAL_REVENUE_REASON.search(reason_str):
-            return "invalid_total_revenue"
+
     if re.search(r"dien thoai|zalo|kenh|tai quay", words) and PRODUCT_RANKING_REASON.search(reason_str):
         return "channel_vs_ranking"
     if re.search(r"ai la khach|khach hang nao|khach nao", words) and re.search(r"so luong don|order count", reason_str, re.IGNORECASE):

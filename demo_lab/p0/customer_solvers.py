@@ -121,63 +121,40 @@ def solve_customer_group_revenue(question: str, as_of_date: str, ws: Any, engine
 def solve_customer_debt_changes(question: str, as_of_date: str, ws: Any, engine: Any) -> Optional[Result]:
     """Solve customer debt changes [nợ thêm, trả được] in period."""
     q = _q(question)
-    if not any(k in q for k in ["no them", "tra no", "tra bot no"]) or not any(k in q for k in ["hai so", "2 so", "lan luot", "thu tu"]):
+    has_dual_debt = (
+        (any(k in q for k in ["no them", "ghi no them", "no tang"]) and any(k in q for k in ["tra no", "tra bot no", "tra duoc", "da tra"])) or
+        (any(k in q for k in ["no them", "tra no", "tra bot no"]) and any(k in q for k in ["hai so", "2 so", "lan luot", "thu tu"]))
+    )
+    if not has_dual_debt:
         return None
 
     try:
-        if "don_hang" not in ws.tables or "khach_hang" not in ws.tables:
-            return None
-        
-        kh_rows = ws.duckdb_conn.execute("SELECT makhachhang, tengoi FROM khach_hang").fetchall()
-        target_mkh = None
+        from demo_lab.engine.plan_context import build_sales_context, Period
+        from demo_lab.engine.debt import debt_value
+
+        context = build_sales_context(ws)
+        lines = context.lines
+
+        # Match customer name from question
+        cust_df = lines[["customer_key", "customer_name"]].dropna().drop_duplicates()
+        target_key = None
         target_name = None
-        for mkh, name in kh_rows:
-            if fold(name) in q:
-                target_mkh = mkh
-                target_name = name
+        for _, row in cust_df.iterrows():
+            ckey, cname = str(row["customer_key"]), str(row["customer_name"])
+            clean_name = re.sub(r"[\s\-\(\)\d]+$", "", cname).strip()
+            if fold(clean_name) in q or fold(cname) in q:
+                target_key = ckey
+                target_name = clean_name
                 break
-        if not target_mkh:
+
+        if not target_key:
             return None
-            
+
         period = resolve_period(engine, question, as_of_date)
-        
-        # Incurred debt in period
-        q_no = f"""
-            SELECT COALESCE(SUM(tongthanhtoan), 0)
-            FROM don_hang
-            WHERE makhachhang = '{target_mkh}'
-              AND SUBSTR(thoigianlap, 1, 10) >= '{period.start}'
-              AND SUBSTR(thoigianlap, 1, 10) <= '{period.end}'
-              AND tinhtrang NOT IN ('Đã hủy', 'da huy', 'cancelled')
-              AND (phuongthuctt = 'debt' OR conphaithu > 0)
-        """
-        no_them = ws.duckdb_conn.execute(q_no).fetchone()[0] or 0
+        added = debt_value(context, "debt_added", period, period.end, customer_keys={target_key})
+        repaid = debt_value(context, "debt_repaid", period, period.end, customer_keys={target_key})
 
-        # Paid debt in period
-        if "thanh_toan" in ws.tables:
-            q_tra = f"""
-                SELECT COALESCE(SUM(p.sotienthu), 0)
-                FROM thanh_toan p
-                JOIN don_hang d ON p.mahoadon = d.mahoadon
-                WHERE d.makhachhang = '{target_mkh}'
-                  AND SUBSTR(p.ngaygiothu, 1, 10) >= '{period.start}'
-                  AND SUBSTR(p.ngaygiothu, 1, 10) <= '{period.end}'
-                  AND (d.phuongthuctt = 'debt' OR p.phuongthuc = 'debt' OR d.conphaithu > 0)
-            """
-            tra_no = ws.duckdb_conn.execute(q_tra).fetchone()[0] or 0
-        else:
-            q_tra_fallback = f"""
-                SELECT COALESCE(SUM(khachdatra), 0)
-                FROM don_hang
-                WHERE makhachhang = '{target_mkh}'
-                  AND SUBSTR(thoigianlap, 1, 10) >= '{period.start}'
-                  AND SUBSTR(thoigianlap, 1, 10) <= '{period.end}'
-                  AND tinhtrang NOT IN ('Đã hủy', 'da huy', 'cancelled')
-                  AND (phuongthuctt = 'debt' OR conphaithu > 0)
-            """
-            tra_no = ws.duckdb_conn.execute(q_tra_fallback).fetchone()[0] or 0
-
-        return "list", [int(no_them), int(tra_no)], CONFIDENCE, f"§4 nợ thêm và trả được của {target_name}"
+        return "list", [int(half_up(added)), int(half_up(repaid))], CONFIDENCE, f"§4 nợ thêm và trả được của {target_name}"
     except Exception:
         return None
 

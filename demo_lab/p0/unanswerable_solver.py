@@ -66,28 +66,35 @@ def solve_unanswerable(question: str, as_of_date: str, ws: Any, engine: Any) -> 
 
     # 2. Customer groups / loyalty tiers
     if re.search(r"\b(?:nhom than thiet|nhom khach|khach nhom|hang khach hang|hang thanh vien|khach vip|nhom si|khach si)\b", q):
-        has_group = any("nhom_khach" in fold(tbl) or "nhomkhach" in fold(tbl) for tbl in ws.tables)
-        if not has_group:
-            all_cols = [c for tbl in ws.tables.values() for c in tbl.columns]
-            has_group = any(k in fold(c).replace("_", "") for c in all_cols for k in ["nhomkhach", "loaikhachhang", "loaihinhkh", "hangthanhvien", "hangkhachhang"])
-        if not has_group and "sales" in ws.tables:
-            group_list = []
+        group_list = []
+        if "sales" in ws.tables:
             cols = [c[1] for c in ws.duckdb_conn.execute("PRAGMA table_info(sales)").fetchall()]
-            # A shop whose customer list records no group has no `_customer_group` column
-            # at all; DuckDB then fails the query instead of answering it (BinderException).
             if any(c.lower() == "_customer_group" for c in cols):
                 group_list = [g[0] for g in ws.duckdb_conn.execute("""
                     SELECT DISTINCT LOWER(_customer_group)
                     FROM sales
                     WHERE _customer_group IS NOT NULL AND TRIM(_customer_group) != ''
                 """).fetchall()]
-            all_groups = " ".join(fold(g) for g in group_list)
-            if re.search(r"than thiet|vip|vang|bac|kim cuong", q):
-                has_group = any(k in all_groups for k in ["than thiet", "vip", "vang", "bac", "kim cuong"])
-            elif re.search(r"si\b", q):
-                has_group = any("si" in fold(g) for g in group_list)
-            else:
-                has_group = len(group_list) > 0
+        if not group_list:
+            for t_name, tbl in ws.tables.items():
+                if t_name == "sales":
+                    continue
+                for c in getattr(tbl, "columns", []):
+                    if any(k in fold(c).replace("_", "") for k in ["nhomkhach", "loaikhachhang", "loaihinhkh", "hangthanhvien", "hangkhachhang"]):
+                        try:
+                            vals = [str(x).strip().lower() for x in tbl[c].dropna().unique() if str(x).strip()]
+                            group_list.extend(vals)
+                        except Exception:
+                            pass
+
+        all_groups = " ".join(fold(g) for g in group_list)
+        if re.search(r"than thiet|vip|vang|bac|kim cuong", q):
+            has_group = any(k in all_groups for k in ["than thiet", "vip", "vang", "bac", "kim cuong"])
+        elif re.search(r"si\b", q):
+            has_group = any("si" in fold(g) for g in group_list)
+        else:
+            has_group = len(group_list) > 0
+
         if not has_group and _groups(ws):
             named = re.search(r"\bnhom (?!khach\b)(\w+)", q)  # "nhóm sỉ": the group the question names
             has_group = not named or any(named.group(1) in g for g in _groups(ws))
@@ -129,14 +136,13 @@ def solve_unanswerable(question: str, as_of_date: str, ws: Any, engine: Any) -> 
     if re.search(r"\b(?:con thieu|con no|so tien con thieu|so tien con no|so no|cong no|ghi no|tra no|no them|tra bot no)\b", q):
         has_debt = any(
             any(k in fold(tbl) for k in ["congno", "sono", "tragop", "so_no", "soquy"])
-            for tbl in ws.tables
+            for tbl in ws.tables if tbl != "sales"
         )
         if not has_debt:
-            # A shop records debt when some column holds it, even if every value is 0
-            # (then the answer is 0, not §7). app.ingestion writes _debt = 0 for shops
-            # without such a column, so the loaded value cannot tell the two apart.
-            has_debt = any(re.search(r"(?:^|_)(?:con_no|cong_no|du_no|so_no|debt|con_thieu)(?:_|$)", str(column))
-                           for table in ws.tables.values() for column in getattr(table, "columns", []))
+            # Check raw tables only, excluding synthesized sales view
+            has_debt = any(re.search(r"(?:^|_)(?:con_no|cong_no|du_no|so_no|con_thieu)(?:_|$)", str(column).lower())
+                           for name, table in ws.tables.items() if name != "sales"
+                           for column in getattr(table, "columns", []))
         if not has_debt:
             return "unanswerable", None, CONFIDENCE, "§7 dữ liệu không có theo dõi công nợ"
 

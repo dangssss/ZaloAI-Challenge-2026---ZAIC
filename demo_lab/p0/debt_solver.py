@@ -102,7 +102,7 @@ def solve_debt(question: str, as_of_date: str, ws: Any, temporal_engine: Any) ->
 
     # 2. Specific Aged Debt (e.g., "tuổi quá 15 ngày còn bao nhiêu tiền")
     age_cond = _extract_age_condition(q)
-    if age_cond and re.search(r"con (bao nhieu|bn|bnhiu|nhiu|may)|so tien|bao nhieu tien", q):
+    if age_cond and re.search(r"con (?:no )?(?:tong cong )?(?:bao nhieu|bn|bnhiu|nhiu|may)|so tien|bao nhieu tien|con no tong cong", q):
         op, limit = age_cond
         try:
             check_coverage(context, Period(ref_date, ref_date))

@@ -220,7 +220,7 @@ COLLOCATION_RULES: tuple[tuple[re.Pattern[str], str], ...] = (
     (LONE_HOW_MANY, "bao nhiêu"),
     # "Thang nay toi gio" without marks is this month; "mấy tháng nay" (lately) is not one month
     (re.compile(r"(?<!\w)(?<!mấy )(?<!may )(?<!các )(?<!cac )(?<!vài )(?<!vai )(?<!những )(?<!nhung )(?<!\d )"
-                r"(tháng)\s+nay(?!\w)", re.IGNORECASE), r"\1 này"),
+                r"(tháng|tuần|tuan)\s+nay(?!\w)", re.IGNORECASE), r"\1 này"),
 
 )
 

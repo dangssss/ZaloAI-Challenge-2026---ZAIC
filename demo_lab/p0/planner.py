@@ -321,6 +321,11 @@ class LabPlanner:
             if debt_res:
                 return self.planner._enforce_type_guard(*debt_res, debt_res[0], ws, question)
 
+            from demo_lab.p0.profit_solver import solve_gross_profit
+            profit_res = solve_gross_profit(question, as_of_date, ws, self.temporal_engine)
+            if profit_res:
+                return self.planner._enforce_type_guard(*profit_res, profit_res[0], ws, question)
+
             cgr = solve_customer_group_revenue(question, as_of_date, ws, self.temporal_engine)
             if cgr:
                 return self.planner._enforce_type_guard(*cgr, "number", ws, question)
