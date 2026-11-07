@@ -92,22 +92,25 @@ class Arbiter:
         Returns (winning_candidate, verdict) if confident consensus is reached,
         or (None, reason) when Zero-Error Shield must trigger (abstain).
         """
-        p0_valid = p0.get("type") not in NO_ANSWER
-        llm_valid = llm.get("type") not in NO_ANSWER
+        p0_type = p0.get("type")
+        llm_type = llm.get("type")
+        p0_valid = p0_type not in NO_ANSWER
+        llm_valid = llm_type not in NO_ANSWER
         hybrid_valid = hybrid is not None and hybrid.get("type") not in NO_ANSWER
 
-        # Tầng 1: Value Agreement
+        # Tầng 1: Value Agreement (Đồng thuận giá trị giữa P0 và LLM)
         if p0_valid and llm_valid and not disagree(p0, llm):
-            if expected_type is None or p0.get("type") == expected_type:
-                return p0, "consensus_p0_llm_agree"
+            return p0, "consensus_p0_llm_agree"
+        if p0_type == "unanswerable" and llm_type == "unanswerable":
+            return p0, "consensus_unanswerable"
 
         # Tầng 3: Discrepancy Breakdown on 4 Axes
         if expected_type is not None:
-            if p0_valid and p0.get("type") != expected_type:
+            if p0_valid and p0_type != expected_type and p0_type != "unanswerable":
                 p0_valid = False
-            if llm_valid and llm.get("type") != expected_type:
+            if llm_valid and llm_type != expected_type and llm_type != "unanswerable":
                 llm_valid = False
-            if hybrid_valid and hybrid.get("type") != expected_type:
+            if hybrid_valid and hybrid.get("type") != expected_type and hybrid.get("type") != "unanswerable":
                 hybrid_valid = False
 
         if unmatched:

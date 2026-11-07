@@ -39,7 +39,7 @@ from app.decision import DecisionController
 from app.output import OutputFormatter
 from app.temporal import TemporalEngine
 from demo_lab.guard.answer_guard import check
-from app.planner import detect_expected_type
+from app.planner import detect_expected_type, strip_accents
 from demo_lab.guard.arbiter import Arbiter, disagree
 from demo_lab.p0.intent import ASKS_AMOUNT, ASKS_ENTITY, QUALIFIERS, unread
 from demo_lab.p0.planner import LabPlanner
@@ -294,8 +294,9 @@ class Pipeline:
 
     def _settle(self, question: dict[str, Any], p0: dict[str, Any], llm: dict[str, Any], trace: Trace, ws: Any = None) -> tuple[dict[str, Any], str]:
         """P0 and the LLM disagree on a question P0's solver read only in part: evidence decides, else abstain."""
-        expected = detect_expected_type(trace.normalized)
-        kinds = (p0.get("type") == expected, llm.get("type") == expected)
+        q_text = trace.normalized or question.get("question", "")
+        expected = detect_expected_type(q_text)
+        kinds = (is_type_compatible(p0.get("type"), expected, q_text), is_type_compatible(llm.get("type"), expected, q_text))
         if kinds == (True, False):
             return p0, "p0_by_type"
         if kinds == (False, True) or reads_more(trace.llm):
@@ -312,14 +313,15 @@ class Pipeline:
         Tầng 4: Consensus Rule (Luật Đa Số 2/3)
         Tầng 5: Zero-Error Shield (Chốt chặn bảo toàn điểm tối thượng)
         """
-        expected = detect_expected_type(trace.normalized or question.get("question", ""))
-        if asks_a_name(trace.normalized or question.get("question", "")):
+        q_text = trace.normalized or question.get("question", "")
+        expected = detect_expected_type(q_text)
+        if asks_a_name(q_text):
             expected = "string"
         p0_type = p0.get("type")
         llm_type = llm.get("type")
 
         # Early guards from Dang: name asked vs amount, p0 reads more, p0 fits shape
-        if llm_type in ("number", "percent") and asks_a_name(trace.normalized):
+        if llm_type in ("number", "percent") and asks_a_name(q_text):
             llm = OutputFormatter.format(question["id"], "abstain", None)
             llm_type = "abstain"
         elif llm_type not in ("abstain", "unanswerable") and p0_reads_more(trace, p0):
@@ -327,10 +329,25 @@ class Pipeline:
         elif p0_fits_the_shape(trace, p0, llm):
             return p0, "p0_shape"
 
-        # Tầng 1: Value Agreement
-        if p0_type not in (None, "abstain") and llm_type not in (None, "abstain") and not disagree(p0, llm):
-            if expected is None or p0_type == expected:
-                return p0, "p0_agreed"
+        # Tầng 1: Value Agreement (Đồng thuận giá trị giữa P0 và LLM)
+        if p0_type not in (None, "abstain") and llm_type not in (None, "abstain"):
+            if not disagree(p0, llm):
+                # When both engines agree on the exact value, empirical precision is near 100%.
+                if not (asks_a_name(q_text) and p0_type in ("number", "percent")):
+                    return p0, "p0_agreed"
+            if p0_type == "unanswerable" and llm_type == "unanswerable":
+                return p0, "consensus_unanswerable"
+
+        # Unanswerable Handling: LLM or P0 recognizes out-of-scope/unanswerable question
+        if llm_type == "unanswerable":
+            if p0_type in (None, "abstain"):
+                if self.policy not in ("router", "tiered") or self.llm_trust.passes(trace.llm_status):
+                    return llm, "llm_unanswerable"
+                return OutputFormatter.format(question["id"], "abstain", None), "llm_gated"
+            elif p0_type == "unanswerable":
+                return llm, "agreed_unanswerable"
+        if p0_type == "unanswerable" and llm_type in (None, "abstain"):
+            return p0, "p0_unanswerable"
 
         # Tầng 2: Semantic-Guided Hybrid Execution (DuckDB deterministic calculation)
         engine = getattr(self, "engine", None) or TemporalEngine()
@@ -349,15 +366,17 @@ class Pipeline:
             trace.extra["hybrid_prediction"] = hybrid_pred
             trace.extra["hybrid_status"] = hybrid_status
 
-        # Tầng 3: Discrepancy Breakdown on 4 Axes
+        # Tầng 3: Discrepancy Breakdown on 4 Axes with Semantic Type Compatibility
         unmatched = unmatched_name(trace)
 
         # Axis 1: Type Guard (Rulebook §9)
-        p0_valid = p0_type not in (None, "abstain") and (expected is None or p0_type == expected) and not unmatched
-        llm_valid = llm_type not in (None, "abstain") and (expected is None or llm_type == expected)
-        if llm_type in ("number", "percent") and asks_a_name(trace.normalized):
+        p0_valid = p0_type not in (None, "abstain") and is_type_compatible(p0_type, expected, q_text) and not unmatched
+        llm_valid = llm_type not in (None, "abstain") and is_type_compatible(llm_type, expected, q_text)
+        if llm_type in ("number", "percent") and asks_a_name(q_text):
             llm_valid = False
-        hybrid_valid = hybrid_pred is not None and hybrid_pred.get("type") not in (None, "abstain") and (expected is None or hybrid_pred.get("type") == expected)
+        hybrid_valid = (hybrid_pred is not None and 
+                        hybrid_pred.get("type") not in (None, "abstain") and 
+                        is_type_compatible(hybrid_pred.get("type"), expected, q_text))
 
         # LLM trust gate
         if self.policy in ("router", "tiered") and llm_valid and not self.llm_trust.passes(trace.llm_status):
@@ -382,7 +401,11 @@ class Pipeline:
 
         # Solo valid candidate
         if llm_valid and not p0_valid:
-            return llm, "llm_by_type"
+            if llm_type == "unanswerable":
+                return llm, "llm_unanswerable"
+            if self.policy not in ("router", "tiered") or self.llm_trust.passes(trace.llm_status):
+                return llm, "llm_by_type" if llm_type == expected else "llm"
+            return OutputFormatter.format(question["id"], "abstain", None), "llm_gated"
 
         if p0_valid and not llm_valid:
             if not unmatched and _check_fallback(p0, trace.p0_reason, expected):
@@ -400,7 +423,7 @@ class Pipeline:
             if arbiter_prefers:
                 if not unmatched and _check_fallback(p0, trace.p0_reason, expected):
                     return p0, "p0_arbiter"
-            if self.llm_trust.passes(trace.llm_status):
+            if self.policy not in ("router", "tiered") or self.llm_trust.passes(trace.llm_status):
                 return llm, "llm"
 
         # Tầng 5: Zero-Error Shield
@@ -468,6 +491,56 @@ def asks_a_name(question: str) -> bool:
     """The question asks which item, customer, supplier ... and no amount (p0/intent.py)."""
     words = " ".join(fold_tokens(question))
     return bool(ASKS_ENTITY.search(words)) and not ASKS_AMOUNT.search(words)
+
+def is_type_compatible(cand_type: Optional[str], expected_type: Optional[str], question_text: str = "") -> bool:
+    """Check if a candidate's answer type is semantically compatible with the question.
+
+    Prevents false rejections from keyword heuristic mismatches while strictly
+    enforcing Rulebook §9 (e.g. no numbers for names, no names for money).
+    """
+    if cand_type in (None, "abstain"):
+        return False
+    if cand_type == "unanswerable":
+        return True
+    if expected_type is None:
+        return True
+    if cand_type == expected_type:
+        return True
+
+    # Rulebook §9: Never allow number/percent when asking for a person or entity name
+    if asks_a_name(question_text) and cand_type in ("number", "percent"):
+        return False
+
+    q_clean = strip_accents(question_text.lower()).replace("_", " ")
+
+    # Dual or multi-target questions: question asks for multiple numbers/quantities
+    if cand_type == "list":
+        if expected_type in ("number", "percent", "date", "string"):
+            multi_indicators = (
+                "moi ben", "tung ben", "moi loai", "tung loai", "moi thang", "cac thang",
+                "lan luot", "tuoi no", "nhom tuoi", "chan va le", "hop chan", "cai le"
+            )
+            if any(ind in q_clean for ind in multi_indicators):
+                return True
+            if q_clean.count("bao nhieu") >= 2 or q_clean.count("bnhiu") >= 2 or q_clean.count("may") >= 2:
+                return True
+            if "top" in q_clean or re.search(r"\b\d+\s+(?:mat hang|mon|khach|sp|loai)\b", q_clean):
+                return True
+
+    # Table rankings vs list/string
+    if cand_type == "table":
+        if expected_type in ("list", "string") or "top" in q_clean or "no" in q_clean or "bang" in q_clean:
+            return True
+
+    # String vs list (e.g. top 1 vs singular name)
+    if cand_type in ("string", "list") and expected_type in ("string", "list"):
+        return True
+
+    # Percent vs Number tolerance
+    if cand_type in ("number", "percent") and expected_type in ("number", "percent"):
+        return True
+
+    return False
 
 
 NARROWING_OPERATIONS = ("argmax", "argmin", "top_k", "list_values", "list_items", "table", "share")
