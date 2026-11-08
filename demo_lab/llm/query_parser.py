@@ -40,7 +40,7 @@ PURCHASE_AGGREGATES = {("avg", "unit_price"): "avg_import_price", ("sum", "line_
 
 # Examples on an invented shop; table and column names follow the same conventions as real shops.
 # The prompt shows the first PROMPT_EXAMPLES: hieple241's 12 plus aged debt and lot counts.
-PROMPT_EXAMPLES = 14
+PROMPT_EXAMPLES = 15
 EXAMPLES: tuple[tuple[str, dict[str, Any]], ...] = (
     ("Tháng 4/2026 cửa hàng thu về bao nhiêu tiền?",
      {"answer_type": "number", "operation": "value", "source": "order_lines", "measure": {"metric": "revenue"},
@@ -111,6 +111,8 @@ EXAMPLES: tuple[tuple[str, dict[str, Any]], ...] = (
       "periods": [{"text": "hôm qua"}], "filters": [{"column": "shift", "value": "chiều"}]}),
     ("Cửa hàng ở quận nào?",
      {"answerable": False, "answer_type": "unanswerable", "reason": "dữ liệu không ghi địa chỉ"}),
+    ("Trong các khách hàng, ai khó tính nhất?",
+     {"answerable": False, "answer_type": "unanswerable", "reason": "dữ liệu không có thông tin đánh giá chủ quan"}),
 )
 
 
