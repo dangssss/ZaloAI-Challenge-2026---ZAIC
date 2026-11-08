@@ -171,8 +171,8 @@ class Pipeline:
             prediction, status = OutputFormatter.format(question["id"], "abstain", None), f"llm_error:{type(error).__name__}"
         trace.llm_status = status
         if prediction.get("type") == "unanswerable" and status == "unanswerable_spec" \
-                and (trace.p0 or {}).get("type") != "unanswerable":
-            # The parser saying "not recorded" is a guess about the data; alone it is not worth a ±1 answer.
+                and (trace.p0 or {}).get("type") not in (None, "abstain", "unanswerable"):
+            # Only withhold when P0 had an actual positive answer (e.g. number/string), indicating dispute.
             prediction, status = OutputFormatter.format(question["id"], "abstain", None), "unanswerable_unconfirmed"
             trace.llm_status = status
         with timed(trace, "guard"):
