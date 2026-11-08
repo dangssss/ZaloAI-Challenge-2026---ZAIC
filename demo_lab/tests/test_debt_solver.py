@@ -1,11 +1,22 @@
 """Unit tests for Rulebook §4 debt solver."""
 
 import unittest
-from demo_lab.p0.debt_solver import _extract_age_condition, _q
+from demo_lab.p0.debt_solver import _asked_month, _extract_age_condition, _q
 import operator
 
 
 class TestDebtSolver(unittest.TestCase):
+    def test_asked_month_reads_its_year(self):
+        def span(q, as_of="2026-03-10"):
+            period = _asked_month(q, as_of)
+            return (period.start, period.end) if period else None
+        self.assertEqual(span("trong thang 1 nam 2025, tien khach tra bot no"), ("2025-01-01", "2025-01-31"))
+        self.assertEqual(span("trong thang 1/2025, tien khach tra bot no"), ("2025-01-01", "2025-01-31"))
+        self.assertEqual(span("thang 2 tien khach tra bot no"), ("2026-02-01", "2026-02-28"))  # the question's year
+        self.assertEqual(span("thang 3/2026 tra bot no"), ("2026-03-01", "2026-03-10"))  # up to the question's day
+        self.assertEqual(span("thang nay tra bot no"), ("2026-03-01", "2026-03-10"))
+        self.assertIsNone(span("thang 13/2025 tra bot no"))
+
     def test_query_folding(self):
         self.assertEqual(_q("Đến hết ngày 25/04/2026, các khoản nợ"), "den het ngay 25/04/2026, cac khoan no")
 

@@ -149,18 +149,24 @@ def phone_answer(question: str, as_of: str, ws: Any, readme: Any, engine: Any) -
             sold = phones["qty"].sum()
             return ("percent", round(len(in_period) / sold * 100 + 1e-9, 2)) if sold else None
         if re.search(r"\bban\b.*\b(?:mang (?:toi|lai)|da duoc|it nhat)\b", text):
-            sold_imeis = set()
+            sold_on: dict[str, str] = {}
             sales = ws.tables["sales"]
             imei_column = next((c for c in sales.columns if re.search(r"^imei", str(c))), None)
             if imei_column is None:
                 return None
             day = sales["_order_date"].astype(str).str[:10]
-            sold = sales[sales["_is_valid_order"].astype(bool) & (day >= period.start) & (day <= period.end)
-                         & sales["_category"].map(lambda c: fold(str(c)).strip()).isin(PHONE_KINDS)]
-            for cell in sold[imei_column].dropna():
-                sold_imeis.update(IMEI.findall(str(cell).replace(" ", "")))
-            seen = set(visits.loc[visits["day"] <= as_of, "imei"])
-            return "number", len(sold_imeis & seen)
+            valid = (sales["_is_valid_order"].astype(bool) & (day >= period.start) & (day <= period.end)
+                     & sales["_category"].map(lambda c: fold(str(c)).strip()).isin(PHONE_KINDS))
+            for cell, sold_day in zip(sales.loc[valid, imei_column], day[valid]):
+                if pd.isna(cell):
+                    continue
+                for imei in IMEI.findall(str(cell).replace(" ", "")):
+                    sold_on[imei] = min(sold_on.get(imei, sold_day), sold_day)
+            # a visit before the sale was the previous owner's (a used phone sold again)
+            upto = visits[visits["day"] <= as_of]
+            back = {imei for imei, visit_day in zip(upto["imei"], upto["day"])
+                    if imei in sold_on and visit_day >= sold_on[imei]}
+            return "number", len(back)
         if asks_count:
             return "number", int(len(in_period))
         return None

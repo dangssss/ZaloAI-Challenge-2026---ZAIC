@@ -254,7 +254,6 @@ class EngineFeedbackTests(unittest.TestCase):
             self.assertEqual(model.calls, 1 + query_parser.REPAIR_TRIES)
             self.assertIsNone(parsed["spec"])
 
-
 def _row(shop, question, spec, status="correct", branch="llm", errors=()):
     return {"business_id": shop, "question": question, "status": status, "final_branch": branch,
             "llm": {"raw": spec, "errors": list(errors)}}
@@ -862,3 +861,41 @@ class EmptyListTests(unittest.TestCase):
     def test_an_empty_list_is_never_submitted(self):
         prediction, verdict = check({"id": "q", "type": "list", "answer": []}, "liệt kê các món", None)
         self.assertEqual((prediction["type"], verdict), ("abstain", "empty list"))
+
+
+class TypeCompatibleTests(unittest.TestCase):
+    def test_a_list_fits_a_number_question_only_when_several_numbers_are_asked(self):
+        from demo_lab.pipeline import is_type_compatible
+        self.assertTrue(is_type_compatible("list", "number", "tháng 4 doanh thu tại quầy và online mỗi bên bao nhiêu"))
+        self.assertFalse(is_type_compatible("list", "number", "doanh thu tháng 4 so với tháng 3 tăng bao nhiêu vậy"))
+        self.assertFalse(is_type_compatible("list", "number", "Tháng 4, cửa hàng bán được bao nhiêu đơn?"))
+
+    def test_a_table_needs_a_whole_word(self):
+        from demo_lab.pipeline import is_type_compatible
+        self.assertFalse(is_type_compatible("table", "number", "trà nóng bán được bao nhiêu ly"))
+        self.assertTrue(is_type_compatible("table", "number", "top 3 khách còn nợ nhiều nhất"))
+
+
+class ConsensusTests(unittest.TestCase):
+    """The five-layer judge: a lone answer and a "no data" claim."""
+
+    def _judge(self, p0, llm, question="tháng 5/2025 bán được bao nhiêu đơn", guess="number",
+               reason="§7 dữ liệu không có"):
+        from types import SimpleNamespace
+        from unittest import mock
+        trace = SimpleNamespace(normalized=question, llm={"raw": {"operation": "value"}}, llm_status="dpc:value:orders",
+                                p0_reason=reason, extra={})
+        with mock.patch("demo_lab.pipeline.detect_expected_type", return_value=guess):
+            return CrossCheckTests._pipeline(self, None)._judge({"id": "q"}, p0, llm, trace)
+
+    def test_the_type_guess_never_vetoes_a_lone_answer(self):
+        none = {"id": "q", "type": "abstain", "answer": None}
+        final, branch = self._judge(none, {"id": "q", "type": "number", "answer": 12}, guess="list")
+        self.assertEqual((final["answer"], branch), (12, "llm"))
+
+    def test_a_value_from_the_shops_columns_beats_a_no_data_claim(self):
+        unanswerable = {"id": "q", "type": "unanswerable", "answer": None}
+        final, branch = self._judge(unanswerable, {"id": "q", "type": "number", "answer": 12})
+        self.assertEqual((final["answer"], branch), (12, "llm_over_p0_unanswerable"))
+        final, branch = self._judge(unanswerable, {"id": "q", "type": "abstain", "answer": None})
+        self.assertEqual((final["type"], branch), ("unanswerable", "p0_unanswerable"))

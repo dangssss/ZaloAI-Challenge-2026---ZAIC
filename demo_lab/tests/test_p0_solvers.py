@@ -236,6 +236,16 @@ class SolverTests(unittest.TestCase):
         self.assertEqual(_explicit_months(_q("So với tháng 5/2025, doanh thu 05/2026 tăng mấy %")), [(5, 2025), (5, 2026)])
         self.assertEqual(_explicit_months(_q("ngày 16/03/2025 so với tháng 2/2025")), [(2, 2025)])  # a day, not March
 
+    def test_change_against_a_month_after_bare_so(self):
+        # "so tháng 4/2025" (no "với") still names the base month, not the month before
+        from demo_lab.engine.plan_context import Period
+        from demo_lab.p0.percent_solvers import _comparison_pair
+        shown, base = _comparison_pair("Doanh thu tháng 4/2026 tăng bao nhiêu % so tháng 4/2025?",
+                                       Period("2026-04-01", "2026-04-30"))
+        self.assertEqual((shown.start, base.start), ("2026-04-01", "2025-04-01"))
+        shown, base = _comparison_pair("Doanh thu tháng 4/2026 tăng bao nhiêu %?", Period("2026-04-01", "2026-04-30"))
+        self.assertEqual(base.start, "2026-03-01")  # one month only: the month before
+
     def test_same_days_of_last_month(self):
         from demo_lab.engine.plan_context import Period, compare_period
         base = compare_period(Period("2026-08-01", "2026-08-17", "2025-08-01", "2025-08-17"), "same_days_previous_month")
@@ -271,6 +281,16 @@ class SolverTests(unittest.TestCase):
         notebook = FALLBACK_SECTIONS["sotay_nhaphang"]
         self.assertEqual(notebook["thanh_tien"], "tiền nhập của cả dòng")
         self.assertEqual(notebook["product"], "tên hàng")
+
+
+class GrossProfitTests(unittest.TestCase):
+    def test_only_the_shops_total_is_answered(self):
+        from demo_lab.p0.profit_solver import solve_gross_profit
+        # an item, a ranking or a breakdown is another solver's question; ws is never read
+        for question in ("Hàng nào có lãi gộp cao nhất tháng 5/2025?",
+                         "top 3 sản phẩm lời gộp nhiều nhất tháng này",
+                         "lãi gộp từng nhóm hàng tháng 6/2025"):
+            self.assertIsNone(solve_gross_profit(question, "2025-07-01", None, None), question)
 
 
 if __name__ == "__main__":

@@ -29,6 +29,12 @@ def solve_gross_profit(question: str, as_of_date: str, ws: Any, engine: Any) -> 
     if re.search(r"%|phan tram|ti le|ty le|ti suat|ty suat", q):
         return None
 
+    # The shop's total only: "hàng nào lãi gộp cao nhất" asks for an item, "từng nhóm"
+    # for a breakdown, "của sản phẩm X" for one item's share
+    if re.search(r"\b(?:nao|gi|top|cao nhat|lon nhat|nhieu nhat|thap nhat|it nhat|xep hang|"
+                 r"tung|moi|mat hang|san pham|sp|mon|nhom|loai|danh muc)\b", q):
+        return None
+
     try:
         context = build_sales_context(ws)
         lines = context.lines

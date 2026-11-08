@@ -66,6 +66,8 @@ MONTH_RULES: tuple[tuple[re.Pattern[str], str], ...] = (
     (re.compile(r"(?<![\w/])[Tt]hang(?=\s+(?:này|nay|ni|trước|trc|truoc|sau|rồi|roi|\d))"), "tháng"),
     (re.compile(r"(?<![\w/])[Tt]uan(?=\s+(?:này|nay|ni|trước|trc|truoc|sau|rồi|roi)\b)"), "tuần"),
     (re.compile(r"(?<![\w/])[Nn]am(?=\s+(?:này|nay|ni|trước|trc|truoc|ngoái|ngoai|rồi|roi|\d{4}))"), "năm"),
+    # a two-digit year after a month ("th 5/25") is 2025: left short, "25" reads as a "top 25"
+    (re.compile(r"(?<![\w/])([Tt]háng\s*(?:1[0-2]|0?[1-9]))\s*/\s*(\d{2})(?![\d/])"), r"\1/20\2"),
     # "Ca th8/2025 bán bao nhiêu" is "cả tháng 8": a shift names its part of the day (ca sáng, ca chiều)
     (re.compile(r"(?<![\w/])([Cc])a(?=\s+(?:tháng|thang|th\s?\d|tuần|tuan|năm|nam|quý|quy|ngày|ngay)\b)"), r"\1ả"),
     # months written as words ("tháng ba quán có bao nhiêu đơn huỷ"), the longest first
@@ -189,7 +191,8 @@ COLLOCATION_RULES: tuple[tuple[re.Pattern[str], str], ...] = (
     (re.compile(r"\bkiem\s+(?:dc|duoc)\s+(?:bao\s+nhieu|bn|may)\s+tien\b", re.IGNORECASE), "doanh thu bao nhiêu"),
     (re.compile(r"\bthu\s+(?:ve|duoc|dc)\s+(?:tong\s+cong\s+)?(?:bao\s+nhieu|bn|may)\s+tien\b", re.IGNORECASE), "doanh thu bao nhiêu"),
     # Slang cancelled / returned orders
-    (re.compile(r"\b(?:don\s+)?(?:bi\s+)?(?:boom|bom|bung)(?:\s+(?:don|hang))?\b", re.IGNORECASE), "đơn bị huỷ"),
+    # "bom"/"bung" alone is a pump or a belly ("May bom nuoc", "dau bung"): only next to an order
+    (re.compile(r"\b(?:don\s+(?:bi\s+)?|bi\s+)(?:boom|bom|bung)(?:\s+(?:don|hang))?\b", re.IGNORECASE), "đơn bị huỷ"),
     (re.compile(r"\b(?:khach\s+)?(?:bom|bung)\s+(?:don|hang)\b", re.IGNORECASE), "đơn bị huỷ"),
     (re.compile(r"\bhang\s+(?:bi\s+)?quay\s+(?:dau|xe)\b", re.IGNORECASE), "hàng trả lại"),
     (re.compile(r"\b(?:don\s+)?quay\s+(?:dau|xe)\b", re.IGNORECASE), "hàng trả lại"),
@@ -207,7 +210,8 @@ COLLOCATION_RULES: tuple[tuple[re.Pattern[str], str], ...] = (
     (re.compile(r"\bkhong\s+ai\s+ngo\s+ngang\b", re.IGNORECASE), "không bán được"),
     # Best-seller expressions
     (re.compile(r"\b(?:ban\s+)?dat\s+nhu\s+tom\s+tuoi\b", re.IGNORECASE), "bán chạy nhất"),
-    (re.compile(r"\bhang\s+hot\s+nhat\b", re.IGNORECASE), "bán chạy nhất"),
+    # keeps "hàng": "3 mat hang hot nhat" is still three items
+    (re.compile(r"\b(hang\s+)hot\s+nhat\b", re.IGNORECASE), r"\1bán chạy nhất"),
     (re.compile(r"\bchay\s+hang\s+nhat\b", re.IGNORECASE), "bán chạy nhất"),
     (re.compile(r"\bhut\s+khach\s+nhat\b", re.IGNORECASE), "bán chạy nhất"),
     # Customer slang
@@ -235,15 +239,16 @@ def strip_conversational_noise(text: str) -> str:
             "", s, flags=re.IGNORECASE
         )
         s = re.sub(
-            r"^(?:(?:cho\s+\b(?:em|minh|mk|mik|mình|tớ|to|e|ad|m)\b\s+)?(?:hỏi|hoi|check|xem|biết|biet)\s*(?:giúp|giup|dùm|dum|hộ|ho)?\s*(?:cho\s+)?(?:\b(?:em|minh|mk|mik|mình|tớ|to|e|ad|m|shop)\b)?\s*(?:là|la|với|voi)?\s*[,:\s]*)\s*",
+            # every word ends at a word bound: "hoi hom nay" keeps its "hom", "hỏi lãi" its "lãi"
+            r"^(?:(?:cho\s+\b(?:em|minh|mk|mik|mình|tớ|to|e|ad|m)\b\s+)?(?:hỏi|hoi|check|xem|biết|biet)(?!\w)\s*(?:(?:giúp|giup|dùm|dum|hộ|ho)[sfrxj]?(?!\w))?\s*(?:cho\s+)?(?:\b(?:em|minh|mk|mik|mình|tớ|to|e|ad|m|shop)\b)?\s*(?:(?:là|la|với|voi)(?!\w))?\s*[,:\s]*)\s*",
             "", s, flags=re.IGNORECASE
         )
         s = re.sub(
-            r"^(?:(?:xem|check)\s+(?:giúp|giup|dùm|dum|hộ|ho)\s*(?:cho\s+)?(?:\b(?:em|minh|mk|mik|mình|ad|shop)\b)?\s*[,:\s]*)\s*",
+            r"^(?:(?:xem|check)\s+(?:giúp|giup|dùm|dum|hộ|ho)[sfrxj]?(?!\w)\s*(?:cho\s+)?(?:\b(?:em|minh|mk|mik|mình|ad|shop)\b)?\s*[,:\s]*)\s*",
             "", s, flags=re.IGNORECASE
         )
         s = re.sub(
-            r"^(?:(?:tính|tinh)\s+(?:giúp|giup|dùm|dum|hộ|ho)\s*(?:cho\s+)?(?:\b(?:em|minh|mk|mik|mình|ad|shop)\b)?\s*[,:\s]*)\s*",
+            r"^(?:(?:tính|tinh)\s+(?:giúp|giup|dùm|dum|hộ|ho)[sfrxj]?(?!\w)\s*(?:cho\s+)?(?:\b(?:em|minh|mk|mik|mình|ad|shop)\b)?\s*[,:\s]*)\s*",
             "", s, flags=re.IGNORECASE
         )
         if s == prev:
@@ -334,6 +339,26 @@ def _spell(token: str, vocab: dict[str, int]) -> Optional[str]:
     return candidates[0][1]
 
 
+def _drop_extra(word: str, vocab: dict[str, int]) -> Optional[str]:
+    """A marked word with a letter typed twice ("thángg", "kháchh", "nhiêuu") -> the known word.
+
+    Only a doubled letter is dropped: "từg" is "từng" short of a letter, not "từ" with one more.
+    The word keeps its marks, so later rules that read marked words ("tháng 9") still match.
+    """
+    candidates: dict[str, int] = {}
+    for i in range(1, len(word)):
+        if word[i].lower() != word[i - 1].lower():
+            continue
+        shorter = word[:i] + word[i + 1:]
+        folded = fold(shorter)
+        if vocab.get(folded, 0) >= 5 and is_syllable(folded):
+            candidates[shorter] = vocab[folded]
+    ranked = sorted(candidates.items(), key=lambda item: -item[1])
+    if not ranked or (len(ranked) > 1 and fold(ranked[1][0]) != fold(ranked[0][0]) and ranked[1][1] * 2 > ranked[0][1]):
+        return None  # nothing known, or two plausible words: leave it
+    return ranked[0][0]
+
+
 def _split_glued(token: str, vocab: dict[str, int]) -> Optional[str]:
     """doanhthu -> doanh thu, when both halves are common words."""
     if len(token) < 6:
@@ -405,6 +430,12 @@ def normalize_question(question: str, protected: Iterable[str] = (), vocab: Opti
             replacement, rule = "sộp", "abbreviation"  # "khách sộp nhất" (§3), not "khách shop"
         elif folded in TOKEN_MAP:
             replacement, rule = TOKEN_MAP[folded], "abbreviation"
+        elif fold(word) != lower and folded.isalpha() and not is_syllable(folded) and folded not in vocab:
+            # typed with marks but no Vietnamese syllable: a slip ("thángg"), not a word to keep
+            replacement = _drop_extra(word, vocab)
+            rule = "typo" if replacement else None
+            if replacement is None and len(folded) > 1:
+                unknown.append(word)
         elif (folded in vocab or folded in UNIT_WORDS or fold(word) != lower or not folded.isascii()
               or is_syllable(folded) or (index > 0 and word != lower)):
             # known word, unit, typed with Vietnamese marks, a real syllable typed
@@ -428,7 +459,8 @@ def normalize_question(question: str, protected: Iterable[str] = (), vocab: Opti
         else:
             out.append(word)
     out.append(text[position:])
-    normalized = "".join(out)
+    # "baoo nhiêu": the lone "nhiêu" became "bao nhiêu" before "baoo" was read as "bao"
+    normalized = re.sub(r"(?<!\w)bao\s+(bao nhiêu)(?!\w)", r"\1", "".join(out), flags=re.IGNORECASE)
     return NormalizedQuestion(question, normalized, " ".join(fold_tokens(normalized)), changes, unknown)
 
 

@@ -39,7 +39,8 @@ from app.decision import DecisionController
 from app.output import OutputFormatter
 from app.temporal import TemporalEngine
 from demo_lab.guard.answer_guard import check
-from app.planner import detect_expected_type, strip_accents
+from demo_lab.guard.criterion import unmeasured
+from app.planner import detect_expected_type
 from demo_lab.guard.arbiter import Arbiter, disagree
 from demo_lab.p0.intent import ASKS_AMOUNT, ASKS_ENTITY, QUALIFIERS, unread
 from demo_lab.p0.planner import LabPlanner
@@ -272,8 +273,31 @@ class Pipeline:
             final, trace.final_branch = self._trusted_p0(question, p0, ws, trace)
         else:
             final, trace.final_branch = self._dual_consensus_judge(question, p0, self._llm(question, trace.normalized, ws, trace), ws, trace)
+        if trace.final_branch != "guard":
+            final = self._criterion(question, final, trace)
         trace.seconds = round(time.perf_counter() - started, 3)
         return final, trace
+
+    def _criterion(self, question: dict[str, Any], final: dict[str, Any], trace: Trace) -> dict[str, Any]:
+        """A ranking by a criterion nothing measures (guard/criterion.py) gets no value.
+
+        Whatever measure P0 or the parser ranked by, it is not the one asked. Alone the check
+        withholds the answer; with P0 or the parser also saying the data cannot answer, the
+        answer is unanswerable (§7).
+        """
+        trait = unmeasured(trace.normalized)
+        if trait is None or final.get("type") == "unanswerable":
+            return final
+        trace.extra["criterion"] = trait
+        said = ((trace.p0 or {}).get("type") == "unanswerable"
+                or ((trace.llm or {}).get("raw") or {}).get("answer_type") == "unanswerable")
+        if said:
+            trace.final_branch = "criterion_unanswerable"
+            return OutputFormatter.format(question["id"], "unanswerable", None, f"§7 tiêu chí không đo được: {trait}")
+        if final.get("type") != "abstain":
+            trace.final_branch = "criterion_withheld"
+            return OutputFormatter.format(question["id"], "abstain", None)
+        return final
 
     def _trusted_p0(self, question: dict[str, Any], p0: dict[str, Any], ws: Any, trace: Trace) -> tuple[dict[str, Any], str]:
         """A trusted P0 answer, checked against the LLM's when its solver left part of the question unread.
@@ -342,6 +366,10 @@ class Pipeline:
         if llm_type == "unanswerable" and p0_type == "unanswerable":
             return llm, "consensus_unanswerable"
         if p0_type == "unanswerable":
+            # P0 says the shop does not record it; an LLM value computed from the shop's
+            # columns shows it does
+            if llm_type not in (None, "abstain") and self.llm_trust.passes(trace.llm_status):
+                return llm, "llm_over_p0_unanswerable"
             return p0, "p0_unanswerable"
         if llm_type == "unanswerable":
             if self.policy not in ("router", "tiered") or self.llm_trust.passes(trace.llm_status):
@@ -368,9 +396,13 @@ class Pipeline:
         # Tầng 3: Discrepancy Breakdown on 4 Axes with Semantic Type Compatibility
         unmatched = unmatched_name(trace)
 
-        # Axis 1: Type Guard (Rulebook §9)
-        p0_valid = p0_type not in (None, "abstain") and is_type_compatible(p0_type, expected, q_text) and not unmatched
-        llm_valid = llm_type not in (None, "abstain") and is_type_compatible(llm_type, expected, q_text)
+        # Axis 1: Type Guard (Rulebook §9). The expected type is a keyword guess: it only
+        # breaks a tie between two kinds of answer, never vetoes a lone answer or a kind both
+        # sides gave.
+        two_kinds = p0_type not in (None, "abstain") and llm_type not in (None, "abstain") and p0_type != llm_type
+        guess = expected if two_kinds else None
+        p0_valid = p0_type not in (None, "abstain") and is_type_compatible(p0_type, guess, q_text) and not unmatched
+        llm_valid = llm_type not in (None, "abstain") and is_type_compatible(llm_type, guess, q_text)
         if llm_type in ("number", "percent") and asks_a_name(q_text):
             llm_valid = False
         hybrid_valid = (hybrid_pred is not None and 
@@ -491,6 +523,13 @@ def asks_a_name(question: str) -> bool:
     words = " ".join(fold_tokens(question))
     return bool(ASKS_ENTITY.search(words)) and not ASKS_AMOUNT.search(words)
 
+# Words that ask for several numbers at once. A bare "và" / "với" / comma does not:
+# "doanh thu tháng 9 so với tháng 8" is one number.
+MULTI_TARGET = re.compile(
+    r"\b(?:moi ben|tung ben|moi loai|tung loai|moi thang|cac thang|lan luot|tuoi no|nhom tuoi|"
+    r"chan va le|hop chan|cai le|tai quay|dien thoai|online|truc tiep|nhap|xuat)\b")
+
+
 def is_type_compatible(cand_type: Optional[str], expected_type: Optional[str], question_text: str = "") -> bool:
     """Check if a candidate's answer type is semantically compatible with the question.
 
@@ -510,27 +549,22 @@ def is_type_compatible(cand_type: Optional[str], expected_type: Optional[str], q
     if asks_a_name(question_text) and cand_type in ("number", "percent"):
         return False
 
-    q_clean = strip_accents(question_text.lower()).replace("_", " ")
+    # whole words only: as substrings "va" is in "vay", "no" in "nong"
+    q_clean = " ".join(fold_tokens(question_text))
 
     # Dual or multi-target questions: question asks for multiple numbers/quantities
     if cand_type == "list":
         if expected_type in ("number", "percent", "date", "string"):
-            multi_indicators = (
-                "moi ben", "tung ben", "moi loai", "tung loai", "moi thang", "cac thang",
-                "lan luot", "tuoi no", "nhom tuoi", "chan va le", "hop chan", "cai le",
-                "tai quay", "dien thoai", "online", "truc tiep", "nhap", "xuat",
-                "va", "voi", ","
-            )
-            if any(ind in q_clean for ind in multi_indicators):
+            if MULTI_TARGET.search(q_clean):
                 return True
             if len(re.findall(r"\b(?:bao nhieu|bn|bnhiu|may|mays)\b", q_clean)) >= 2:
                 return True
-            if "top" in q_clean or re.search(r"\b\d+\s+(?:mat hang|mon|khach|sp|loai)\b", q_clean):
+            if re.search(r"\btop\b|\b\d+\s+(?:mat hang|mon|khach|sp|loai)\b", q_clean):
                 return True
 
     # Table rankings vs list/string
     if cand_type == "table":
-        if expected_type in ("list", "string") or "top" in q_clean or "no" in q_clean or "bang" in q_clean:
+        if expected_type in ("list", "string") or re.search(r"\b(?:top|no|bang)\b", q_clean):
             return True
 
     # String vs list (e.g. top 1 vs singular name)

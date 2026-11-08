@@ -175,6 +175,31 @@ class TimeAndOrderWordTests(unittest.TestCase):
         self.assertIn("bình quân 1 đơn", normalize_question("Bìn quân 1 đơn th3/2026 bao nhiêu tiền?").text)
         self.assertIn("voucher giảm", normalize_question("Tháng 12/2025 vâu chơ giảm cho khách bao nhiêu?").text)
 
+    def test_marked_word_with_a_letter_too_many(self):
+        self.assertEqual(n("Doanh thu thángg 9 năm 2025 bao nhiêuu?").text, "Doanh thu tháng 9 năm 2025 bao nhiêu?")
+        self.assertEqual(n("mặt hàngg nào").text, "mặt hàng nào")
+        self.assertIn("thángzx", n("thángzx này").unknown)  # no doubled letter to drop: left, and said so
+        self.assertEqual(n("Phởo ngon", protected={"phoo"}).text, "Phởo ngon")  # a shop's own name is kept
+
+    def test_two_digit_year_after_a_month(self):
+        self.assertTrue(n("th 5/25 hàng nào bán chạy nhất").text.startswith("tháng 5/2025 "))
+        self.assertTrue(n("T12/26 doanh thu").text.startswith("tháng 12/2026 "))
+        self.assertEqual(n("ngày 5/12/25 bán").text, "ngày 5/12/25 bán")  # a full date stays
+
+    def test_chat_opening_ends_at_a_word_bound(self):
+        self.assertEqual(n("Cho minh hoi hom nay cua hang co bao nhieu don?").text, "hom nay cua hang co bao nhieu don?")
+        self.assertTrue(n("xem giups tỉ lệ huỷ đơn").text.startswith("tỉ lệ"))
+        self.assertEqual(n("Cho mình hỏi doanh thu").text, "doanh thu")
+
+    def test_lone_nhieu_after_a_slipped_bao(self):
+        self.assertEqual(n("còn baoo nhiêu cái").text, "còn bao nhiêu cái")
+
+    def test_slang_keeps_the_words_around_it(self):
+        self.assertIn("2 mat hang bán chạy nhất", n("2 mat hang hot nhat tuan nay").text)
+        self.assertNotIn("huỷ", n("ban duoc may cai May bom nuoc thang 6").text)
+        self.assertNotIn("huỷ", n("thuoc dau bung ban duoc bao nhieu hop").text)
+        self.assertIn("đơn bị huỷ", n("thang nay co bao nhieu don bi bom").text)
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -45,6 +45,23 @@ def _groups(ws: Any) -> list[str]:
     return [fold(g) for g in groups.dropna().astype(str).unique() if g.strip()]
 
 
+def _sells_on_credit(ws: Any) -> bool:
+    """The shop records payments and some order was paid on credit: the debt solvers answer it (§4)."""
+    from demo_lab.engine.debt import CREDIT_CODES
+    from demo_lab.engine.plan_context import product_key
+    try:
+        context = build_sales_context(ws)
+    except Exception:
+        return False
+    payments = context.views.views.get("payments")
+    if payments is None or payments.empty or "payment" not in context.lines:
+        return False
+    methods = context.lines["payment"].dropna().astype(str).map(product_key).unique()
+    # whole words: "no" is a credit code, not the "no" inside another word
+    return any((code in method) if " " in code else (code in method.split())
+               for method in methods for code in CREDIT_CODES)
+
+
 def solve_unanswerable(question: str, as_of_date: str, ws: Any, engine: Any) -> Optional[Result]:
     """Detect unanswerable questions where the requested measure is missing from the shop data."""
     q = _q(question)
@@ -147,6 +164,8 @@ def solve_unanswerable(question: str, as_of_date: str, ws: Any, engine: Any) -> 
             if "_debt" in cols:
                 debt_cnt = ws.duckdb_conn.execute("SELECT COUNT(*) FROM sales WHERE _debt IS NOT NULL AND _debt > 0").fetchone()[0]
                 has_debt = (debt_cnt > 0)
+        if not has_debt:
+            has_debt = _sells_on_credit(ws)
         if not has_debt:
             return "unanswerable", None, CONFIDENCE, "§7 dữ liệu không có theo dõi công nợ"
 

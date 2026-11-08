@@ -39,6 +39,8 @@ Result = tuple[str, Any, float, Optional[str]]
 # "tháng 6/2025", "thang 6 nam 2025", "T6/2025", "th 6/2025".
 MONTH_SPAN = re.compile(r"(?:thang|th)\s*(\d{1,2})\s*(?:[/.-]\s*|nam\s*)(\d{4})")
 # a month written bare, "So với 2/2025", "DT 05/2026"; not the tail of a day ("16/03/2025")
+# words that set a second month against the first; "so tháng 3/2025" is "so với tháng 3/2025"
+COMPARED = r"so voi|so vs|\bso (?:thang|th) ?\d|hon hay kem|hon|kem"
 BARE_MONTH = re.compile(r"(?<![\d/.,])(\d{1,2})\s*[/-]\s*(\d{4})(?![\d/])")
 # "ngày 16/03/2025", "từ 16/3/2025".
 EXPLICIT_DAY = re.compile(r"(\d{1,2})/(\d{1,2})/(\d{4})")
@@ -432,7 +434,7 @@ def _comparison(question: str, period: Period) -> Period:
         # §2: "từ đầu tháng này đến hôm nay" compares with the same days of last month.
         return compare_period(period, "same_days_previous_month")
     months = _explicit_months(q)
-    if len(months) >= 2 and re.search(r"so voi|so vs|hon hay kem|hon|kem", q):
+    if len(months) >= 2 and re.search(COMPARED, q):
         # "doanh thu tháng 8/2026 so với tháng 8/2025": the comparison month is the one
         # that is not the month being asked about — the base can be written first
         # ("So với tháng 5/2025, doanh thu tháng 5/2026 ...") as well as second.
@@ -454,7 +456,7 @@ def _comparison_pair(question: str, period: Period) -> tuple[Period, Period]:
     """
     q = _q(question)
     months = _explicit_months(q)
-    if len(months) >= 2 and re.search(r"so voi|so vs|hon hay kem|hon|kem", q) \
+    if len(months) >= 2 and re.search(COMPARED, q) \
             and not re.search(r"cung ky nam|cung thang nam|nam ngoai|nam truoc", q):
         spans = sorted((_month_period(pair) for pair in months), key=lambda p: p.start)
         return spans[-1], spans[0]

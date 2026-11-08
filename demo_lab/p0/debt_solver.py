@@ -33,6 +33,24 @@ def _q(text: str) -> str:
     return fold(text)
 
 
+def _asked_month(q: str, as_of_date: str) -> Optional[Period]:
+    """The month a folded question asks about, up to its day when it is the question's month.
+
+    "thang nay"; "thang 1/2025", "thang 1 nam 2025"; a month without its year is in the
+    question's year.
+    """
+    if "thang nay" in q:
+        return Period(as_of_date[:7] + "-01", as_of_date)
+    found = re.search(r"\bthang\s+(\d{1,2})(?:(?:\s*[/-]\s*|\s+nam\s+|\s)(\d{4}))?\b", q)
+    if not found or not 1 <= int(found.group(1)) <= 12:
+        return None
+    month = int(found.group(1))
+    year = int(found.group(2)) if found.group(2) else int(as_of_date[:4])
+    start = f"{year:04d}-{month:02d}-01"
+    end = f"{year:04d}-{month:02d}-{pd.Timestamp(start).days_in_month:02d}"
+    return Period(start, min(end, as_of_date) if as_of_date.startswith(start[:7]) else end)
+
+
 def _extract_age_condition(q: str) -> Optional[Tuple[Any, float]]:
     """Extract age comparison and day count from query."""
     # "qua 15 ngay", "hon 7 ngay", "tren 30 ngay", "duoi 15 ngay", "tu 15 ngay tro len"
@@ -117,24 +135,7 @@ def solve_debt(question: str, as_of_date: str, ws: Any, temporal_engine: Any) ->
 
     # 3. Debt Repaid in Period (e.g., "tiền khách trả bớt nợ các đơn mua chịu được bao nhiêu")
     if re.search(r"tra bot no|da tra no|thu no|tien khach tra", q) and not re.search(r"top|khach nao|bang", q):
-        # Determine period
-        period: Optional[Period] = None
-        if "thang nay" in q:
-            period = Period(as_of_date[:7] + "-01", as_of_date)
-        else:
-            m_thang = re.search(r"\bthang\s+(\d{1,2})(?:[/ -](\d{4}))?\b", q)
-            if m_thang:
-                m_num = int(m_thang.group(1))
-                y_num = int(m_thang.group(2)) if m_thang.group(2) else int(as_of_date[:4])
-                start_p = f"{y_num:04d}-{m_num:02d}-01"
-                # End of month
-                end_p = pd.Timestamp(start_p).days_in_month
-                end_str = f"{y_num:04d}-{m_num:02d}-{end_p:02d}"
-                # If as_of_date is in that month and earlier than month-end, cap at as_of_date
-                if as_of_date.startswith(f"{y_num:04d}-{m_num:02d}") and as_of_date < end_str:
-                    end_str = as_of_date
-                period = Period(start_p, end_str)
-
+        period = _asked_month(q, as_of_date)
         if period is not None:
             try:
                 check_coverage(context, period)
