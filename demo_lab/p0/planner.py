@@ -228,7 +228,7 @@ class LabPlanner:
     def _names_one(self, question: str, ws: Any) -> bool:
         """The question names one product, customer, staff member or supplier of the shop, word for word.
 
-        The whole-shop revenue answers "Tháng 2 Cốc sạc nhanh 25W Samsung thu về bao nhiêu tiền"
+        The whole-shop revenue answers "Tháng 5 Tai nghe bluetooth X1 bán được mấy tiền"
         or "Lương Chí Đức tháng 4 bán bao nhiêu tiền" with every item and every seller.
         A name of two words or more, all of them in a row, is a name and not a common word.
         """
@@ -294,7 +294,7 @@ class LabPlanner:
 
     def _read_another_month(self, question: str, as_of_date: str, reason: Any) -> bool:
         """The branch names the month it read ("Mặt hàng lãi gộp cao nhất 2026-08") and the
-        question names a window outside it ("T6/2025 mặt hàng mô cho lời nhiều nhất")."""
+        question names a window outside it ("T9/2025 món mô lời nhứt")."""
         months = re.findall(r"(?<![\d-])(\d{4}-\d{2})(?![\d-])", str(reason or ""))
         if not months:
             return False

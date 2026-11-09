@@ -37,7 +37,7 @@ TOTAL_REVENUE_REASON = re.compile(r"total revenue|planner e5", re.IGNORECASE)
 # One value per channel / side / kind asked; the whole-shop total is none of them.
 PER_PART = re.compile(r"\b(?:moi|tung) (?:kenh|ben|loai|nhom|phuong thuc|hinh thuc)\b")
 AVERAGE_WORDS = re.compile(r"\b(?:trung binh|binh quan|tb)\b")
-# "mấy khách mua từ 9 đơn trở lên": customers counted by their order count.
+# "bao nhiêu khách có ít nhất 5 đơn": customers counted by their order count.
 COUNTS_CUSTOMERS = re.compile(r"\b(?:bao nhieu|may|bn|bnhiu|so|dem) khach\b")
 DELIVERED_SO_FAR = re.compile(r"\b(?:da giao|giao duoc|da cho di|cho di|da cho|xe da giao|da van chuyen)\b")
 ORDER_THRESHOLD_REASON = re.compile(r"orders with revenue|so don co (?:tien hang|doanh thu)", re.IGNORECASE)
@@ -99,9 +99,9 @@ def contradiction(question: str, answer_type: Optional[str], reason: Optional[st
     if STATUS_REASON.search(reason_str) and not STATUS_WORDS.search(words):
         return "order_status"
     if ORDER_COUNT_REASON.search(reason_str) and COUNT_CONDITION.search(words):
-        return "count_condition"  # "mấy đơn bán chịu ghi ngày phải trả sau hôm nay" answered with every order
+        return "count_condition"  # "đơn ghi nợ có hạn trả sau ngày hôm nay là mấy đơn" answered with every order
     if ORDER_COUNT_REASON.search(reason_str) and (re.search(r"nhom hang|danh muc|loai hang", words) or PRODUCT_GROUP.search(words)):
-        return "category_vs_order_count"  # "bao nhiêu đơn mua hàng nhóm điện" answered with every order
+        return "category_vs_order_count"  # "có mấy đơn mua đồ nhóm gia dụng" answered with every order
     if answer_type == "number" and COUNTS_PEOPLE.search(words) and AMOUNT_REASON.search(reason_fold) and "so khach" not in reason_fold:
         return "count_vs_amount"  # "đếm khách còn thiếu tiền được bao nhiêu người" answered with the debt total
     if answer_type in ("number", "percent") and ASKS_ENTITY.search(words) and not ASKS_AMOUNT.search(words):
@@ -144,12 +144,12 @@ def contradiction(question: str, answer_type: Optional[str], reason: Optional[st
     if answer_type in SCALAR_TYPES and AVERAGE_WORDS.search(words) and TOTAL_REVENUE_REASON.search(reason_str):
         return "average_vs_total_revenue"  # "doanh thu bình quân mỗi đơn" is an average, not the period's total
     if answer_type == "number" and DELIVERED_SO_FAR.search(words) and re.search(r"so luong san pham|specific product", reason_fold):
-        return "delivered_vs_sold"  # "đơn đặt tháng 3, tới hôm nay đã chở đi bao nhiêu thùng" counts deliveries, not the month's sales
+        return "delivered_vs_sold"  # "đặt từ tháng trước, giờ đã giao được mấy bao" counts deliveries, not the month's sales
     if answer_type in ("list", "string") and COUNTS_CUSTOMERS.search(words) and not ASKS_ENTITY.search(words) \
             and re.search(r"ranking|xep hang", reason_fold):
-        return "count_vs_ranking"  # "số khách thành viên đăng ký mới" is a number, not a ranking
+        return "count_vs_ranking"  # "mấy khách mới làm thẻ thành viên" is a number, not a ranking
     if answer_type == "number" and COUNTS_CUSTOMERS.search(words) and ORDER_THRESHOLD_REASON.search(reason_fold):
-        return "customers_vs_order_threshold"  # "mấy khách mua từ 9 đơn" counts customers, not orders over an amount
+        return "customers_vs_order_threshold"  # "bao nhiêu khách có ít nhất 5 đơn" counts customers, not orders over an amount
     if answer_type in SCALAR_TYPES:
         if re.search(r"lai gop|loi nhuan gop|lai rong|loi nhuan", words) and TOTAL_REVENUE_REASON.search(reason_str):
             return "profit_vs_total_revenue"

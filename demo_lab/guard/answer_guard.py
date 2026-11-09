@@ -35,7 +35,7 @@ def asks_one_amount(question: str) -> bool:
 
 
 def asks_each_amount(question: str) -> bool:
-    """The question asks an amount for each entity it lists ("từng người còn nợ bao nhiêu")."""
+    """The question asks an amount for each entity it lists ("mỗi khách đang nợ bao nhiêu")."""
     import re
     from demo_lab.question.normalizer import fold, normalize_question
     return any(re.search(EACH_AMOUNT, fold(text)) for text in (question, normalize_question(question).text))
@@ -71,9 +71,9 @@ def check(prediction: dict[str, Any], question: str, ws: Any) -> tuple[dict[str,
     if expected == "string" and answer_type == "list" and isinstance(value, list) and len(value) == 1:
         answer_type, value = "string", value[0]  # "which item ...": one name, not a one-item list
     if expected == "list" and answer_type in ("number", "percent") and asks_one_amount(question):
-        expected = answer_type  # "các mặt hàng nhóm trà sữa bán ra tổng cộng bao nhiêu ly": one amount
+        expected = answer_type  # "nhóm nước ép cộng lại bán mấy ly": one amount
     if expected == "list" and answer_type == "table" and asks_each_amount(question):
-        expected = "table"  # "3 khách nợ nhiều nhất là ai, từng người còn nợ bao nhiêu": names with amounts
+        expected = "table"  # "top 3 khách nợ, mỗi khách đang nợ bao nhiêu": names with amounts
     if expected == "list" and answer_type != "list":
         if answer_type == "string":
             answer_type, value = "list", [value]

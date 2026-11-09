@@ -1,8 +1,8 @@
 """Questions on what the parser has no field for: a product list's brand and number / size,
 and an order's fee lines. Both are read from the question's words.
 
-* Brand and size ("sữa bột số 2 tất cả các hãng", "bỉm size XL chiếm mấy % số bịch bỉm",
-  "bỉm Bobby gộp mọi size", "sữa số 2 hãng nào bán nhiều lon nhất"): the product list
+* Brand and size ("sữa số 3 của mọi hãng", "tã size L được bao nhiêu % số gói tã",
+  "tã một hãng, mọi size cộng lại", "hãng nào bán nhiều hộp sữa số 1 nhất"): the product list
   gives each item its group ("Nhóm"), brand ("Hãng") and number or size ("Số / Size").
   Quantities are in base units (a "thùng" line counts its bịch). A share is over the
   group's quantity in the period. Only questions that sum over brands or sizes, ask a

@@ -1,7 +1,7 @@
 """A ranking's criterion that nothing in the shop's books measures (§7).
 
-"Khách trung thực nhất", "nhân viên khó tính nhất", "món sang nhất": no column records
-honesty, fussiness or class, so the ranking cannot be answered. P0 and the parser still
+"Khách quý mến nhất", "nhân viên hiền nhất", "món sang nhất": no column records
+fondness, temper or class, so the ranking cannot be answered. P0 and the parser still
 rank by some measure they pick (revenue, cancel rate), which is wrong whatever it is.
 
 Traits are an open list: a list of them always misses the next one. What the books can
@@ -10,12 +10,12 @@ ranking terms (§3 "sộp", "trung thành", "đắt khách" ...). So a ranking q
 criterion, the words between the ranked thing and "nhất", is unmeasured when neither it
 nor the rest of the question has a measurable word.
 
-    criterion("Khách trung thực nhất tháng 10/2025 là ai?")   -> ["trung", "thuc"]
-    unmeasured("Khách trung thực nhất tháng 10/2025 là ai?")  -> "trung thuc"
+    criterion("Ai là khách quý mến nhất tháng 6?")     -> ["quy", "men"]
+    unmeasured("Ai là khách quý mến nhất tháng 6?")    -> "quy men"
     unmeasured("Khách nào mua nhiều tiền nhất tháng 10?")       -> None
 
 Words with a second, unmeasurable reading are kept only as pairs: "kho" is "kho" (stock)
-and "khó" (fussy), "trung" starts "trung bình" and "trung thực", "lượng" ends "số lượng"
+and "khó" (fussy), "trung" starts "trung bình" and "trung hậu", "lượng" ends "số lượng"
 and "chất lượng", "số" is "số đơn" and "trong số" (among), "diem" is "điểm" and "điềm đạm".
 """
 
@@ -27,7 +27,7 @@ from typing import Optional
 from demo_lab.question.normalizer import fold_tokens
 
 # The ranked thing: the criterion follows the last of these before "nhất"
-# ("khách hàng nào có doanh thu cao nhất", "ai là nhân viên chăm chỉ nhất").
+# ("khách nào đem về doanh thu cao nhất", "nhân viên nào chăm chỉ nhất").
 SUBJECTS = {"nao", "ai", "khach", "hang", "nv", "mon", "sp", "ncc", "ngay", "thang", "nam", "tuan", "nhom",
             "loai", "tho", "kenh", "bua", "hom", "buoi", "ca", "gio", "lo", "thuoc", "xe", "phong", "quan",
             "tiem", "shop", "item", "size", "mau", "may"}

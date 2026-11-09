@@ -139,7 +139,7 @@ def solve_unanswerable(question: str, as_of_date: str, ws: Any, engine: Any) -> 
             return "unanswerable", None, CONFIDENCE, "§7 dữ liệu không có thông tin kênh bán hàng"
 
     # 4. Return / cancel reasons
-    # "trả lại vì gọi nhầm món", "huỷ đơn vì hết hàng": a reason asked
+    # "trả lại vì giao sai", "huỷ vì khách đổi ý": a reason asked
     if re.search(r"tra (?:hang |lai |mon )?vi|huy (?:don |mon )?vi|ly do (?:tra|huy)|tai sao (?:huy|tra)|"
                  r"vi loi va tra vi|giao tre|vi giao tre", q):
         has_reason = False
@@ -225,9 +225,7 @@ def solve_unanswerable(question: str, as_of_date: str, ws: Any, engine: Any) -> 
     subjective_favourite = re.search(r"yeu thich nhat|ua chuong nhat", q) and not re.search(
         r"\b(?:hang|mon|san pham|mat hang)\b", q)
     has_subjective_quality = bool(
-        re.search(r"\b(?:tay nghe|tham nien|uy tin|ngon nhat|xinh nhat|chat luong nhat|hai long|quy men|than thien|vui ve nhat|nhiet tinh|de thuong|dang tin cay|tin cay|tin tuong|kho chieu|kho chiu)\b", q)
-        or re.search(r"\b(?:khó tính|kỹ tính|dễ tính|khó chiều|khó chịu)\b", question, re.IGNORECASE)
-        or re.search(r"(?<!trong\s)(?<!nhap\s)(?<!xuat\s)\b(?:kho tinh nhat|ky tinh nhat|de tinh nhat|(?:khach|nguoi|ai|nhan vien|ban)\s+(?:\w+\s+){0,2}(?:kho tinh|ky tinh|de tinh))\b", q)
+        re.search(r"\b(?:tay nghe|tham nien|uy tin|ngon nhat|xinh nhat|chat luong nhat|hai long|quy men|than thien|vui ve nhat|nhiet tinh|de thuong)\b", q)
         or subjective_favourite
         or (re.search(r"\bgioi nhat\b", q) and not re.search(r"\b(?:ban|nhan vien|nv|doanh so)\b", q))
     )

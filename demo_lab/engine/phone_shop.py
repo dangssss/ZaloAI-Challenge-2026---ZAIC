@@ -124,7 +124,7 @@ def phone_answer(question: str, as_of: str, ws: Any, readme: Any, engine: Any) -
         orders = _orders(ws, readme, lines)
         orders = orders[(orders["day"] >= period.start) & (orders["day"] <= period.end)]
         if re.search(r"\bkhach phai tra\b|\btru (?:tien )?bot\b", text):
-            pass  # "khách phải trả sau khi trừ bớt và tiền máy cũ": the payment rule below
+            pass  # "khách trả thêm bao nhiêu khi đã trừ máy cũ và giảm giá": the payment rule below
         elif re.search(r"\bchiem\b|%|\bphan tram\b|\bti le\b", text) and re.search(r"\bdon\b", text):
             return "percent", round((orders["trade_in"] > 0).mean() * 100 + 1e-9, 2) if len(orders) else None
         else:

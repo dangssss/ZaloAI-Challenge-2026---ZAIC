@@ -223,7 +223,7 @@ def repair_answer(question: str, as_of: str, ws: Any, readme: Any, engine: Any) 
         visits = _within(tickets, period)
         value = len(visits[visits["day"].dt.weekday == target]) / count
         return "number", round(value + 1e-9, 2)
-    # before warranty: "không tính xe quay lại bảo hành, bình quân 1 phiếu" asks the average
+    # before warranty: "trừ các lượt bảo hành ra thì trung bình mỗi phiếu" asks the average
     if re.search(r"\b(?:binh quan|trung binh)\b", text) and re.search(r"\bphieu\b", text):
         period = _period(question, as_of, engine)
         paid = _within(tickets, period)
@@ -253,6 +253,6 @@ def repair_answer(question: str, as_of: str, ws: Any, readme: Any, engine: Any) 
                 paid = paid[~paid["warranty"]]
                 return "number", int(paid["work"].map(lambda w: _has_job(w, tokens)).sum())
         if re.search(r"\bphieu\b|\bluot xe\b", text) and not re.search(r"\bnao\b|\bmo\b|\bgi\b|\bnhat\b", text):
-            # every ticket of the period, warranty visits included: "tiệm lên bnhiu phiếu sửa xe"
+            # every ticket of the period, warranty visits included: "kỳ này có mấy phiếu sửa"
             return "number", int(len(_within(tickets, _period(question, as_of, engine))))
     return None

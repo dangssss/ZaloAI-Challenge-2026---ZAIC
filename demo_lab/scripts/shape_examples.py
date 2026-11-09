@@ -2,8 +2,8 @@
 
 The parser's examples and LoRA data come from train questions it already answers; shapes
 P0 answers on train never get a verified spec, and the model writes them wrong on unseen
-shops (public: "nhà cung cấp nào nhập nhiều tiền nhất" as a value with a made-up filter,
-"số nhập trừ số bán" as the quantity sold). This script writes such questions for the
+shops ("which supplier was paid the most" as a value with a made-up filter, "bought minus
+sold" as the quantity sold). This script writes such questions for the
 train-split shops with the spec that answers them:
 
   supplier_amount   nhà cung cấp nhập nhiều tiền nhất      argmax purchase_amount by supplier
@@ -15,7 +15,7 @@ train-split shops with the spec that answers them:
   group_unit_item   nhóm X món nào bán nhiều kg nhất        argmax quantity by product, category filter
 
 group_item alone taught the parser that "nhóm X ... món nào / bao nhiêu" means money: a LoRA
-trained on it answered "nhóm cà phê bán được bao nhiêu ly" with the revenue (public: 3 lost).
+trained on it answered "how many cups did group X sell" with the revenue.
 The two unit families keep the group questions on both measures.
 
 A spec is kept only when the engine's answer equals the answer computed here from the
@@ -67,7 +67,7 @@ PER_FAMILY_OF = {"supplier_amount": 8, "main_supplier": 8, "stock_change": 5}
 # Few-shot examples only for the shapes the parser got wrong on held-out shops (0/20 nhập trừ
 # bán, 3/8 nhà cung cấp chính, 6/8 nhà cung cấp nhiều tiền nhất); "khách nào mua nhiều đơn
 # nhất" and "nhóm X món nào" were already right, and their many shared words crowded the
-# examples other questions need (public: 4 answers lost).
+# examples other questions need.
 STORED = ("supplier_amount", "main_supplier", "stock_change")
 # the period as the normalizer leaves it ("th3/2025" -> "tháng 3/2025"); the spec copies it
 PERIOD = re.compile(r"(?:tháng|thang) \d{1,2}(?:/\d{2,4}| (?:năm|nam) \d{4})?|(?<![\d/])\d{1,2}/\d{4}(?![\d/])"

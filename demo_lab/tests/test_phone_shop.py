@@ -26,7 +26,7 @@ class WarrantyTests(unittest.TestCase):
             "ngay_nhan": ["2026-03-10", "2026-01-20", "2026-04-05"],
             "imei": ["350000000000001", "350000000000002", "350000000000003"]})
         # the second phone's visit was its previous owner's; the third comes after today
-        question = "Máy bán ra tháng 2/2026, tới hôm nay có bao nhiêu máy đã mang lại bảo hành rồi?"
+        question = "Máy bán trong tháng 2/2026, đến giờ mấy máy được khách mang lại bảo hành?"
         self.assertEqual(phone_answer(question, AS_OF, ws, None, self.engine), ("number", 1))
 
 

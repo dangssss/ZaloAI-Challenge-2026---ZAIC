@@ -42,10 +42,8 @@ CONCEPTS = (
              r"\bly do\b|\breason\b|\bnguyen nhan\b", unmarked=r"\bly do\b"),
     # Opinions the books do not hold; the rulebook defines "chăm chỉ", "trung thành", "sộp",
     # "ưa chuộng", "đắt khách" ... by counts, so those are not here.
-    _concept("đánh giá chủ quan", r"\b(?:chat luong (?:tot|cao) nhat|ngon nhat|uy tin|dang tin cay|tin cay|tin tuong|than thien|"
-                                  r"nhiet tinh|dep nhat|tay nghe|xin nhat|hai long nhat|kho chieu|kho chiu|"
-                                  r"khó tính|kỹ tính|dễ tính|khó chiều|khó chịu)\b|"
-                                  r"(?<!trong\s)(?<!nhap\s)(?<!xuat\s)\b(?:kho tinh nhat|ky tinh nhat|de tinh nhat|(?:khach|nguoi|ai|nhan vien|ban)\s+(?:\w+\s+){0,2}(?:kho tinh|ky tinh|de tinh))\b",
+    _concept("đánh giá chủ quan", r"\b(?:chat luong (?:tot|cao) nhat|ngon nhat|uy tin|dang tin cay|than thien|"
+                                  r"nhiet tinh|dep nhat|tay nghe|xin nhat|hai long nhat)\b",
              r"\bdanh gia\b|\brating\b|\bnhan xet\b|\bdiem hai long\b"),
     _concept("đánh giá nhân viên", r"\b(?:khen|che|phan nan|than phien|tan tam|le phep|chu dao|thai do|hai long)\b",
              r"\bdanh gia\b|\bphan hoi\b|\bfeedback\b|\brating\b|\bnhan xet\b"),

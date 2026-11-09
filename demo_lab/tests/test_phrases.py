@@ -19,8 +19,8 @@ class PhraseTests(unittest.TestCase):
         cls.engine = TemporalEngine()
 
     def test_month_to_date_spellings(self):
-        for text in ("từ mùng 1 đến hết hôm nay", "tu mung 1 toi het hom nay", "từ đầu tháng đến hết hôm nay",
-                     "từ mùng 1 tháng này đến hết hôm nay"):
+        for text in ("từ mùng 1 tới nay", "tu mung 1 den nay", "từ đầu tháng tới nay",
+                     "từ ngày 1 tháng ni đến nay"):
             period = resolve_period(self.engine, text, "2026-03-15")
             self.assertEqual((period.start, period.end, period.prev_start, period.prev_end),
                              ("2026-03-01", "2026-03-15", "2026-02-01", "2026-02-15"), text)
@@ -32,11 +32,11 @@ class PhraseTests(unittest.TestCase):
         self.assertEqual(_match_codes("sàn thương mại điện tử", labels, CHANNEL_WORDS), {"Sàn TMĐT"})
 
     def test_each_entity_amount_is_a_table(self):
-        self.assertTrue(asks_each_amount("3 khách nợ nhìu nhứt là ai, từg ngừi kòn nợ bnhiu giùm nhoa"))
-        self.assertFalse(asks_each_amount("Top 5 mặt hàng bán chạy nhất tháng 3?"))
+        self.assertTrue(asks_each_amount("liệt kê 3 khách đang nợ nhìu, mỗi ngừi kòn nợ bnhiu"))
+        self.assertFalse(asks_each_amount("Top 4 món bán chạy tháng 5?"))
 
     def test_one_amount_over_several_items_is_a_number(self):
-        self.assertTrue(asks_one_amount("Trong tháng 9 năm 2025, các mặt hàng nhóm trà sữa bán ra tổng cộng bao nhiêu ly?"))
+        self.assertTrue(asks_one_amount("Tháng 4/2026 cả nhóm nước ép cộng lại bán được bao nhiêu ly?"))
         self.assertFalse(asks_one_amount("dthu 3 tháng liền nhau kết thúc ở tháng 6/2025 là bao nhiêu mỗi tháng"))
         self.assertFalse(asks_one_amount("doanh thu tại quầy bao nhiêu, qua điện thoại bao nhiêu?"))
 
@@ -54,7 +54,7 @@ class PhraseTests(unittest.TestCase):
         self.assertEqual(list(_known_key_names(kept, described).columns), ["Bill", "Mã đơn"])
 
     def test_two_amounts_without_punctuation(self):
-        self.assertEqual(contradiction("6/2025 dthu don tai quay bao nhieu, don qua dien thoai bao nhieu?", "number",
+        self.assertEqual(contradiction("7/2025 doanh thu ban tai cho bao nhieu, ban online bao nhieu?", "number",
                                        "planner E0.1c Order / Bill Count"), "two_values")
 
     def test_phones_of_a_model_line(self):

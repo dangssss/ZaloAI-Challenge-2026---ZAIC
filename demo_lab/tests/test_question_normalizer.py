@@ -16,15 +16,15 @@ def n(text, protected=()):
 
 class NormalizerTests(unittest.TestCase):
     def test_month_shorthand(self):
-        self.assertEqual(n("Tiền nhập hàng th này, tổng bnhiu?").text, "Tiền nhập hàng tháng này, tổng bao nhiêu?")
+        self.assertEqual(n("Tiền hàng nhập th này hết bnhiu?").text, "Tiền hàng nhập tháng này hết bao nhiêu?")
         self.assertTrue(n("th3/2026 shop").text.startswith("tháng 3/2026"))
         self.assertTrue(n("T5/2025 trung bình").text.startswith("tháng 5/2025"))
         self.assertEqual(n("doanh thu T5 tuần này").text, "doanh thu T5 tuần này")  # T5 alone may be thứ Năm
 
     def test_teencode_and_abbreviations(self):
-        result = n("tíh tới hết ngày 9/6/2025, khách kòn nợ bnhiu đh z")
-        self.assertEqual(result.text, "tính tới hết ngày 9/6/2025, khách còn nợ bao nhiêu đơn hàng vậy")
-        self.assertEqual(n("2/2026 hàng mô lãi gộp nhiều nhất rứa?").text, "2/2026 hàng nào lãi gộp nhiều nhất vậy?")
+        result = n("tíh đến hết ngày 3/4/2026, kòn mấy khách nợ bnhiu đh z")
+        self.assertEqual(result.text, "tính đến hết ngày 3/4/2026, còn mấy khách nợ bao nhiêu đơn hàng vậy")
+        self.assertEqual(n("6/2025 món mô lời nhiều nhất rứa?").text, "6/2025 món nào lời nhiều nhất vậy?")
 
     def test_telex_typo_and_glued_words(self):
         self.assertEqual(telex_decode("dduowcj"), "duoc")
@@ -86,10 +86,10 @@ class LinkerTests(unittest.TestCase):
         self.assertEqual(link(fold("ca phe sua size M ban duoc bao nhieu"), self.NAMES).name, "Cà phê sữa (M)")
 
     def test_spellings_of_one_name_are_one_product(self):
-        names = ["Tiffy Dey hop 25 vi x 4 vien", "Tiffy Dey hộp 25 vỉ x 4 viên", "TIFFY DEY HỘP 25 VỈ X 4 VIÊN"]
-        result = link(fold("tiffy dey hop 25 vi x 4 vien len gia"), names)
+        names = ["Panadol Extra hop 15 vi x 12 vien", "Panadol Extra hộp 15 vỉ x 12 viên", "PANADOL EXTRA HỘP 15 VỈ X 12 VIÊN"]
+        result = link(fold("panadol extra hop 15 vi x 12 vien ban may hop"), names)
         self.assertTrue(result.linked)
-        self.assertEqual(result.name, "Tiffy Dey hộp 25 vỉ x 4 viên")
+        self.assertEqual(result.name, "Panadol Extra hộp 15 vỉ x 12 viên")
         self.assertEqual(len(result.variants), 3)
 
     def test_short_names_need_their_number(self):
@@ -98,7 +98,7 @@ class LinkerTests(unittest.TestCase):
         self.assertEqual(link(fold("đá 1x2 bán được mấy khối"), names).name, "Đá 1x2")
 
     def test_ties_are_ambiguous_not_guessed(self):
-        result = link(fold("ca phe sua ban duoc bao nhieu ly"), self.NAMES)
+        result = link(fold("tuan nay ca phe sua duoc may ly"), self.NAMES)
         self.assertFalse(result.linked)
         result = link(fold("doanh thu thang 3"), self.NAMES)
         self.assertIsNone(result.name)
@@ -126,14 +126,14 @@ class MoneyShorthandTests(unittest.TestCase):
 class TimeAndOrderWordTests(unittest.TestCase):
     def test_unmarked_time_words_and_order(self):
         from demo_lab.question.normalizer import normalize_question
-        self.assertTrue(normalize_question("Thang ni quan ban duoc may ly size L?").text.startswith("tháng này"))
+        self.assertTrue(normalize_question("Thang ni tiem ban may ly tra sua?").text.startswith("tháng này"))
         self.assertTrue(normalize_question("tuan truoc ban bao nhieu").text.startswith("tuần truoc"))
-        self.assertIn("bao nhiêu đơn", normalize_question("Quý 4 năm 2025 tiệm chốt được bao nhiêu o đờ hả?").text)
+        self.assertIn("mấy đơn", normalize_question("Quý 2 năm 2026 shop lên được mấy o đờ vậy?").text)
         self.assertEqual(normalize_question("o do co may cai").text.split()[:2], ["o", "do"])  # "ở đó"
-        self.assertTrue(normalize_question("Ca th8/2025 quan ban duoc bao nhieu tien").text.startswith("Cả tháng 8"))
+        self.assertTrue(normalize_question("Ca th5/2026 tiem thu ve bao nhieu tien").text.startswith("Cả tháng 5"))
         self.assertTrue(normalize_question("ca chiều tháng 8 bán bao nhiêu").text.startswith("ca chiều"))
-        self.assertIn("bao nhiêu tiền", normalize_question("Tuần trước bán được bao nhiêu tền ha?").text)
-        self.assertTrue(normalize_question("Thang nay toi gio dthu so voi thang roi").text.startswith("tháng này"))
+        self.assertIn("bao nhiêu tiền", normalize_question("Hôm qua quán thu được bao nhiêu tền?").text)
+        self.assertTrue(normalize_question("Thang nay den gio dthu tang hay giam").text.startswith("tháng này"))
         self.assertIn("mấy tháng nay", normalize_question("mấy tháng nay bán sao").text)  # lately, not this month
         self.assertIn("có bao nhiêu mặt hàng", normalize_question("có nhiêu mặt hàng không bán được").text)
         self.assertIn("bấy nhiêu", normalize_question("bấy nhiêu thôi").text)
@@ -142,9 +142,9 @@ class TimeAndOrderWordTests(unittest.TestCase):
         from demo_lab.question.normalizer import normalize_question
         self.assertTrue(normalize_question("Tháng ba quán có bao nhiêu đơn bị huỷ?").text.startswith("Tháng 3 quán"))
         self.assertIn("tháng 12", normalize_question("doanh thu tháng mười hai năm 2025").text)
-        self.assertTrue(normalize_question("Đầu năm tới chừ quán được mấy đơn?").text.startswith("từ đầu năm đến hôm nay"))
-        self.assertTrue(normalize_question("Dau nam den hnay tong so dh bnhiu?").text.startswith("tu dau nam den hôm nay"))
-        self.assertNotIn("từ từ", normalize_question("Từ đầu năm tới hôm nay bán bao nhiêu").text.lower())
+        self.assertTrue(normalize_question("Đầu năm tới chừ có mấy khách mua?").text.startswith("từ đầu năm đến hôm nay"))
+        self.assertTrue(normalize_question("Dau nam den hnay nhap hang het bnhiu?").text.startswith("tu dau nam den hôm nay"))
+        self.assertNotIn("từ từ", normalize_question("Từ đầu năm tới hôm nay có mấy đơn huỷ").text.lower())
 
     def test_spoken_words_for_money_days_and_change(self):
         from demo_lab.question.normalizer import normalize_question as n
@@ -155,28 +155,28 @@ class TimeAndOrderWordTests(unittest.TestCase):
         self.assertIn("tháng năm ngoái", n("tháng năm ngoái doanh thu").text)  # not a month
         self.assertIn("doanh thu tăng hay giảm", n("th11/2025 DT lên hay xuống mấy %").text)
         self.assertIn("sop nhat", n("Khach sop nhat thang 4/2026 la ai").text.lower())  # not "shop"
-        self.assertTrue(n("Dau nam toi chu tiem co nhieu don vay?").text.startswith("tu dau nam den hom nay"))
+        self.assertTrue(n("Dau nam toi chu ban dc may don ha?").text.startswith("tu dau nam den hom nay"))
 
     def test_number_words_after_top_and_southern_speech(self):
         from demo_lab.question.normalizer import normalize_question
         self.assertTrue(normalize_question("Top năm món bán chạy nhất tuần này").text.startswith("Top 5 món"))
         self.assertIn("top năm 2025", normalize_question("món nào top năm 2025").text)  # a year, not five
-        self.assertIn("ngày nào", normalize_question("Tháng 4/2026 bữa nào tiệm bán được nhiều tiền nhứt?").text)
-        self.assertIn("đơn trả COD", normalize_question("doanh thu các đơn trả xi ô đi tháng 3").text)
-        self.assertIn("nhập hàng", normalize_question("Tháng 8/2026 quán cất hàng hết bao nhiêu tiền?").text)
-        self.assertIn("quán nhập hàng hết", normalize_question("Tháng 6/2025 quán đánh hàng về hết bao nhiêu tiền?").text)
-        self.assertIn("ngày nào", normalize_question("T9/2025 ngàynào dthu cao nhất?").text)
-        self.assertIn("bình quân mỗi đơn", normalize_question("Dthu bq mỗi đơn tuần trc là bnhiu?").text)
+        self.assertIn("ngày nào", normalize_question("Tháng 7/2025 bữa nào quán đông khách nhứt?").text)
+        self.assertIn("đơn COD", normalize_question("tiền các đơn xi ô đi trong tuần này").text)
+        self.assertIn("nhập hàng", normalize_question("Tháng 2/2026 tiệm cất hàng tốn bao nhiêu?").text)
+        self.assertIn("tiệm nhập hàng tốn", normalize_question("Tháng 9/2025 tiệm đánh hàng về tốn bao nhiêu?").text)
+        self.assertIn("ngày nào", normalize_question("T3/2026 ngàynào bán nhiều đơn nhất?").text)
+        self.assertIn("bình quân mỗi đơn", normalize_question("Tháng trc dthu bq mỗi đơn bnhiu?").text)
         self.assertIn("danh sách hàng", normalize_question("danh sách hàng tháng 3").text)
 
     def test_spelling_by_sound(self):
-        self.assertIn("có nhiều lượt bảo hành nhất", normalize_question("dòng máy nào kó nhìu lượt bảo hành nhứt").text)
+        self.assertIn("có nhiều máy bảo hành nhất", normalize_question("hãng nào kó nhìu máy bảo hành nhứt").text)
         self.assertIn("bán bao nhiêu cái", normalize_question("bán bao nhìu cái").text)
-        self.assertIn("bình quân 1 đơn", normalize_question("Bìn quân 1 đơn th3/2026 bao nhiêu tiền?").text)
-        self.assertIn("voucher giảm", normalize_question("Tháng 12/2025 vâu chơ giảm cho khách bao nhiêu?").text)
+        self.assertIn("bình quân 1 đơn", normalize_question("Bìn quân 1 đơn tuần rồi được mấy tiền?").text)
+        self.assertIn("voucher giảm", normalize_question("Tuần này vâu chơ giảm hết bao nhiêu?").text)
 
     def test_marked_word_with_a_letter_too_many(self):
-        self.assertEqual(n("Doanh thu thángg 9 năm 2025 bao nhiêuu?").text, "Doanh thu tháng 9 năm 2025 bao nhiêu?")
+        self.assertEqual(n("Số đơnn thángg 4 năm 2026 là bao nhiêuu?").text, "Số đơn tháng 4 năm 2026 là bao nhiêu?")
         self.assertEqual(n("mặt hàngg nào").text, "mặt hàng nào")
         self.assertIn("thángzx", n("thángzx này").unknown)  # no doubled letter to drop: left, and said so
         self.assertEqual(n("Phởo ngon", protected={"phoo"}).text, "Phởo ngon")  # a shop's own name is kept

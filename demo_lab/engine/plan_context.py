@@ -416,7 +416,7 @@ def repair_telex(text: str, accents: bool = True) -> str:
     return repaired
 
 
-# "từ mùng 1 (tháng này) đến hết hôm nay", "từ đầu tháng tới nay": the month so far (not "ngày 1/3")
+# "từ mùng 1 tới nay", "từ đầu tháng tới nay": the month so far (not "ngày 1/3")
 MONTH_TO_DATE = re.compile(r"\btu (?:dau thang|mung 1|mong 1|ngay 1)(?: thang (?:nay|ni))? (?:den|toi) (?:het )?(?:hom nay|nay)\b")
 
 

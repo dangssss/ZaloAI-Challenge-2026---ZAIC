@@ -14,7 +14,7 @@ class ShapeExampleTests(unittest.TestCase):
         cases = {"tháng 3/2025 nhập hàng của nhà cung cấp nào nhiều tiền nhất?": "tháng 3/2025",
                  "Chênh lệch nhập trừ bán của Smecta hộp 30 gói tháng rồi là bao nhiêu gói?": "tháng rồi",
                  "06/2025 khách nào mua nhiều đơn nhất?": "06/2025",
-                 "thang 11 nam 2025, nhom do uong thi mat hang nao thu ve nhieu tien nhat?": "thang 11 nam 2025"}
+                 "thang 8 nam 2025, nhom do an vat mon nao thu nhieu tien nhat?": "thang 8 nam 2025"}
         for question, period in cases.items():
             with self.subTest(question=question):
                 self.assertEqual(shape_examples.PERIOD.search(question).group(0), period)

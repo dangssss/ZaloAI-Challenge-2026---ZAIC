@@ -42,11 +42,11 @@ class CatalogAttributeTests(unittest.TestCase):
         return execute_plan({"id": "q", "as_of_date": AS_OF, "question": text}, None, _mother_and_baby(), self.engine)
 
     def test_size_summed_over_brands(self):
-        out, trace = self.ask("Tháng 3/2026 bỉm size XL của mọi hãng bán được mấy bịch?")
+        out, trace = self.ask("Bỉm size XL tháng 3/2026 cộng tất cả hãng bán ra bao nhiêu bịch?")
         self.assertEqual((trace, out["answer"]), ("catalog_attributes", 3))
 
     def test_brand_share_of_the_group_skips_cancelled_orders(self):
-        out, _ = self.ask("Tháng 3/2026 bỉm Bobby chiếm bao nhiêu % số bịch bỉm bán ra, gộp mọi size?")
+        out, _ = self.ask("Gộp hết các size, bỉm Bobby được mấy % trên tổng số bịch bỉm bán trong tháng 3/2026?")
         self.assertEqual(out["answer"], 75.0)  # 2 + 1 of 4 bịch; the cancelled O4 is left out
 
     def test_which_brand_sold_most(self):
@@ -58,17 +58,17 @@ class CatalogAttributeTests(unittest.TestCase):
         self.assertNotEqual(trace, "catalog_attributes")
 
     def test_ship_fees_of_valid_orders(self):
-        out, trace = self.ask("Tháng 3/2026 tổng tiền phí ship là bao nhiêu?")
+        out, trace = self.ask("Phí ship thu được tháng 3/2026 cộng lại bao nhiêu?")
         self.assertEqual((trace, out["answer"]), ("catalog_attributes", 55000))  # O4 is cancelled
 
     def test_rule_answers_where_the_parser_wrote_no_spec(self):
-        question = {"id": "q", "as_of_date": AS_OF, "question": "Tháng 3/2026 bỉm size XL của mọi hãng bán được mấy bịch?"}
+        question = {"id": "q", "as_of_date": AS_OF, "question": "Bỉm size XL tháng 3/2026 cộng tất cả hãng bán ra bao nhiêu bịch?"}
         out, status = execute_spec(question, None, _mother_and_baby(), self.engine)
         self.assertEqual((status, out["answer"]), ("rule:catalog_attributes", 3))
 
     def test_points_and_voucher_are_what_they_took_off(self):
-        self.assertEqual(self.ask("Tháng 3/2026 khách dùng điểm trừ được bao nhiêu tiền?")[0]["answer"], 5000)
-        self.assertEqual(self.ask("Tháng 3/2026 voucher giảm cho khách hết bao nhiêu tiền?")[0]["answer"], 10000)
+        self.assertEqual(self.ask("Tháng 3/2026 tiền trừ bằng điểm tích luỹ là bao nhiêu?")[0]["answer"], 5000)
+        self.assertEqual(self.ask("Tháng 3/2026 tổng tiền giảm bằng voucher là bao nhiêu?")[0]["answer"], 10000)
 
 
 if __name__ == "__main__":

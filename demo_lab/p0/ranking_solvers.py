@@ -350,7 +350,7 @@ def answer(kind: str, question: str, period, context: SalesContext) -> Result:
     raise PlanError(f"family_{kind}_unsupported")
 
 
-# "nhóm gia vị, mặt hàng nào có doanh thu cao nhất": one item named, ranked by §1 revenue
+# "trong nhóm đồ khô, món nào thu nhiều tiền nhất": one item named, ranked by §1 revenue
 TOP_REVENUE_ITEM = re.compile(
     r"\b(?:mat hang|san pham|mon|hang|sp) nao\b.*\b(?:nhieu tien nhat|(?:doanh thu|dthu) (?:cao|lon|nhieu) nhat)\b|"
     r"\b(?:nhieu tien nhat|(?:doanh thu|dthu) (?:cao|lon|nhieu) nhat)\b.*\b(?:mat hang|san pham|mon) nao\b")

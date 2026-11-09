@@ -9,7 +9,7 @@ periods, amount per period, due day, and every instalment paid with its date.
 * "Quá hạn": a period due before the day asked and not covered by what was paid up to
   that day; a period due on that very day is not overdue yet.
 * "Tới hạn mấy kỳ, tính cả kỳ hạn đúng hôm nay": periods due on or before the day.
-* "Còn thiếu / chưa trả, kể cả kỳ chưa tới hạn": price minus down payment minus every
+* "Số tiền góp còn lại, tính luôn các kỳ sau này": price minus down payment minus every
   instalment paid up to the day.
 """
 

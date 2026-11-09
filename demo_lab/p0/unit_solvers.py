@@ -51,7 +51,7 @@ AGGREGATE_UNIT_PATTERN = re.compile(
 
 
 _UNIT_WORDS = "|".join(UNITS_MAP)
-# "30 ngay gan nhat quan ban duoc tat ca bao nhieu ly", "tuan nay quan ban dc bnhiu dia": the
+# "2 tuan qua ban het may ly", "tuan nay ban bnhiu dia": the
 # words before "bán" only name the window and the shop, the unit ends the question
 _WHOLE_SHOP_UNIT = re.compile(
     rf"^(?P<before>.*?)\bban (?:ra )?(?:duoc |dc )?(?:(?:tat ca|tong cong|tong|het|ca thay) )?"

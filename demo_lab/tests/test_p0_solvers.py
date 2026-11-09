@@ -47,7 +47,7 @@ class SolverTests(unittest.TestCase):
         from demo_lab.p0.order_solvers import solve_order_count
         result = solve_order_count("Tháng 3/2026 có bao nhiêu đơn hàng?", AS_OF, self.ws, self.engine)
         self.assertEqual(result[:2], ("number", 5))
-        result = solve_order_count("Tháng 3/2026 có mấy đơn bị hủy?", AS_OF, self.ws, self.engine)
+        result = solve_order_count("Số đơn hủy trong tháng 3/2026 là mấy?", AS_OF, self.ws, self.engine)
         self.assertEqual(result[:2], ("number", 1))
 
     def test_order_count_leaves_other_counts_alone(self):
@@ -82,10 +82,10 @@ class SolverTests(unittest.TestCase):
         ws = _workspace(_sales(), SimpleNamespace(lines=lines, data_start="2026-01-01", data_end="2026-03-31"))
         result = solve_customer_threshold("Tháng 3/2026 có bao nhiêu khách mua ít nhất 2 đơn?", AS_OF, ws, self.engine)
         self.assertEqual(result[:2], ("number", 1))  # Khách A; the cancelled order does not count
-        result = solve_customer_threshold("Tháng 3/2026 có mấy khách mua từ 2 đơn trở lên?", AS_OF, ws, self.engine)
+        result = solve_customer_threshold("Mấy khách tháng 3/2026 mua từ 2 đơn trở lên?", AS_OF, ws, self.engine)
         self.assertEqual(result[:2], ("number", 1))  # "mua từ 2 đơn" with the space before the number
         self.assertIsNone(solve_customer_threshold(
-            "Tháng 3/2026 khách mua từ 2 đơn trở lên chiếm bao nhiêu % số khách?", AS_OF, ws, self.engine))
+            "Khách tháng 3/2026 mua từ 2 đơn trở lên là bao nhiêu % tổng số khách?", AS_OF, ws, self.engine))
 
     def test_payment_revenue_one_or_two_methods(self):
         from demo_lab.p0.payment_solver import solve_payment_revenue
@@ -173,10 +173,10 @@ class SolverTests(unittest.TestCase):
         context = SimpleNamespace(lines=lines, data_start="2026-01-01", data_end="2026-03-31",
                                   product_codes={}, product_names={"muoi": "Muối", "dau an": "Dầu ăn", "bia": "Bia"})
         ws = _workspace(_sales(), context)
-        result = solve_group_top_revenue("Trong nhóm gia vị, mặt hàng nào có doanh thu cao nhất tháng 3/2026?",
+        result = solve_group_top_revenue("Tháng 3/2026 trong nhóm gia vị thì món nào doanh thu cao nhất?",
                                          AS_OF, ws, self.engine)
         self.assertEqual(result[:2], ("string", "Dầu ăn"))
-        for question in ["Mặt hàng nào có doanh thu cao nhất tháng 3/2026?",       # no group: other paths
+        for question in ["Món nào tháng 3/2026 doanh thu cao nhất?",               # no group: other paths
                          "Nhóm gia vị tháng 3/2026 doanh thu bao nhiêu?",          # an amount
                          "Top 3 mặt hàng nhóm gia vị doanh thu cao nhất tháng 3/2026"]:
             with self.subTest(question=question):
@@ -184,7 +184,7 @@ class SolverTests(unittest.TestCase):
 
     def test_whole_shop_unit_count_with_words_between(self):
         from demo_lab.p0.unit_solvers import _whole_shop_unit
-        self.assertTrue(_whole_shop_unit("30 ngay gan nhat quan ban duoc tat ca bao nhieu ly"))
+        self.assertTrue(_whole_shop_unit("2 tuan qua tiem ban duoc tong cong may ly"))
         self.assertTrue(_whole_shop_unit("tuan nay quan ban duoc bao nhieu dia?"))
         self.assertFalse(_whole_shop_unit("thang 5/2025 mat hang ma heo nuong ban duoc bao nhieu dia"))
         self.assertFalse(_whole_shop_unit("thang nay otrivin xit mui ban duoc bao nhieu chai"))  # names an item
@@ -200,10 +200,10 @@ class SolverTests(unittest.TestCase):
         for question, expected in cases.items():
             with self.subTest(question=question):
                 self.assertEqual(family(question), expected)
-        self.assertIsNone(family("nhóm gia vị món nào có doanh thu cao nhất"))  # a group: its own solver
+        self.assertIsNone(family("trong nhóm gia vị món nào doanh thu cao nhất"))  # a group: its own solver
         # "ai" asks the customer too, and "nhiềuđơn" may be typed glued
-        self.assertEqual(family("08/2025 ai mua nhieu don nhat?"), "most_orders_customer")
-        self.assertEqual(family("Th6/2025 ai là khách mua nhiềuđơn nhất quán z?"), "most_orders_customer")
+        self.assertEqual(family("09/2025 ai dat nhieu don nhat?"), "most_orders_customer")
+        self.assertEqual(family("Th1/2026 khách nào mua nhiềuđơn nhất tiệm vậy?"), "most_orders_customer")
         self.assertNotEqual(family("mai mua nhieu don nhat"), "most_orders_customer")
 
     def test_months_written_any_way_and_spans(self):
@@ -220,7 +220,7 @@ class SolverTests(unittest.TestCase):
                          ["2026-05", "2026-06", "2026-07"])
         self.assertEqual(keys("doanh thu tháng 5/2026 so với tháng trước"), [])  # a comparison, not a list of months
         # "tháng sau cao hơn tháng trước" compares the listed months: no month is added
-        self.assertEqual(keys("Doanh thu tu 12/25 den 2/26 co thang sau luon cao hon thang truoc khong?"),
+        self.assertEqual(keys("Tu 12/25 den 2/26, thang nao cung ban cao hon thang truoc a?"),
                          ["2025-12", "2026-01", "2026-02"])
 
     def test_a_price_branch_needs_a_price_word(self):

@@ -44,7 +44,7 @@ class FamilyTests(unittest.TestCase):
         for question in [
             "Tháng 11/2025 tiền nhập hàng từ nhà cung cấp nào cao nhất?",
             "Tháng 5/2025 cửa hàng bán được tổng cộng bao nhiêu tiền?",
-            "đến hết ngày 24/04/2026, cửa hàng còn bao nhiêu khách chưa trả hết nợ",
+            "tính tới hết 24/04/2026 tiệm còn mấy khách đang nợ",
             "tính theo giá vốn, tiền hàng nằm trong kho vào cuối ngày 14/09/2026 là bao nhiêu",
         ]:
             with self.subTest(question=question):

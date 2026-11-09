@@ -7,8 +7,8 @@ from demo_lab.guard.criterion import criterion, unmeasured
 
 class CriterionTests(unittest.TestCase):
     def test_a_trait_is_unmeasured_whatever_the_word(self):
-        for question, trait in (("Khách trung thực nhất tháng 10/2025 là ai?", "trung thuc"),
-                                ("Trong các khách hàng, ai khó tính nhất?", "kho tinh"),
+        for question, trait in (("Tháng 8/2025 ai là khách hiền lành nhất?", "hien lanh"),
+                                ("Trong các nhân viên, ai lịch sự nhất?", "lich su"),
                                 ("top 3 nhan vien nghiem tuc nhat nam nay", "nghiem tuc"),
                                 ("Ai là người lành nghề nhất trong số nhân viên?", "lanh nghe"),
                                 ("Món nào sang nhất?", "sang"),
@@ -27,21 +27,21 @@ class CriterionTests(unittest.TestCase):
         self.assertIsNone(unmeasured("tháng 7/2025 khách đông nhất vào mấy giờ?"))
 
     def test_words_with_an_unmeasurable_reading_count_only_in_pairs(self):
-        # "kho" (stock) / "khó", "trung" (trung bình) / "trung thực", "số" (số đơn) / "trong số"
-        self.assertIsNotNone(unmeasured("khách khó tính nhất"))
+        # "kho" (stock) / "khó", "trung" (trung bình) / "trung hậu", "số" (số đơn) / "trong số"
+        self.assertIsNotNone(unmeasured("khách khó chịu nhất"))
         self.assertIsNone(unmeasured("mặt hàng nào tồn kho nhiều nhất"))
         self.assertIsNone(unmeasured("món nào có giá trung bình cao nhất"))
 
     def test_only_rankings_have_a_criterion(self):
         self.assertIsNone(criterion("doanh thu tháng 5 là bao nhiêu"))
-        self.assertIsNone(unmeasured("khách thân thiện là ai"))
-        self.assertEqual(criterion("Ai là khách hàng thân thiện nhất?"), ["than", "thien"])
+        self.assertIsNone(unmeasured("khách vui tính là ai"))
+        self.assertEqual(criterion("Ai là khách hàng vui tính nhất?"), ["vui", "tinh"])
 
 
 class WithheldTests(unittest.TestCase):
     """Pipeline._criterion: no value for an unmeasured ranking; unanswerable with a second voice."""
 
-    def _check(self, final, p0_type="string", llm_type="string", question="Khách trung thực nhất tháng 5 là ai?"):
+    def _check(self, final, p0_type="string", llm_type="string", question="Khách hiền lành nhất tháng 5 là ai?"):
         from types import SimpleNamespace
         from demo_lab.pipeline import Pipeline
         trace = SimpleNamespace(normalized=question, p0={"type": p0_type}, llm={"raw": {"answer_type": llm_type}},

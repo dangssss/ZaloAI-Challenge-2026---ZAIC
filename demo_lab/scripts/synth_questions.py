@@ -1,6 +1,6 @@
 """Synthetic questions for rulebook families the train questions lack, with computed answers.
 
-The train questions cover one set of question shapes; public and private test shops ask
+The train questions cover one set of question shapes; the test shops ask
 others the rulebook also defines ("bán được bao nhiêu lon" §3, "giờ cao điểm" §3, "tháng nào
 cao nhất", "từ đầu năm tới chừ", "mấy đơn tiền hàng từ X trở lên", Tết §2 ...). This script
 writes such questions for the train shops, in the format of train/questions.jsonl and

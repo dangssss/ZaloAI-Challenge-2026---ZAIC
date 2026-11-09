@@ -1,6 +1,6 @@
 """Normalise noisy Vietnamese questions: abbreviations, teencode, telex leftovers, typos.
 
-Public questions are written like chat messages: "th3/2026 sốp mik bnhiu đh z",
+Shop owners write questions like chat messages: "th5 shop mik dc bn đh z",
 "kòn nợ", "nhaapj hàng", "nhap hagn", "doanhthu". This module rewrites such
 tokens to plain Vietnamese and leaves everything else untouched:
 

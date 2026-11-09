@@ -1,10 +1,9 @@
 """Does the parser's spec read the question's own words? A check per question, before the LLM gate.
 
 The gate (llm_trust.py) judges an answer by its engine status ("dpc:value:revenue" is right
-98.75% of the time on train), so a spec that answers another question passes it: public
-"nhóm cà phê bán được bao nhiêu ly" answered with the group's revenue, "nhóm sinh tố món nào
-nhiều ly nhất" with no group filter, "bao nhiêu ly z" with a size M filter the question never
-named. Each rule here names a word of the question the spec contradicts or a value it made up:
+98.75% of the time on train), so a spec that answers another question passes it: "nhóm X
+bán mấy ly" answered with the group's revenue, "nhóm X món nào nhiều ly nhất" with no group
+filter, "mấy ly vậy" with a size filter the question never named. Each rule here names a word of the question the spec contradicts or a value it made up:
 
   money_for_count   the question counts (bao nhiêu ly / khách / đơn ...) and every measure is money
   group_unfiltered  the question names "nhóm X" and the spec neither filters nor groups by a column

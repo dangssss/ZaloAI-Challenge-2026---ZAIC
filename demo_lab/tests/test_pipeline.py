@@ -273,7 +273,7 @@ class ExampleTests(unittest.TestCase):
                 _row("c", "Tháng 5/2026 doanh thu được bao nhiêu?", REVENUE),
                 _row("b", "Tháng 2/2026 bị huỷ mấy đơn?", CANCELLED),
                 _row("c", "Tháng 1/2026 huỷ bao nhiêu đơn?", CANCELLED),
-                _row("d", "Tháng 6/2026 có mấy đơn bị huỷ?", CANCELLED),
+                _row("d", "Số đơn huỷ của tháng 6/2026?", CANCELLED),
                 _row("a", "Sai rồi doanh thu bao nhiêu?", REVENUE, status="incorrect"),
                 _row("a", "Hỏi bảng gốc doanh thu?", {**REVENUE, "source": "raw_giao"}),
                 _row("a", "Không trả lời được doanh thu?", {"answerable": False, "answer_type": "unanswerable"}),
@@ -413,7 +413,7 @@ class SchemaGuardTests(unittest.TestCase):
         timed = self._profile({"gio_ban": "thời điểm đặt đơn (ngày giờ)", "ten_kh": "tên khách"})
         self.assertEqual(missing_information("Tiệm thường đông khách nhất vào mấy giờ?", days), "giờ bán")
         self.assertIsNone(missing_information("Tiệm thường đông khách nhất vào mấy giờ?", timed))
-        self.assertEqual(missing_information("Khách trả món vì món lỗi nhiều hơn hay vì gọi nhầm?", days), "lý do huỷ / trả")
+        self.assertEqual(missing_information("Đơn bị trả lại vì lỗi hàng hay vì khách đổi ý nhiều hơn?", days), "lý do huỷ / trả")
         self.assertIsNone(missing_information("Khách trả món qua ví điện tử bao nhiêu đơn?", days))
 
 
@@ -536,7 +536,7 @@ class IntentTests(unittest.TestCase):
         self.assertEqual(contradiction("Tháng 3/2025 nhóm mắt mũi họng bán được bao nhiêu tiền?", "number", reason),
                          "category_vs_total_revenue")
         self.assertIsNone(contradiction("Tháng 3/2025 khách nhóm sỉ mua bao nhiêu tiền?", "number", reason))
-        self.assertIsNone(contradiction("Tháng 3/2025 cửa hàng bán được bao nhiêu tiền?", "number", reason))
+        self.assertIsNone(contradiction("Tiệm thu được mấy tiền trong tháng 3/2025?", "number", reason))
 
     def test_weekdays_and_named_customers_are_qualifiers(self):
         from demo_lab.p0.intent import unread
@@ -561,17 +561,17 @@ class IntentTests(unittest.TestCase):
         from types import SimpleNamespace
         from demo_lab.p0.planner import LabPlanner
         planner = object.__new__(LabPlanner)
-        ws = SimpleNamespace(_kind_names={"staff": {"lan"}, "customer": {"luong chi duc"},
-                                          "product": {"coc sac nhanh 25w samsung", "mi hao hao", "da"}, "supplier": set()})
-        self.assertTrue(planner._names_one("Tháng 2/2026 mặt hàng Cốc sạc nhanh 25W Samsung thu về bao nhiêu tiền?", ws))
-        self.assertTrue(planner._names_one("Luong Chi Duc thang 4/26 ban tong cong bnhiu tien?", ws))
+        ws = SimpleNamespace(_kind_names={"staff": {"lan"}, "customer": {"tran minh khoa"},
+                                          "product": {"coc sac 20w xiaomi", "mi hao hao", "da"}, "supplier": set()})
+        self.assertTrue(planner._names_one("Tháng 2/2026 Cốc sạc 20W Xiaomi bán được mấy tiền?", ws))
+        self.assertTrue(planner._names_one("Tran Minh Khoa thang 4/26 mua het bnhiu tien?", ws))
         self.assertFalse(planner._names_one("Tháng 2/2026 Lan bán bao nhiêu tiền?", ws))  # one word: maybe not a name
         self.assertFalse(planner._names_one("Tháng 2/2026 quán thu về bao nhiêu tiền?", ws))
-        ws = SimpleNamespace(_kind_names={"product": {"cu sac nhanh 25w samsung", "dau hu chien gion",
-                                                      "bao tay bao chan so sinh set 3 doi"}})
-        self.assertTrue(planner._names_one("Tháng 2 Cốc sạc nhanh 25W Samsung thu về bao nhiêu tiền?", ws))
-        self.assertTrue(planner._names_one("Tiền bán Đậu phụ rán giòn tháng 10/2025 là bao nhiêu?", ws))  # northern words
-        self.assertTrue(planner._names_one("Tháng 1 bán Găng tay tất chân sơ sinh set 3 đôi được bao nhiêu tiền?", ws))
+        ws = SimpleNamespace(_kind_names={"product": {"cu sac 20w xiaomi", "dau hu chien gion",
+                                                      "bao tay so sinh set 5 doi"}})
+        self.assertTrue(planner._names_one("Cốc sạc 20W Xiaomi tháng 2 bán mấy tiền?", ws))
+        self.assertTrue(planner._names_one("Tháng 10/2025 Đậu phụ rán giòn thu được mấy tiền?", ws))  # northern words
+        self.assertTrue(planner._names_one("Găng tay sơ sinh set 5 đôi tháng 1 bán được mấy tiền?", ws))
 
     def test_expenses_sum_the_ledger_inside_the_period_and_need_a_ledger(self):
         from types import SimpleNamespace
@@ -631,22 +631,22 @@ class IntentTests(unittest.TestCase):
 
     def test_counts_with_conditions_the_order_count_does_not_read(self):
         from demo_lab.p0.intent import contradiction
-        self.assertEqual(contradiction("Tới hôm nay, mấy đơn bán chịu ghi ngày phải trả sau hôm nay?", "number",
+        self.assertEqual(contradiction("Có mấy đơn ghi nợ với hạn trả sau hôm nay?", "number",
                                        "planner E0.1c Order / Bill Count"), "count_condition")
-        self.assertEqual(contradiction("tháng 5/2025 có mấy đơn tiền hàng từ 760.000đ trở lên", "number",
+        self.assertEqual(contradiction("tháng 5/2025 số đơn có tiền hàng từ 650.000đ trở lên", "number",
                                        "§1/§2 số lượng đơn hàng"), "count_condition")
         self.assertIsNone(contradiction("tháng 5/2025 có bao nhiêu đơn", "number", "§1/§2 số lượng đơn hàng"))
-        self.assertEqual(contradiction("Đến hết ngày 06/09/2026 đếm khách còn thiếu tiền được nhiêu người?", "number",
+        self.assertEqual(contradiction("Tính tới hết 06/09/2026 có bao nhiêu người còn thiếu tiền?", "number",
                                        "Tổng số nợ khách còn thiếu đến hết ngày 2026-09-06"), "count_vs_amount")
-        self.assertIsNone(contradiction("Đến hết ngày 06/09/2026 còn bao nhiêu khách nợ?", "number", "§4 số khách nợ"))
-        self.assertEqual(contradiction("tháng 5 có mấy khách mua từ 9 đơn trở lên?", "number",
+        self.assertIsNone(contradiction("Tính tới hết 06/09/2026 có mấy khách đang nợ?", "number", "§4 số khách nợ"))
+        self.assertEqual(contradiction("tháng 5 bao nhiêu khách có ít nhất 7 đơn?", "number",
                                        "planner E0.1h Orders with Revenue >= Threshold"), "customers_vs_order_threshold")
         self.assertIsNone(contradiction("tháng 5 có mấy đơn doanh thu từ 900.000 đồng trở lên?", "number",
                                         "planner E0.1h Orders with Revenue >= Threshold"))
 
     def test_averages_and_per_channel_values_are_not_the_total(self):
         from demo_lab.p0.intent import contradiction
-        self.assertEqual(contradiction("doanh thu bình quân mỗi đơn tuần trước là bao nhiêu?", "number",
+        self.assertEqual(contradiction("tuần rồi trung bình một đơn mang về mấy tiền?", "number",
                                        "planner E5. Total Revenue"), "average_vs_total_revenue")
         self.assertEqual(contradiction("tháng 5/2026 đơn trên sàn với đơn qua Zalo OA, từng bên doanh thu bao nhiêu", "number",
                                        "planner E5. Total Revenue"), "per_part_vs_total_revenue")
@@ -656,22 +656,22 @@ class IntentTests(unittest.TestCase):
 
     def test_deliveries_and_counts_are_not_sales_or_rankings(self):
         from demo_lab.p0.intent import contradiction
-        self.assertEqual(contradiction("Các đơn đặt tháng 3/2026, tới hôm nay đã chở đi bao nhiêu thùng Sơn Dulux 5L?", "number",
+        self.assertEqual(contradiction("Đơn đặt trong tháng 3/2026, đến nay đã giao được mấy thùng Sơn Dulux 5L?", "number",
                                        "§1/§2 số lượng sản phẩm Sơn Dulux 5L"), "delivered_vs_sold")
         self.assertIsNone(contradiction("Tháng 3/2026 bán được bao nhiêu thùng Sơn Dulux 5L?", "number",
                                         "§1/§2 số lượng sản phẩm Sơn Dulux 5L"))
-        self.assertEqual(contradiction("Số khách thành viên đăng ký mới tháng 5/26?", "list", "planner D1. Customer Ranking"),
+        self.assertEqual(contradiction("Tháng 5/26 có mấy khách mới làm thẻ thành viên?", "list", "planner D1. Customer Ranking"),
                          "count_vs_ranking")
         self.assertIsNone(contradiction("Top 3 khách nào mua nhiều nhất tháng 5?", "list", "planner D1. Customer Ranking"))
 
     def test_an_llm_answer_of_the_wrong_shape_gives_way(self):
         from types import SimpleNamespace
         from demo_lab.pipeline import p0_fits_the_shape
-        trace = SimpleNamespace(normalized="tháng 5/2026 khách nào mua nhiều đơn nhất?")
+        trace = SimpleNamespace(normalized="khách nào tháng 5/2026 đặt nhiều đơn nhất?")
         self.assertTrue(p0_fits_the_shape(trace, {"type": "string", "answer": "An"}, {"type": "list", "answer": ["An", "Bình"]}))
         trace = SimpleNamespace(normalized="top 3 khách nào mua nhiều đơn nhất tháng 5?")
         self.assertFalse(p0_fits_the_shape(trace, {"type": "string", "answer": "An"}, {"type": "list", "answer": ["An", "Bình"]}))
-        trace = SimpleNamespace(normalized="tháng nào doanh thu cao nhất trong 3 tháng 2/2026, 3/2026, 4/2026?")
+        trace = SimpleNamespace(normalized="trong các tháng 2/2026, 3/2026, 4/2026 tháng nào bán nhiều tiền nhất?")
         self.assertTrue(p0_fits_the_shape(trace, {"type": "date", "answer": "2026-03"}, {"type": "date", "answer": "2026-02-28"}))
 
     def test_p0_answers_that_answer_another_question_are_withheld(self):
@@ -695,7 +695,7 @@ class LotCountSpecTests(unittest.TestCase):
         tables = {"order_lines": ["order_id", "order_date", "product", "amount"]}
         raw = {"answer_type": "number", "operation": "count_groups", "source": "order_lines",
                "measure": {"metric": "expiring_stock_value"}, "group_by": "lot",
-               "params": {"expiry_between": "từ 30/04/2026 đến hết ngày 31/07/2026"}}
+               "params": {"expiry_between": "từ 15/01/2026 đến hết ngày 30/04/2026"}}
         spec, errors = parse_spec(raw, tables)
         self.assertEqual(errors, [])
         self.assertEqual(spec.group_by, "lot")
@@ -792,7 +792,7 @@ class CrossCheckTests(unittest.TestCase):
         from types import SimpleNamespace
         p0 = {"id": "q", "type": "string", "answer": "Dầu gội Clear 630g"}
         llm = {"id": "q", "type": "string", "answer": "Bột giặt OMO 3kg"}
-        question = "Tháng 11/2025, nhóm chăm sóc cá nhân thì mặt hàng nào thu về nhiều tiền nhất?"
+        question = "Trong nhóm chăm sóc cá nhân, tháng 11/2025 món nào bán được nhiều tiền nhất?"
         trace = lambda spec: SimpleNamespace(normalized=question, llm={"raw": spec}, llm_status="dpc:argmax:revenue",
                                              p0_reason="§1/§3 mặt hàng doanh thu cao nhất nhóm chăm sóc cá nhân", extra={})
         unfiltered = {"operation": "argmax", "group_by": "product"}

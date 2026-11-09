@@ -55,7 +55,7 @@ class BookTests(unittest.TestCase):
         self.assertEqual(instalment_answer("mấy khách quá hạn góp", "2026-03-06", views), ("number", 1))
         self.assertEqual(instalment_answer("khách Lê An tới hạn mấy kỳ góp, tính cả kỳ hôm nay", "2026-03-05", views),
                          ("number", 2))
-        self.assertEqual(instalment_answer("còn thiếu bao nhiêu tiền góp kể cả kỳ chưa tới hạn", "2026-03-06", views),
+        self.assertEqual(instalment_answer("tiền góp chưa trả là bao nhiêu, tính luôn các kỳ chưa tới hạn", "2026-03-06", views),
                          ("number", 400))
         self.assertIsNone(instalment_answer("nhóm máy mới đóng góp bao nhiêu % doanh thu", "2026-03-06", views))
 
