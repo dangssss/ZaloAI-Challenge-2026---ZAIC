@@ -22,8 +22,8 @@ customer group, product group and staff. A perturbation passes when every figure
 unchanged. Columns are found through the README descriptions, so no shop is special.
 Only train shops are read; copies go under .cache/ and are never committed.
 
-    python demo_lab/scripts/robustness.py                       # train-split shops, every perturbation
-    python demo_lab/scripts/robustness.py --shops biz_105 biz_118 --perturb renamed first_row
+    python src/demo_lab/scripts/robustness.py                       # train-split shops, every perturbation
+    python src/demo_lab/scripts/robustness.py --shops biz_105 biz_118 --perturb renamed first_row
 """
 
 from __future__ import annotations
@@ -37,9 +37,9 @@ import sys
 import warnings
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parents[2]
-if str(ROOT) not in sys.path:
-    sys.path.insert(0, str(ROOT))
+ROOT = Path(__file__).resolve().parents[3]
+if str(ROOT / "src") not in sys.path:
+    sys.path.insert(0, str(ROOT / "src"))
 
 import pandas as pd  # noqa: E402
 

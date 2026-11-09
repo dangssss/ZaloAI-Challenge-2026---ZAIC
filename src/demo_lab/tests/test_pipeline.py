@@ -465,18 +465,6 @@ class FinetuneTests(unittest.TestCase):
         self.assertTrue({"r1", "r2"} <= {e["id"] for e in first})
         self.assertEqual(first, finetune.training_set(verified, rescued))
 
-    def test_training_examples_are_chat_prompt_and_reply(self):
-        import json
-        import tempfile
-        from pathlib import Path
-        from demo_lab.scripts.train_unsloth_lora import read_examples
-        row = {"messages": [{"role": "system", "content": "S"}, {"role": "user", "content": "Q"}], "reply": "{}"}
-        with tempfile.TemporaryDirectory() as folder:
-            path = Path(folder) / "data.jsonl"
-            path.write_text(json.dumps(row) + "\n", encoding="utf-8")
-            self.assertEqual(read_examples(path), [{"prompt": row["messages"],
-                                                    "completion": [{"role": "assistant", "content": "{}"}]}])
-
 
 class ToppingTests(unittest.TestCase):
     """A topping written in the drink's cell is its own item (rulebook rule on toppings)."""

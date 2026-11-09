@@ -6,7 +6,7 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from demo_lab.scripts import shape_examples
+from data_generation import shape_examples
 
 
 class ShapeExampleTests(unittest.TestCase):

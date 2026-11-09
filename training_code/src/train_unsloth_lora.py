@@ -3,10 +3,10 @@
 Runs in its own environment (.cache/venv-train): Unsloth pins other transformers /
 huggingface-hub versions than the pipeline uses, so it is kept out of .venv.
 
-    .cache/venv-train/Scripts/python.exe demo_lab/scripts/train_unsloth_lora.py --dataset <folder>/data.jsonl
-    python demo_lab/scripts/run_pipeline.py --split validation --lora-path demo_lab/checkpoints/<folder name>
+    .cache/venv-train/Scripts/python.exe training_code/src/train_unsloth_lora.py --dataset <folder>/data.jsonl
+    python src/demo_lab/scripts/run_pipeline.py --split validation --lora-path models/<folder name>
 
-The adapter goes to demo_lab/checkpoints/ (git-ignored: tens of MB of weights); the
+The adapter goes to models/ (git-ignored: tens of MB of weights); the
 data stays under .cache/ because it holds train questions. The run log
 (demo_lab/logs/<time>_train_lora/, runlog.py) holds the console, one "train_step" event per
 trainer log (loss, learning rate, grad norm, epoch), stage times (model load, train, save),
@@ -28,13 +28,14 @@ import time
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
-if str(ROOT) not in sys.path:
-    sys.path.insert(0, str(ROOT))
+for _path in (ROOT / "src", ROOT / "training_code"):
+    if str(_path) not in sys.path:
+        sys.path.insert(0, str(_path))
 
 from demo_lab.runlog import current, logged_run  # noqa: E402  stdlib only: safe in the training environment
 
 BASE_MODEL = "Qwen/Qwen3-4B-Instruct-2507"
-CHECKPOINTS = Path(__file__).resolve().parents[1] / "checkpoints"
+CHECKPOINTS = ROOT / "models"
 TARGET_MODULES = ["q_proj", "k_proj", "v_proj", "o_proj", "gate_proj", "up_proj", "down_proj"]
 
 
@@ -50,7 +51,7 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--dataset", type=Path, required=True)
     parser.add_argument("--output", type=Path, default=None,
-                        help="adapter folder (default: demo_lab/checkpoints/<dataset folder name>)")
+                        help="adapter folder (default: models/<dataset folder name>)")
     parser.add_argument("--model-name", default=BASE_MODEL)
     parser.add_argument("--max-seq-len", type=int, default=6400)
     parser.add_argument("--epochs", type=float, default=2)

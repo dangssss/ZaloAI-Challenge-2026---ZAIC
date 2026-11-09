@@ -57,26 +57,26 @@ Chính sách `tiered` (`--policy tiered`) theo luồng của hieple241: bộ l�
 Ba bảng học từ một lần chạy train `llm_first` (cả hai nhánh trả lời mọi câu):
 
 ```
-python demo_lab/scripts/spec_examples.py     # câu ví dụ cho LLM -> resources/spec_examples.jsonl (không commit: chứa câu hỏi train)
-python demo_lab/scripts/learn_arbiter.py     # bảng phân xử -> resources/arbiter.json, độ tin LLM -> resources/llm_trust.json
+python training_code/data_generation/spec_examples.py     # câu ví dụ cho LLM -> resources/spec_examples.jsonl (không commit: chứa câu hỏi train)
+python training_code/data_generation/learn_arbiter.py     # bảng phân xử -> resources/arbiter.json, độ tin LLM -> resources/llm_trust.json
 ```
 
 Fine-tune LoRA cho LLM (`llm/finetune.py`), cũng chỉ từ lần chạy train `llm_first` đó, nên validation và internal_test vẫn chưa thấy:
 
 ```
-python -m demo_lab.scripts.rejection_sample_rft --split train --candidates 12
-.cache/venv-train/Scripts/python.exe demo_lab/scripts/train_unsloth_lora.py --dataset .cache/datamate_lab/finetune-<time>/data.jsonl
-python demo_lab/scripts/run_pipeline.py --split validation --lora-path demo_lab/checkpoints/finetune-<time>
+python training_code/data_generation/rejection_sample_rft.py --split train --candidates 12
+.cache/venv-train/Scripts/python.exe training_code/src/train_unsloth_lora.py --dataset .cache/datamate_lab/finetune-<time>/data.jsonl
+python src/demo_lab/scripts/run_pipeline.py --split validation --lora-path models/finetune-<time>
 ```
 
-Adapter lưu ở `demo_lab/checkpoints/` (git bỏ qua vì nặng hàng chục MB); dữ liệu ở `.cache/` vì chứa câu hỏi train.
+Adapter lưu ở `models/` (git bỏ qua vì nặng hàng chục MB); dữ liệu ở `.cache/` vì chứa câu hỏi train.
 
 Adapter mặc định (`pipeline.DEFAULT_LORA`) là `finetune-20261031T223852Z`: 908 mẫu (600 spec LLM đã làm đúng, 34 spec cứu được, 274 câu diễn đạt lại), 2 epoch, bf16. Held-out, `router`: validation 0.9493, internal_test 0.9094; mô hình gốc 0.9465 và 0.9112. Máy không có adapter thì dùng mô hình gốc; `--no-lora` chọn mô hình gốc.
 
 Khi prompt của parser đổi, dựng lại prompt của bộ dữ liệu cũ trước khi huấn luyện (cùng câu, cùng spec, không cần mô hình):
 
 ```
-python -m demo_lab.scripts.rejection_sample_rft --rebuild .cache/datamate_lab/finetune-<time>/data.jsonl
+python training_code/data_generation/rejection_sample_rft.py --rebuild .cache/datamate_lab/finetune-<time>/data.jsonl
 ```
 
 Dữ liệu: spec LLM đã làm đúng, cộng spec lấy mẫu lại (rejection sampling) cho câu LLM làm sai, chỉ giữ spec cho đáp án đúng. Bỏ spec trúng ngẫu nhiên: đáp án có/không hoặc 0, hoặc chỉ số / phép tính trái với chữ trong câu ("nợ" mà không dùng chỉ số nợ, "nhất" mà không xếp hạng). Mỗi câu thêm tối đa một câu diễn đạt lại ("doanh thu" → "doanh số") với cùng spec. Mỗi mẫu là đúng prompt pipeline gửi (system, schema, luật, ví dụ); loss chỉ tính trên câu trả lời.

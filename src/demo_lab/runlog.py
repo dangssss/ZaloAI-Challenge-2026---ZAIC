@@ -37,7 +37,7 @@ from typing import Any, Callable, Optional
 from demo_lab.evaluation.run_monitor import ResourceMonitor, summarize, summary_text
 from demo_lab.paths import LAB_DIR, ROOT
 
-LOG_DIR = Path(os.environ.get("DATAMATE_LOG_DIR") or LAB_DIR / "logs")
+LOG_DIR = Path(os.environ.get("DATAMATE_LOG_DIR") or ROOT / "logs")
 RESOURCE_INTERVAL = 2.0
 
 _CURRENT: Optional["RunLog"] = None

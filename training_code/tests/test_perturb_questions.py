@@ -5,7 +5,7 @@ import re
 import unittest
 
 from demo_lab.question.normalizer import fold
-from demo_lab.scripts.perturb_questions import (MARK, filler, month_style, no_marks, short_forms, typo,
+from data_generation.perturb_questions import (MARK, filler, month_style, no_marks, short_forms, typo,
                                                 variants)
 
 

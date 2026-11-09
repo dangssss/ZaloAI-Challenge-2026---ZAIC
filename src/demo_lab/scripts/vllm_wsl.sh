@@ -1,9 +1,9 @@
 #!/bin/bash
 # vLLM server for demo_lab's vllm_api backend, inside WSL (vLLM runs on Linux only).
 #
-#   wsl -d Ubuntu -- bash demo_lab/scripts/vllm_wsl.sh setup     # once: uv, Python 3.12 env, vLLM, a C compiler
-#   wsl -d Ubuntu -- bash demo_lab/scripts/vllm_wsl.sh serve [adapter dir] [column adapter dir]
-#   python demo_lab/scripts/run_pipeline.py --split internal_test --backend vllm_api --vllm-url http://localhost:8000/v1
+#   wsl -d Ubuntu -- bash src/demo_lab/scripts/vllm_wsl.sh setup     # once: uv, Python 3.12 env, vLLM, a C compiler
+#   wsl -d Ubuntu -- bash src/demo_lab/scripts/vllm_wsl.sh serve [adapter dir] [column adapter dir]
+#   python src/demo_lab/scripts/run_pipeline.py --split internal_test --backend vllm_api --vllm-url http://localhost:8000/v1
 #
 # No sudo needed: WSL's Ubuntu has no pip or gcc, so uv brings Python and zig's clang stands in
 # for the C compiler Triton builds its kernels with. The base model is read from the Windows
@@ -12,7 +12,7 @@
 # its gain is parallel requests (8 at once: ~0.6 s each).
 set -e
 ENV="$HOME/vllm-env"
-REPO="$(cd "$(dirname "$0")/../.." && pwd)"
+REPO="$(cd "$(dirname "$0")/../../.." && pwd)"
 export PATH="$HOME/.local/bin:$PATH"
 
 case "${1:-serve}" in
@@ -26,11 +26,11 @@ case "${1:-serve}" in
     "$ENV/bin/python" -c "import vllm, torch; print('vllm', vllm.__version__, 'cuda', torch.cuda.is_available())"
     ;;
   serve)
-    ADAPTER="${2:-$REPO/demo_lab/checkpoints/finetune-20261102T021257Z}"
+    ADAPTER="${2:-$REPO/models/finetune-20261102T021257Z}"
     # The column-role adapter (llm/column_roles.py), served beside the parser's as "columns" when present.
-    COLUMN_ADAPTER="${3:-${COLUMN_ADAPTER:-$REPO/demo_lab/checkpoints/columns-latest}}"
+    COLUMN_ADAPTER="${3:-${COLUMN_ADAPTER:-$REPO/models/columns-latest}}"
     # The question-rewrite adapter (llm/canonicalizer.py, DATAMATE_CANON_URL), as "canon" when present.
-    CANON_ADAPTER="${CANON_ADAPTER:-$REPO/demo_lab/checkpoints/canon-latest}"
+    CANON_ADAPTER="${CANON_ADAPTER:-$REPO/models/canon-latest}"
     LORAS=("datamate=$ADAPTER")
     [ -d "$COLUMN_ADAPTER" ] && LORAS+=("columns=$COLUMN_ADAPTER")
     [ -d "$CANON_ADAPTER" ] && LORAS+=("canon=$CANON_ADAPTER")

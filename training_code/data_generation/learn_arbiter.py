@@ -5,8 +5,8 @@
 
 Only a train run qualifies: held-out answers never teach either table.
 
-    python demo_lab/scripts/learn_arbiter.py                 # newest pipeline-train-llm_first run
-    python demo_lab/scripts/learn_arbiter.py --run <run folder>
+    python training_code/data_generation/learn_arbiter.py                 # newest pipeline-train-llm_first run
+    python training_code/data_generation/learn_arbiter.py --run <run folder>
 """
 
 from __future__ import annotations
@@ -17,8 +17,9 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
-if str(ROOT) not in sys.path:
-    sys.path.insert(0, str(ROOT))
+for _path in (ROOT / "src", ROOT / "training_code"):
+    if str(_path) not in sys.path:
+        sys.path.insert(0, str(_path))
 
 from demo_lab.guard.arbiter import ARBITER_PATH, MIN_DISAGREEMENTS, Arbiter  # noqa: E402
 from demo_lab.guard.llm_trust import LLM_GATE, LLM_TRUST_PATH, LLMTrust  # noqa: E402

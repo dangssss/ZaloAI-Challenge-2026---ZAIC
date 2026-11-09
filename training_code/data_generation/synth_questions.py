@@ -12,8 +12,8 @@ definitions; a question whose answer is a tie (two items with the same count) is
 Wording varies: several templates per family, month and money written several ways, and
 part of the questions without marks or with chat short forms.
 
-    python demo_lab/scripts/synth_questions.py --per-family 2          # write .cache/datamate_lab/synth/<split>/
-    python demo_lab/scripts/synth_questions.py --check                  # generator vs real train answers
+    python training_code/data_generation/synth_questions.py --per-family 2          # write .cache/datamate_lab/synth/<split>/
+    python training_code/data_generation/synth_questions.py --check                  # generator vs real train answers
 Output goes under .cache/ and is never committed.
 """
 
@@ -32,8 +32,9 @@ from pathlib import Path
 from typing import Any, Callable, Optional
 
 ROOT = Path(__file__).resolve().parents[2]
-if str(ROOT) not in sys.path:
-    sys.path.insert(0, str(ROOT))
+for _path in (ROOT / "src", ROOT / "training_code"):
+    if str(_path) not in sys.path:
+        sys.path.insert(0, str(_path))
 
 import pandas as pd  # noqa: E402
 

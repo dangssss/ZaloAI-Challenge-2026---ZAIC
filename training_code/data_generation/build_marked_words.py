@@ -5,7 +5,7 @@ written with Vietnamese marks. A word written with marks nearly always ("tháng"
 seen bare ("thang", "bay", "huy") tells the micro-LLM canonicalizer the question lost its marks;
 words that are bare by nature ("doanh", "thu", "ca") never qualify.
 
-    python -m demo_lab.scripts.build_marked_words
+    python training_code/data_generation/build_marked_words.py
 """
 
 from __future__ import annotations
@@ -13,9 +13,15 @@ from __future__ import annotations
 import collections
 import json
 import re
+import sys
+from pathlib import Path
 
-from demo_lab.paths import RESOURCES, TRAIN_DIR
-from demo_lab.question.normalizer import fold
+ROOT = Path(__file__).resolve().parents[2]
+if str(ROOT / "src") not in sys.path:
+    sys.path.insert(0, str(ROOT / "src"))
+
+from demo_lab.paths import RESOURCES, TRAIN_DIR  # noqa: E402
+from demo_lab.question.normalizer import fold  # noqa: E402
 
 OUT = RESOURCES / "marked_words.json"
 SPLIT = TRAIN_DIR.parent / ".cache" / "datamate_lab" / "p0" / "labeled_split" / "train_ids.json"

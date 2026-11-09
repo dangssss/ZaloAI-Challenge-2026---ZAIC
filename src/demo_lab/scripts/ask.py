@@ -1,8 +1,8 @@
 """Ask the pipeline one question and see every stage of its answer.
 
-    python demo_lab/scripts/ask.py --shop biz_124 --as-of 2026-05-25 "Tháng 3/2026 doanh thu bao nhiêu?"
-    python demo_lab/scripts/ask.py --shop biz_124 --as-of 2026-05-25 --p0-only "..."   # no GPU needed
-    python demo_lab/scripts/ask.py --set-dir <folder> --shop <id> --as-of <date> "..."  # any question-set folder
+    python src/demo_lab/scripts/ask.py --shop biz_124 --as-of 2026-05-25 "Tháng 3/2026 doanh thu bao nhiêu?"
+    python src/demo_lab/scripts/ask.py --shop biz_124 --as-of 2026-05-25 --p0-only "..."   # no GPU needed
+    python src/demo_lab/scripts/ask.py --set-dir <folder> --shop <id> --as-of <date> "..."  # any question-set folder
 
 The set folder holds rulebook.md, calendar.csv and data/<shop>/ (train/ by default).
 """
@@ -14,9 +14,9 @@ import json
 import sys
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parents[2]
-if str(ROOT) not in sys.path:
-    sys.path.insert(0, str(ROOT))
+ROOT = Path(__file__).resolve().parents[3]
+if str(ROOT / "src") not in sys.path:
+    sys.path.insert(0, str(ROOT / "src"))
 
 from demo_lab.llm.local_model import DEFAULT_MODEL, MODELS  # noqa: E402
 from demo_lab.paths import TRAIN_DIR  # noqa: E402

@@ -22,10 +22,10 @@ A spec is kept only when the engine's answer equals the answer computed here fro
 shop's views by the rulebook's definition; ties are skipped. Validation and internal_test
 shops are never used.
 
-    python demo_lab/scripts/shape_examples.py                       # write .cache/datamate_lab/shapes/examples.jsonl
-    python demo_lab/scripts/shape_examples.py --store               # also add them to resources/spec_examples.jsonl
-    python demo_lab/scripts/shape_examples.py --finetune <data.jsonl>   # LoRA data: that file re-rendered + these
-    python demo_lab/scripts/shape_examples.py --split validation        # held-out questions to measure the parser
+    python training_code/data_generation/shape_examples.py                       # write .cache/datamate_lab/shapes/examples.jsonl
+    python training_code/data_generation/shape_examples.py --store               # also add them to resources/spec_examples.jsonl
+    python training_code/data_generation/shape_examples.py --finetune <data.jsonl>   # LoRA data: that file re-rendered + these
+    python training_code/data_generation/shape_examples.py --split validation        # held-out questions to measure the parser
 """
 
 from __future__ import annotations
@@ -41,8 +41,9 @@ from pathlib import Path
 from typing import Any, Callable, Optional
 
 ROOT = Path(__file__).resolve().parents[2]
-if str(ROOT) not in sys.path:
-    sys.path.insert(0, str(ROOT))
+for _path in (ROOT / "src", ROOT / "training_code"):
+    if str(_path) not in sys.path:
+        sys.path.insert(0, str(_path))
 
 import pandas as pd  # noqa: E402
 
@@ -58,7 +59,7 @@ from demo_lab.llm.query_spec import parse_spec  # noqa: E402
 from demo_lab.paths import RUNS_DIR, TRAIN_DIR  # noqa: E402
 from demo_lab.question.normalizer import normalize_question, shop_vocabulary  # noqa: E402
 from demo_lab.runlog import logged_run  # noqa: E402
-from demo_lab.scripts.synth_questions import Shop, best, chat, month_span, month_text, number, splits  # noqa: E402
+from data_generation.synth_questions import Shop, best, chat, month_span, month_text, number, splits  # noqa: E402
 
 OUT = RUNS_DIR / "shapes" / "examples.jsonl"
 PER_FAMILY = 3  # questions per family and shop
@@ -341,7 +342,7 @@ def finetune_data(rows: list[dict[str, Any]], base: Path) -> Path:
     from demo_lab.llm.finetune import Rescuer, reply
     from demo_lab.llm.query_parser import QueryParser
     from demo_lab.llm.rulebook import load_rules
-    from demo_lab.scripts.rejection_sample_rft import rebuild
+    from data_generation.rejection_sample_rft import rebuild
 
     output = RUNS_DIR / f"finetune-{time.strftime('%Y%m%dT%H%M%SZ', time.gmtime())}" / "data.jsonl"
     rebuild(base, output)

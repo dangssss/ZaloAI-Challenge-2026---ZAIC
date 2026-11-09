@@ -37,7 +37,7 @@ FEW_SHOTS = (
 MODEL_ID = "Qwen/Qwen2.5-1.5B-Instruct"
 # The trained rewrite adapter; without it the few-shot prompt above is used
 ADAPTER = Path(os.environ.get("DATAMATE_CANON_ADAPTER",
-                              Path(__file__).resolve().parents[1] / "checkpoints" / "canon-1.5b"))
+                              Path(__file__).resolve().parents[3] / "models" / "canon-1.5b"))
 _LOCK = threading.Lock()  # pipeline workers are threads: one model, one generate at a time
 MAX_EDIT = 2  # a mended spelling is at most this many letters from the word typed
 

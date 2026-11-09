@@ -12,9 +12,9 @@ The output holds train questions: it goes under .cache/ and is never committed.
 When the parser's prompt changes, --rebuild re-renders the prompts of an existing data
 file with the current prompt (same questions, same specs; no model, no sampling).
 
-    python -m demo_lab.scripts.rejection_sample_rft --split train --candidates 12
-    python -m demo_lab.scripts.rejection_sample_rft --rebuild .cache/datamate_lab/finetune-<time>/data.jsonl
-    .cache/venv-train/Scripts/python.exe demo_lab/scripts/train_unsloth_lora.py --dataset <output>
+    python training_code/data_generation/rejection_sample_rft.py --split train --candidates 12
+    python training_code/data_generation/rejection_sample_rft.py --rebuild .cache/datamate_lab/finetune-<time>/data.jsonl
+    .cache/venv-train/Scripts/python.exe training_code/src/train_unsloth_lora.py --dataset <output>
 """
 
 from __future__ import annotations
@@ -26,8 +26,9 @@ import time
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
-if str(ROOT) not in sys.path:
-    sys.path.insert(0, str(ROOT))
+for _path in (ROOT / "src", ROOT / "training_code"):
+    if str(_path) not in sys.path:
+        sys.path.insert(0, str(_path))
 
 from demo_lab.llm.rulebook import load_rules  # noqa: E402
 from demo_lab.llm.examples import ExampleStore  # noqa: E402
@@ -45,7 +46,7 @@ def read_jsonl(path: Path) -> list[dict]:
 def newest_train_run() -> Path:
     runs = sorted(RUNS_DIR.glob("pipeline-train-llm_first-*/trace.jsonl"), key=lambda p: p.stat().st_mtime)
     if not runs:
-        raise SystemExit("no train llm_first run: python demo_lab/scripts/run_pipeline.py --split train --policy llm_first")
+        raise SystemExit("no train llm_first run: python src/demo_lab/scripts/run_pipeline.py --split train --policy llm_first")
     return runs[-1].parent
 
 

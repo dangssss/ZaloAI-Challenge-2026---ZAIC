@@ -17,9 +17,9 @@ Each kind is applied only where it changes the question; the original is kept as
 one run gives the baseline and the variants. Names, numbers and dates other than the month
 are left as written. The random choices are seeded per question, so a set is reproducible.
 
-    python demo_lab/scripts/perturb_questions.py --split train          # .cache/datamate_lab/perturbed/train/
-    python demo_lab/scripts/run_pipeline.py --split train --synthetic .cache/datamate_lab/perturbed/train --policy p0_only
-    python demo_lab/scripts/perturb_questions.py --flips demo_lab/runs/<run>/trace.jsonl
+    python training_code/data_generation/perturb_questions.py --split train          # .cache/datamate_lab/perturbed/train/
+    python src/demo_lab/scripts/run_pipeline.py --split train --synthetic .cache/datamate_lab/perturbed/train --policy p0_only
+    python training_code/data_generation/perturb_questions.py --flips demo_lab/runs/<run>/trace.jsonl
 
 Held-out splits (validation, internal_test) are scored by kind only (the run writes no trace).
 Output goes under .cache/ and is never committed.
@@ -38,8 +38,9 @@ from pathlib import Path
 from typing import Callable, Optional
 
 ROOT = Path(__file__).resolve().parents[2]
-if str(ROOT) not in sys.path:
-    sys.path.insert(0, str(ROOT))
+for _path in (ROOT / "src", ROOT / "training_code"):
+    if str(_path) not in sys.path:
+        sys.path.insert(0, str(_path))
 
 from demo_lab.evaluation.runs import LabConfig, load_split, split_by_shop  # noqa: E402
 

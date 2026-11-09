@@ -4,8 +4,8 @@ On the train split it writes the records and learns the router's trust table
 (resources/p0_trust.json) from them. On held-out splits only the aggregate
 metrics are written.
 
-    python demo_lab/scripts/p0_records.py --split train
-    python demo_lab/scripts/p0_records.py --split train --keep-known   # add new solvers only
+    python training_code/data_generation/p0_records.py --split train
+    python training_code/data_generation/p0_records.py --split train --keep-known   # add new solvers only
 
 --keep-known keeps every signature the current table trusts on enough answers
 (MIN_SUPPORT) and relearns the rest: new signatures (solvers from a merge) and the
@@ -21,8 +21,9 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
-if str(ROOT) not in sys.path:
-    sys.path.insert(0, str(ROOT))
+for _path in (ROOT / "src", ROOT / "training_code"):
+    if str(_path) not in sys.path:
+        sys.path.insert(0, str(_path))
 
 from demo_lab.evaluation.runs import SPLITS, LabConfig, evaluate_planner, load_split, split_by_shop, write_json  # noqa: E402
 from demo_lab.guard.router import MIN_SUPPORT, TRUST_PATH, TrustTable  # noqa: E402
@@ -57,7 +58,7 @@ def main() -> None:
     records = list(result["records"])
     if options.with_synth:
         # rulebook families the train questions lack, on the same train shops (scripts/synth_questions.py)
-        from demo_lab.scripts.synth_questions import UNCERTAIN_FAMILIES
+        from data_generation.synth_questions import UNCERTAIN_FAMILIES
         folder = ROOT / ".cache/datamate_lab/synth/train"
         families = {r["id"]: r["family"] for r in map(json.loads, (folder / "families.jsonl").open(encoding="utf-8"))}
         records += [r for r in map(json.loads, (folder / "p0_records.jsonl").open(encoding="utf-8"))

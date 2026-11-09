@@ -1,10 +1,10 @@
 """Run the whole pipeline on a split of train/ and score it (see evaluation/runner.py).
 
-    python demo_lab/scripts/run_pipeline.py --split train --limit 300 --policy llm_first
-    python demo_lab/scripts/run_pipeline.py --split validation --policy router     # aggregates only
-    python demo_lab/scripts/run_pipeline.py --split validation --lora-path demo_lab/checkpoints/<name>
-    python demo_lab/scripts/run_pipeline.py --split validation --no-lora
-    python demo_lab/scripts/run_pipeline.py --split validation --backend vllm_api --vllm-url http://localhost:8000/v1
+    python src/demo_lab/scripts/run_pipeline.py --split train --limit 300 --policy llm_first
+    python src/demo_lab/scripts/run_pipeline.py --split validation --policy router     # aggregates only
+    python src/demo_lab/scripts/run_pipeline.py --split validation --lora-path models/<name>
+    python src/demo_lab/scripts/run_pipeline.py --split validation --no-lora
+    python src/demo_lab/scripts/run_pipeline.py --split validation --backend vllm_api --vllm-url http://localhost:8000/v1
 """
 
 from __future__ import annotations
@@ -14,9 +14,9 @@ import json
 import sys
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parents[2]
-if str(ROOT) not in sys.path:
-    sys.path.insert(0, str(ROOT))
+ROOT = Path(__file__).resolve().parents[3]
+if str(ROOT / "src") not in sys.path:
+    sys.path.insert(0, str(ROOT / "src"))
 
 from demo_lab.evaluation.runner import run_split  # noqa: E402
 from demo_lab.evaluation.runs import SPLITS  # noqa: E402
@@ -35,7 +35,7 @@ def main() -> None:
     args.add_argument("--policy", default="router", choices=POLICIES)
     args.add_argument("--model", default=DEFAULT_MODEL, choices=sorted(MODELS))
     args.add_argument("--lora-path", type=Path, default=DEFAULT_LORA,
-                      help="LoRA adapter folder (demo_lab/checkpoints/<name>, from train_unsloth_lora.py); "
+                      help="LoRA adapter folder (models/<name>, from train_unsloth_lora.py); "
                            "default: the default adapter when it is on this machine")
     args.add_argument("--no-lora", action="store_true", help="the base model, without an adapter")
     args.add_argument("--backend", default=DEFAULT_BACKEND, choices=BACKENDS,

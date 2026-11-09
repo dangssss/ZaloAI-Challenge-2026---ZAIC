@@ -1,6 +1,6 @@
 """Compare routing policies offline on a train trace (see evaluation/policy_sim.py).
 
-    python demo_lab/scripts/policy_sim.py .cache/datamate_lab/<run>/trace.jsonl
+    python src/demo_lab/scripts/policy_sim.py .cache/datamate_lab/<run>/trace.jsonl
 """
 
 from __future__ import annotations
@@ -8,9 +8,9 @@ from __future__ import annotations
 import sys
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parents[2]
-if str(ROOT) not in sys.path:
-    sys.path.insert(0, str(ROOT))
+ROOT = Path(__file__).resolve().parents[3]
+if str(ROOT / "src") not in sys.path:
+    sys.path.insert(0, str(ROOT / "src"))
 
 from demo_lab.evaluation.policy_sim import branch_table, load_trace, simulate  # noqa: E402
 from demo_lab.guard.router import TrustTable  # noqa: E402

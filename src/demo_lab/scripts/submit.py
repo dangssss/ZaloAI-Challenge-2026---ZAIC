@@ -4,11 +4,11 @@ The folder is any DataMate set laid out like the organiser's: questions.jsonl,
 rulebook.md, calendar.csv and data/<shop>/. The set's own rulebook and calendar
 are used, so a private set with new shops and new industry rules runs the same way.
 
-    python demo_lab/scripts/submit.py --set-dir public_test --out result/submission.jsonl
-    python -m demo_lab.scripts.validate_submission --submission result/submission.jsonl --questions public_test/questions.jsonl
+    python src/demo_lab/scripts/submit.py --set-dir public_test --out result/submission.jsonl
+    PYTHONPATH=src python -m demo_lab.scripts.validate_submission --submission result/submission.jsonl --questions public_test/questions.jsonl
 
 The default LLM is Qwen3-4B-Instruct-2507 with the LoRA adapter in
-demo_lab/checkpoints/ merged in (pipeline.DEFAULT_LORA); the checkpoints are not in git,
+models/ merged in (pipeline.DEFAULT_LORA); the checkpoints are not in git,
 so on a machine without it the base model is used (--no-lora asks for that directly).
 
 The default policy is router: on train (one shop held out at a time) it scores 0.9425
@@ -26,9 +26,9 @@ import argparse
 import sys
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parents[2]
-if str(ROOT) not in sys.path:
-    sys.path.insert(0, str(ROOT))
+ROOT = Path(__file__).resolve().parents[3]
+if str(ROOT / "src") not in sys.path:
+    sys.path.insert(0, str(ROOT / "src"))
 
 from demo_lab.llm.local_model import BACKENDS, DEFAULT_BACKEND, DEFAULT_MODEL, MODELS  # noqa: E402
 from demo_lab.pipeline import (DEFAULT_LORA, POLICIES, WORKERS, build_pipeline, load_model,  # noqa: E402
@@ -44,7 +44,7 @@ def main() -> None:
     args.add_argument("--policy", default="router", choices=POLICIES)
     args.add_argument("--model", default=DEFAULT_MODEL, choices=sorted(MODELS))
     args.add_argument("--lora-path", type=Path, default=DEFAULT_LORA,
-                      help="LoRA adapter folder (demo_lab/checkpoints/<name>, from train_unsloth_lora.py); "
+                      help="LoRA adapter folder (models/<name>, from train_unsloth_lora.py); "
                            "default: the default adapter when it is on this machine")
     args.add_argument("--no-lora", action="store_true", help="the base model, without an adapter")
     args.add_argument("--backend", default=DEFAULT_BACKEND, choices=BACKENDS,

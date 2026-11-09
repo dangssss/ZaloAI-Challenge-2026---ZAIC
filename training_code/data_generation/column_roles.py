@@ -1,8 +1,8 @@
 """Column-role data, and scores of the base model and the column adapter (llm/column_roles.py).
 
-    python demo_lab/scripts/column_roles.py build
-    python demo_lab/scripts/column_roles.py eval --model base      # few-shot, no training (baseline A)
-    python demo_lab/scripts/column_roles.py eval --model columns   # the column adapter (B)
+    python training_code/data_generation/column_roles.py build
+    python training_code/data_generation/column_roles.py eval --model base      # few-shot, no training (baseline A)
+    python training_code/data_generation/column_roles.py eval --model columns   # the column adapter (B)
 
 `build` reads every README-described column of the shops of each split (the shop split of
 evaluation/runs.py: the adapter trains on the train shops only; validation and
@@ -29,8 +29,9 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
-if str(ROOT) not in sys.path:
-    sys.path.insert(0, str(ROOT))
+for _path in (ROOT / "src", ROOT / "training_code"):
+    if str(_path) not in sys.path:
+        sys.path.insert(0, str(_path))
 
 import pandas as pd  # noqa: E402
 

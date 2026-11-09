@@ -7,7 +7,7 @@ from pathlib import Path
 from demo_lab.engine.query_plan import validate_plan
 from demo_lab.evaluation.plan_seeds import SEEDS
 
-ROOT = Path(__file__).resolve().parents[2]
+ROOT = Path(__file__).resolve().parents[3]
 
 
 def _rows(split):

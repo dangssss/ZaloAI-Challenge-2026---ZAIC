@@ -68,18 +68,18 @@ Mọi lệnh chạy từ **gốc repo** bằng Python của `.venv` (máy không
 
 | Việc | Lệnh |
 |---|---|
-| Hỏi một câu, in từng bước | `.venv/Scripts/python.exe demo_lab/scripts/ask.py --shop biz_124 --as-of 2026-05-25 "Tháng 3/2026 doanh thu bao nhiêu?"` (thêm `--p0-only` để không cần GPU) |
-| Tạo file nộp | `.venv/Scripts/python.exe demo_lab/scripts/submit.py --set-dir public_test --out result/submission.jsonl` |
-| Cả luồng trên split train | `.venv/Scripts/python.exe demo_lab/scripts/run_pipeline.py --split train --limit 300 --policy llm_first` |
-| Cả luồng trên tập giữ lại | `.venv/Scripts/python.exe demo_lab/scripts/run_pipeline.py --split validation --policy router` |
-| So các cách điều hướng | `.venv/Scripts/python.exe demo_lab/scripts/policy_sim.py .cache/datamate_lab/<run>/trace.jsonl` |
-| Học lại bảng tin cậy của router | `.venv/Scripts/python.exe demo_lab/scripts/p0_records.py --split train` |
-| Kiểm tra executor theo luật | `.venv/Scripts/python.exe demo_lab/scripts/plan_check.py` |
-| Dựng lại từ vựng câu hỏi | `.venv/Scripts/python.exe demo_lab/scripts/build_question_vocab.py` |
+| Hỏi một câu, in từng bước | `.venv/Scripts/python.exe src/demo_lab/scripts/ask.py --shop biz_124 --as-of 2026-05-25 "Tháng 3/2026 doanh thu bao nhiêu?"` (thêm `--p0-only` để không cần GPU) |
+| Tạo file nộp | `.venv/Scripts/python.exe src/demo_lab/scripts/submit.py --set-dir public_test --out result/submission.jsonl` |
+| Cả luồng trên split train | `.venv/Scripts/python.exe src/demo_lab/scripts/run_pipeline.py --split train --limit 300 --policy llm_first` |
+| Cả luồng trên tập giữ lại | `.venv/Scripts/python.exe src/demo_lab/scripts/run_pipeline.py --split validation --policy router` |
+| So các cách điều hướng | `.venv/Scripts/python.exe src/demo_lab/scripts/policy_sim.py .cache/datamate_lab/<run>/trace.jsonl` |
+| Học lại bảng tin cậy của router | `.venv/Scripts/python.exe training_code/data_generation/p0_records.py --split train` |
+| Kiểm tra executor theo luật | `.venv/Scripts/python.exe src/demo_lab/scripts/plan_check.py` |
+| Dựng lại từ vựng câu hỏi | `.venv/Scripts/python.exe training_code/data_generation/build_question_vocab.py` |
 | Unit test (không GPU) | `.venv/Scripts/python.exe -m unittest discover -s demo_lab/tests -t .` |
 
 - `--policy`: `router` (mặc định: P0 khi đáng tin, còn lại LLM), `llm_first`, `p0_first`, `p0_only`. `--model`: `Qwen3-4B` (mặc định), `Qwen2.5-1.5B`, `Phi-4-mini`, `Gemma-4-E2B`.
-- Qwen3-4B mặc định gộp adapter LoRA `demo_lab/checkpoints/finetune-20261031T223852Z` (`pipeline.DEFAULT_LORA`). Thư mục checkpoints không nằm trong git: máy không có adapter thì chạy mô hình gốc và in một dòng báo. `--no-lora` chạy mô hình gốc, `--lora-path <thư mục>` chọn adapter khác.
+- Qwen3-4B mặc định gộp adapter LoRA `models/finetune-20261031T223852Z` (`pipeline.DEFAULT_LORA`). Thư mục checkpoints không nằm trong git: máy không có adapter thì chạy mô hình gốc và in một dòng báo. `--no-lora` chạy mô hình gốc, `--lora-path <thư mục>` chọn adapter khác.
 - `submit.py` dùng `rulebook.md`, `calendar.csv`, `data/` của chính bộ đề, nên bộ private (shop, ngành mới) chạy y như vậy; ghi thêm `<out>.log.jsonl` từng câu; thời gian, tài nguyên và tổng kết lượt chạy nằm ở log hệ thống (bên dưới). Câu nào lỗi thành `abstain`, lượt chạy không dừng.
 - Kết quả các lần chạy: `.cache/datamate_lab/<run>/` (Git ignore).
 
@@ -89,11 +89,11 @@ Khi luật đọc README / tên cột / giá trị không tìm ra kênh bán, h�
 
 | Lệnh | |
 |---|---|
-| Sinh dữ liệu (cột README mô tả + cột luật nhận ra, mỗi cột 3 dạng: có mô tả / chỉ tên / tên vô nghĩa) | `.venv/Scripts/python.exe demo_lab/scripts/column_roles.py build` |
-| Train adapter (môi trường train) | `.cache/venv-train/Scripts/python.exe demo_lab/scripts/train_unsloth_lora.py --dataset .cache/datamate_lab/column_roles/train.jsonl --output demo_lab/checkpoints/columns-latest --max-seq-len 1536 --epochs 3 --batch-size 4 --grad-accum 8 --lr 2e-4` |
-| Chấm trên shop giữ lại (server đang chạy) | `.venv/Scripts/python.exe demo_lab/scripts/column_roles.py eval --model columns` (`--model base`: mốc so sánh) |
+| Sinh dữ liệu (cột README mô tả + cột luật nhận ra, mỗi cột 3 dạng: có mô tả / chỉ tên / tên vô nghĩa) | `.venv/Scripts/python.exe training_code/data_generation/column_roles.py build` |
+| Train adapter (môi trường train) | `.cache/venv-train/Scripts/python.exe training_code/src/train_unsloth_lora.py --dataset .cache/datamate_lab/column_roles/train.jsonl --output models/columns-latest --max-seq-len 1536 --epochs 3 --batch-size 4 --grad-accum 8 --lr 2e-4` |
+| Chấm trên shop giữ lại (server đang chạy) | `.venv/Scripts/python.exe training_code/data_generation/column_roles.py eval --model columns` (`--model base`: mốc so sánh) |
 
-`vllm_wsl.sh serve` phục vụ adapter này tên `columns` cạnh `datamate` khi có `demo_lab/checkpoints/columns-latest`. Train trên 18 shop train, chấm trên 12 shop validation + internal_test (2026-11-04): mô hình gốc few-shot 91,8%, adapter 99,7% (865 cột); robustness `undescribed` trên 12 shop giữ lại: 5/12 không đổi khi tắt, 12/12 khi bật; `reworded` (tên cột "Cột k", mô tả README viết bằng lời luật không đọc) trên 7 shop giữ lại có cột như vậy: 0/7 khi tắt, 7/7 khi bật.
+`vllm_wsl.sh serve` phục vụ adapter này tên `columns` cạnh `datamate` khi có `models/columns-latest`. Train trên 18 shop train, chấm trên 12 shop validation + internal_test (2026-11-04): mô hình gốc few-shot 91,8%, adapter 99,7% (865 cột); robustness `undescribed` trên 12 shop giữ lại: 5/12 không đổi khi tắt, 12/12 khi bật; `reworded` (tên cột "Cột k", mô tả README viết bằng lời luật không đọc) trên 7 shop giữ lại có cột như vậy: 0/7 khi tắt, 7/7 khi bật.
 
 ## Bộ câu hỏi tổng hợp theo rulebook
 
@@ -101,9 +101,9 @@ Câu hỏi train chỉ phủ một số dạng; rulebook còn định nghĩa nh�
 
 | Lệnh | |
 |---|---|
-| Sinh (2 câu mỗi dạng mỗi shop) | `.venv/Scripts/python.exe demo_lab/scripts/synth_questions.py --per-family 2` |
-| Chấm P0 theo dạng câu | `.venv/Scripts/python.exe demo_lab/scripts/synth_questions.py --eval-p0 validation` |
-| Chấm cả pipeline (server đang chạy) | `.venv/Scripts/python.exe demo_lab/scripts/run_pipeline.py --split validation --synthetic .cache/datamate_lab/synth/validation --policy router --backend vllm_api --vllm-url http://localhost:8000/v1` (report có `status_by_family`) |
+| Sinh (2 câu mỗi dạng mỗi shop) | `.venv/Scripts/python.exe training_code/data_generation/synth_questions.py --per-family 2` |
+| Chấm P0 theo dạng câu | `.venv/Scripts/python.exe training_code/data_generation/synth_questions.py --eval-p0 validation` |
+| Chấm cả pipeline (server đang chạy) | `.venv/Scripts/python.exe src/demo_lab/scripts/run_pipeline.py --split validation --synthetic .cache/datamate_lab/synth/validation --policy router --backend vllm_api --vllm-url http://localhost:8000/v1` (report có `status_by_family`) |
 
 ## Log hệ thống
 

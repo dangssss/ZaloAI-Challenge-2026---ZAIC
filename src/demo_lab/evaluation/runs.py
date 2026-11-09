@@ -24,7 +24,8 @@ DEFAULT_SEED = 20261028
 SPLITS = ("validation", "internal_test")
 # Inputs whose hashes go into every run's metadata, so a result can be traced to its code and data.
 TRACKED_SOURCES = ("train/questions.jsonl", "train/answers.jsonl", "train/calendar.csv", "train/rulebook.md",
-                   "app/*.py", "demo_lab/**/*.py", "demo_lab/resources/*")
+                   "src/app/*.py", "src/demo_lab/**/*.py", "src/demo_lab/resources/*",
+                   "training_code/**/*.py")
 
 
 @dataclass(frozen=True)

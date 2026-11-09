@@ -2,8 +2,8 @@
 
 Only a train run qualifies: held-out answers never become examples.
 
-    python demo_lab/scripts/spec_examples.py                 # newest pipeline-train-llm_first run
-    python demo_lab/scripts/spec_examples.py --run <run folder>
+    python training_code/data_generation/spec_examples.py                 # newest pipeline-train-llm_first run
+    python training_code/data_generation/spec_examples.py --run <run folder>
 """
 
 from __future__ import annotations
@@ -14,8 +14,9 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
-if str(ROOT) not in sys.path:
-    sys.path.insert(0, str(ROOT))
+for _path in (ROOT / "src", ROOT / "training_code"):
+    if str(_path) not in sys.path:
+        sys.path.insert(0, str(_path))
 
 from demo_lab.llm.examples import EXAMPLES_PATH, ExampleStore, verified_examples  # noqa: E402
 from demo_lab.paths import RUNS_DIR  # noqa: E402
