@@ -170,10 +170,13 @@ class LabPlanner:
                 pass
         if answer_type in (None, "abstain") and getattr(self, "use_micro_canonicalizer", False):
             try:
-                from demo_lab.llm.canonicalizer import get_canonicalizer
+                from demo_lab.llm.canonicalizer import faithful, get_canonicalizer
                 canonicalizer = get_canonicalizer()
                 rewritten = canonicalizer.canonicalize(question)
-                if rewritten and rewritten.lower().strip() != question.lower().strip():
+                # a rewrite that adds, drops or changes a number, date or content word asks
+                # another question: P0 would answer that one with full confidence
+                if rewritten and rewritten.lower().strip() != question.lower().strip() \
+                        and faithful(question, rewritten):
                     a2, v2, c2, r2 = self._answer(rewritten, as_of_date, ws)
                     if a2 not in (None, "abstain"):
                         answer_type, value, confidence, reason = a2, v2, c2, f"{r2} [canonicalized]"

@@ -3,13 +3,20 @@
 Converts chat/slang/noisy queries into standard formal Vietnamese questions
 so deterministic P0 solvers can execute them with 100% precision on DuckDB.
 Only invoked when P0's fast pass yields 'abstain' (~2-5% of queries).
+
+hieple241's design (88e89f6) with a trained adapter instead of three few-shots: a LoRA
+on Qwen2.5-1.5B learned noisy -> clean rewrites of train-shop questions (stacked
+perturbations of scripts/perturb_questions.py). A rewrite is used only when `faithful`:
+the same numbers and dates, no content word added or dropped, only spellings mended.
 """
 
 from __future__ import annotations
 
 import logging
+import os
 import re
-import time
+import threading
+from pathlib import Path
 from typing import Optional
 
 logger = logging.getLogger(__name__)
@@ -26,19 +33,64 @@ FEW_SHOTS = (
     ("mat hang nao hot nhat, ban chay nhat trong thang 5 vay shop", "Mặt hàng nào bán chạy nhất trong tháng 5?"),
 )
 
+MODEL_ID = "Qwen/Qwen2.5-1.5B-Instruct"
+# The trained rewrite adapter; without it the few-shot prompt above is used
+ADAPTER = Path(os.environ.get("DATAMATE_CANON_ADAPTER",
+                              Path(__file__).resolve().parents[1] / "checkpoints" / "canon-1.5b"))
+_LOCK = threading.Lock()  # pipeline workers are threads: one model, one generate at a time
+MAX_EDIT = 2  # a mended spelling is at most this many letters from the word typed
+
+
+def _edits(a: str, b: str) -> int:
+    """Levenshtein distance, stopped once it passes MAX_EDIT."""
+    if abs(len(a) - len(b)) > MAX_EDIT:
+        return MAX_EDIT + 1
+    previous = list(range(len(b) + 1))
+    for i, x in enumerate(a, 1):
+        current = [i]
+        for j, y in enumerate(b, 1):
+            current.append(min(previous[j] + 1, current[j - 1] + 1, previous[j - 1] + (x != y)))
+        previous = current
+    return previous[-1]
+
+
+def faithful(question: str, rewritten: str) -> bool:
+    """The rewrite asks the same: same numbers and dates, every content word matched both ways.
+
+    Both sides are normalized first (short forms, marks); a word may differ only by a mended
+    spelling ("tiềng" -> "tiền", "nhiu" -> "nhiêu"), so no product, filter or period is added
+    or dropped by the model.
+    """
+    from demo_lab.router.template_router import FILLER, _slots
+    q_numbers, q_words = _slots(question)
+    r_numbers, r_words = _slots(rewritten)
+    if q_numbers != r_numbers:
+        return False
+    asked, said = q_words - FILLER, r_words - FILLER
+
+    def near(word: str, pool: set[str]) -> bool:
+        return word in pool or any(_edits(word, other) <= MAX_EDIT for other in pool)
+
+    return all(near(w, r_words) for w in asked) and all(near(w, q_words) for w in said)
+
 
 class MicroCanonicalizer:
-    """Lazy-loaded micro-LLM (Qwen2.5-0.5B or 1.5B) for query canonicalization."""
+    """Lazy-loaded micro-LLM (Qwen2.5-1.5B, with the rewrite adapter when present)."""
 
-    def __init__(self, model_id: str = "Qwen/Qwen2.5-0.5B-Instruct", device: Optional[str] = None):
+    def __init__(self, model_id: str = MODEL_ID, device: Optional[str] = None, adapter: Optional[Path] = ADAPTER):
         self.model_id = model_id
-        self._device_str = device
+        self._device_str = device or os.environ.get("DATAMATE_CANON_DEVICE")
+        self.adapter = Path(adapter) if adapter and Path(adapter).exists() else None
         self._tokenizer = None
         self._model = None
         self._device = None
         self._available = None
 
     def _load(self) -> bool:
+        with _LOCK:
+            return self._load_once()
+
+    def _load_once(self) -> bool:
         if self._available is not None:
             return self._available
         try:
@@ -50,22 +102,26 @@ class MicroCanonicalizer:
             else:
                 self._device = "cuda" if torch.cuda.is_available() else "cpu"
 
-            self._tokenizer = AutoTokenizer.from_pretrained(self.model_id)
+            self._tokenizer = AutoTokenizer.from_pretrained(self.model_id, local_files_only=True)
             dtype = torch.float16 if self._device == "cuda" else torch.float32
             self._model = AutoModelForCausalLM.from_pretrained(
                 self.model_id,
-                torch_dtype=dtype,
+                dtype=dtype,
+                local_files_only=True,  # never downloads: no cached model, no canonicalizer
             ).to(self._device)
+            if self.adapter is not None:
+                from peft import PeftModel
+                self._model = PeftModel.from_pretrained(self._model, str(self.adapter))
             self._model.eval()
             self._available = True
-            logger.info("MicroCanonicalizer loaded %s on %s", self.model_id, self._device)
+            logger.info("MicroCanonicalizer loaded %s (adapter %s) on %s", self.model_id, self.adapter, self._device)
             return True
         except Exception as error:
             logger.warning("MicroCanonicalizer unavailable: %s", error)
             self._available = False
             return False
 
-    def canonicalize(self, question: str, max_new_tokens: int = 35) -> str:
+    def canonicalize(self, question: str, max_new_tokens: int = 64) -> str:
         """Rewrite noisy/colloquial text into canonical question text."""
         if not question or len(question.strip()) < 4:
             return question
@@ -75,15 +131,16 @@ class MicroCanonicalizer:
         import torch
 
         messages = [{"role": "system", "content": SYSTEM_PROMPT}]
-        for u, a in FEW_SHOTS:
-            messages.append({"role": "user", "content": u})
-            messages.append({"role": "assistant", "content": a})
+        if self.adapter is None:  # the adapter was trained without examples in its prompt
+            for u, a in FEW_SHOTS:
+                messages.append({"role": "user", "content": u})
+                messages.append({"role": "assistant", "content": a})
         messages.append({"role": "user", "content": question})
 
         try:
             prompt = self._tokenizer.apply_chat_template(messages, tokenize=False, add_generation_prompt=True)
             inputs = self._tokenizer(prompt, return_tensors="pt").to(self._device)
-            with torch.no_grad():
+            with _LOCK, torch.no_grad():
                 outputs = self._model.generate(
                     **inputs,
                     max_new_tokens=max_new_tokens,
@@ -109,7 +166,7 @@ class MicroCanonicalizer:
 _GLOBAL_CANONICALIZER: Optional[MicroCanonicalizer] = None
 
 
-def get_canonicalizer(model_id: str = "Qwen/Qwen2.5-0.5B-Instruct") -> MicroCanonicalizer:
+def get_canonicalizer(model_id: str = MODEL_ID) -> MicroCanonicalizer:
     """Singleton getter for the MicroCanonicalizer."""
     global _GLOBAL_CANONICALIZER
     if _GLOBAL_CANONICALIZER is None:

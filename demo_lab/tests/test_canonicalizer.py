@@ -46,6 +46,16 @@ class TestCanonicalizer(unittest.TestCase):
         planner_off = LabPlanner(use_micro_canonicalizer=False)
         self.assertFalse(planner_off.use_micro_canonicalizer)
 
+    def test_a_rewrite_may_only_mend_spellings(self):
+        from demo_lab.llm.canonicalizer import faithful
+        self.assertTrue(faithful("ban duoc bao nhieu tiềng thang 3", "Bán được bao nhiêu tiền tháng 3?"))
+        self.assertTrue(faithful("thang nay tong gia tri cac phieu nhap hang la baoo nhiu",
+                                 "Tháng này tổng giá trị các phiếu nhập hàng là bao nhiêu?"))
+        # a dropped filter, a changed month, an added filter: another question
+        self.assertFalse(faithful("doanh thu tháng 5 nhóm cà phê", "Doanh thu tháng 5 là bao nhiêu?"))
+        self.assertFalse(faithful("doanh thu tháng 5", "Doanh thu tháng 6 là bao nhiêu?"))
+        self.assertFalse(faithful("doanh thu tháng 5", "Doanh thu nhóm cà phê tháng 5 là bao nhiêu?"))
+
 
 if __name__ == "__main__":
     unittest.main()
