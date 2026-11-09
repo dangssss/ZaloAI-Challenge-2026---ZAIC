@@ -1,0 +1,14 @@
+# LoRA training (training_code/src/train_unsloth_lora.py), Python 3.12, CUDA 13 wheels.
+# Torch from the CUDA index: pip install torch==2.14.1 --index-url https://download.pytorch.org/whl/cu130
+torch==2.14.1
+unsloth==2026.10.11
+unsloth_zoo==2026.10.11
+transformers==5.17.0
+trl==1.15.0
+peft==0.21.2
+accelerate==1.15.0
+datasets==4.8.5
+bitsandbytes==0.50.2
+xformers==0.0.35
+# data generation (training_code/data_generation) uses the inference dependencies too:
+-r ../requirements.txt

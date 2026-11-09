@@ -23,6 +23,8 @@ from typing import Any, Optional
 import urllib.request
 import urllib.error
 
+from datamate.evaluation.question_log import model_call
+
 import torch
 
 MODELS: dict[str, dict[str, Any]] = {
@@ -358,9 +360,11 @@ class LocalModel:
             finally:
                 self.outside.acquire()
         elif self.active_backend == "vllm":
-            return self._generate_vllm_local(messages, stop_on_json=stop_on_json)
+            result = self._generate_vllm_local(messages, stop_on_json=stop_on_json)
         else:
-            return self._generate_hf(messages, stop_on_json=stop_on_json)
+            result = self._generate_hf(messages, stop_on_json=stop_on_json)
+        model_call(self.model_id, result[0])
+        return result
 
     def _generate_vllm_api(self, messages: list[dict[str, str]]) -> tuple[str, int, int, float]:
         started = time.perf_counter()
@@ -382,6 +386,7 @@ class LocalModel:
             
         choice = res_json["choices"][0]
         text = choice["message"]["content"]
+        model_call(payload["model"], text)
         usage = res_json.get("usage", {})
         in_tokens = usage.get("prompt_tokens", 0)
         out_tokens = usage.get("completion_tokens", 0)

@@ -48,6 +48,7 @@ from datamate.solvers.planner import LabPlanner
 from datamate.ingest.workspace import get_lab_workspace, load_lab_workspace
 from datamate.engine.plan_context import PlanError, build_sales_context, resolve_period
 from datamate.engine.plan_executor import word_rule_answer
+from datamate.evaluation.question_log import executed, record as log_record, recording
 from datamate.evaluation.run_monitor import timed
 from datamate.runlog import current
 from datamate.engine.query_engine import execute_hybrid_duckdb, execute_spec
@@ -116,6 +117,17 @@ def resolve_time(question: str, as_of_date: str, engine: TemporalEngine, ws: Any
     return TimeScope(period.start, period.end, outside)
 
 
+def _run_spec(question: dict[str, Any], spec: Any, ws: Any, engine: Any) -> tuple[dict[str, Any], str]:
+    """execute_spec, logged with its arguments for the question's record (question_log.py)."""
+    prediction, status = execute_spec(question, spec, ws, engine)
+    from dataclasses import asdict, is_dataclass
+    executed("src/datamate/engine/plan_executor.py::execute_spec",
+             {"spec": asdict(spec) if is_dataclass(spec) else spec, "business_id": question.get("business_id"),
+              "as_of_date": question.get("as_of_date")},
+             prediction, status=status)
+    return prediction, status
+
+
 class Pipeline:
     def __init__(self, calendar_path: str, trust: TrustTable, parser: Any = None, policy: str = "router",
                  is_test: bool = False, data_dir: Optional[Path] = None, arbiter: Optional[Arbiter] = None,
@@ -130,10 +142,16 @@ class Pipeline:
         self.arbiter = arbiter or Arbiter({})
         self.llm_trust = llm_trust or LLMTrust({})
         self.is_test, self.data_dir = is_test, data_dir
+        # question text -> wall-clock start of the batch that rewrote it ahead (answer_all)
+        self.batch_started: dict[str, float] = {}
 
     def _p0(self, question: dict[str, Any], ws: Any) -> tuple[dict[str, Any], Optional[str]]:
         try:
             answer_type, value, confidence, reason = self.p0.plan_and_execute(question["question"], question["as_of_date"], ws)
+            executed("src/datamate/solvers/planner.py::LabPlanner.plan_and_execute",
+                     {"question": question["question"], "as_of_date": question["as_of_date"],
+                      "business_id": question.get("business_id")},
+                     {"type": answer_type, "answer": value}, rule=reason)
         except Exception as error:  # a P0 crash is an abstain, never a stop
             return OutputFormatter.format(question["id"], "abstain", None), f"P0 error {type(error).__name__}"
         prediction = self.decision.decide(question["id"], answer_type, value, confidence, reason)
@@ -143,9 +161,14 @@ class Pipeline:
 
     def _rule(self, question: dict[str, Any], ws: Any) -> Optional[tuple[dict[str, Any], str]]:
         try:
-            return word_rule_answer(question, ws, self.engine)
+            ruled = word_rule_answer(question, ws, self.engine)
         except Exception:  # noqa: BLE001  a rule bug leaves the question to P0 and the LLM
             return None
+        if ruled is not None:
+            executed("src/datamate/engine/plan_executor.py::word_rule_answer",
+                     {"question": question["question"], "as_of_date": question["as_of_date"],
+                      "business_id": question.get("business_id")}, ruled[0], rule=ruled[1])
+        return ruled
 
     def _llm(self, question: dict[str, Any], normalized: str, ws: Any, trace: Trace) -> dict[str, Any]:
         try:
@@ -157,7 +180,7 @@ class Pipeline:
             trace.llm = llm_record(parsed)
             trace.extra["spec"] = parsed.get("spec")
             with timed(trace, "execute"):
-                prediction, status = execute_spec(question, parsed["spec"], ws, self.engine)
+                prediction, status = _run_spec(question, parsed["spec"], ws, self.engine)
             for _ in range(REPAIR_TRIES):  # the engine could not run the spec: show the model why, run its rewrite
                 with timed(trace, "llm_parse"):
                     revised = self.parser.revise(layer, parsed, status) if prediction.get("type") == "abstain" else None
@@ -167,7 +190,7 @@ class Pipeline:
                 trace.llm = llm_record(parsed)
                 trace.extra["spec"] = parsed.get("spec")
                 with timed(trace, "execute"):
-                    prediction, status = execute_spec(question, parsed["spec"], ws, self.engine)
+                    prediction, status = _run_spec(question, parsed["spec"], ws, self.engine)
             prediction, status = self._misread(question, normalized, layer, parsed, prediction, status, ws, trace)
         except Exception as error:  # a parser or engine bug is an abstain, counted in the trace, never a stop
             prediction, status = OutputFormatter.format(question["id"], "abstain", None), f"llm_error:{type(error).__name__}"
@@ -200,7 +223,7 @@ class Pipeline:
         if revised is not None and misread(normalized, revised.get("raw")) is None:
             trace.llm = llm_record(revised)
             with timed(trace, "execute"):
-                return execute_spec(question, revised["spec"], ws, self.engine)
+                return _run_spec(question, revised["spec"], ws, self.engine)
         if found[0] == "value_not_asked" and isinstance(parsed.get("spec"), dict):
             bad_val = fold(found[1]).strip()
             spec = parsed["spec"]
@@ -208,7 +231,7 @@ class Pipeline:
             new_part_filters = [f for f in spec.get("part_filters", []) if fold(str(f.get("value", ""))).strip() != bad_val]
             pruned_spec = {**spec, "filters": new_filters, "part_filters": new_part_filters}
             with timed(trace, "execute"):
-                pruned_pred, pruned_status = execute_spec(question, pruned_spec, ws, self.engine)
+                pruned_pred, pruned_status = _run_spec(question, pruned_spec, ws, self.engine)
             if pruned_pred.get("type") not in (None, "abstain"):
                 return pruned_pred, f"pruned:{found[1]}"
         return OutputFormatter.format(question["id"], "abstain", None), f"misread:{found[0]}"
@@ -224,7 +247,11 @@ class Pipeline:
         return (precision if precision is not None else self.trust.prior) >= threshold
 
     def answer(self, question: dict[str, Any]) -> tuple[dict[str, Any], Trace]:
-        final, trace = self._answer(question)
+        started = self.batch_started.get(question.get("question"), time.time())
+        with recording() as calls:
+            final, trace = self._answer(question)
+        trace.extra["calls"] = calls
+        trace.extra["elapsed_ms"] = int((time.time() - started) * 1000)
         waited = getattr(_QUEUE, "waited", None)
         if waited is not None:  # in line behind the other workers (answer_all)
             trace.steps["wait"], _QUEUE.waited = round(waited, 4), None
@@ -721,9 +748,11 @@ def _prefetch_rewrites(pipeline: Pipeline, questions: list[dict[str, Any]]) -> N
     """
     if not getattr(getattr(pipeline, "p0", None), "use_micro_canonicalizer", False) or not os.environ.get("DATAMATE_CANON_URL"):
         return
-    from datamate.llm.canonicalizer import prefetch
-    started = time.perf_counter()
+    from datamate.llm.canonicalizer import prefetched, prefetch
+    started, wall = time.perf_counter(), time.time()
     count = prefetch(question["question"] for question in questions)
+    # with batching, a question's time runs from when it enters its batch (Docker guide §3.3)
+    pipeline.batch_started.update({text: wall for text in prefetched(question["question"] for question in questions)})
     print(f"micro-LLM rewrites ahead: {count} questions in {time.perf_counter() - started:.0f}s", flush=True)
 
 
@@ -764,16 +793,23 @@ def answer_all(pipeline: Pipeline, questions: list[dict[str, Any]], workers: int
 
 
 def write_submission(pipeline: Pipeline, questions: list[dict[str, Any]], out: Path,
-                     progress_every: int = 25, workers: int = 1) -> Counter:
-    """Answer every question; one {"id","type","answer"} line each in `out` (submission_line), a trace line each in <out>.log.jsonl.
+                     progress_every: int = 25, workers: int = 1, log_dir: Optional[Path] = None) -> Counter:
+    """Answer every question; one {"id","type","answer"} line each in `out` (submission_line).
 
-    A failure on one question writes an abstain for it and the run continues. Times and
-    resources go to the run log (runlog.py), not next to the submission.
+    Each answer is written and flushed as soon as it is known. With `log_dir` (the contest's
+    /result/logs), one record per question goes to log_dir/questions.jsonl (question_log.py:
+    id, answer, elapsed_ms, thinking, code / inputs / output) and the pipeline trace to
+    log_dir/trace.jsonl; without it the trace goes to <out>.log.jsonl. A failure on one
+    question writes an abstain for it and the run continues.
     """
     out = Path(out)
     out.parent.mkdir(parents=True, exist_ok=True)
+    if log_dir is not None:
+        Path(log_dir).mkdir(parents=True, exist_ok=True)
+    trace_path = Path(log_dir) / "trace.jsonl" if log_dir is not None else out.with_suffix(".log.jsonl")
+    records = (Path(log_dir) / "questions.jsonl").open("w", encoding="utf-8") if log_dir is not None else None
     counts, started, run = Counter(), time.perf_counter(), current()
-    with out.open("w", encoding="utf-8") as answers, out.with_suffix(".log.jsonl").open("w", encoding="utf-8") as log:
+    with out.open("w", encoding="utf-8") as answers, trace_path.open("w", encoding="utf-8") as log:
         for index, (question, result) in enumerate(zip(questions, answer_all(pipeline, questions, workers)), start=1):
             if isinstance(result, Exception):  # one broken question must not stop the submission
                 final = {"id": question["id"], "type": "abstain"}
@@ -781,16 +817,24 @@ def write_submission(pipeline: Pipeline, questions: list[dict[str, Any]], out: P
                        "error": f"{type(result).__name__}: {result}", "final": final}
                 if run is not None:
                     run.question(row)  # an answered question logs itself (Pipeline.answer)
+                calls, elapsed_ms, branch = {}, 0, "error"
             else:
                 final, trace = result
                 row = trace_row(question, final, trace)
+                calls, elapsed_ms, branch = trace.extra.get("calls", {}), trace.extra.get("elapsed_ms", 0), trace.final_branch
             answers.write(json.dumps(submission_line(final), ensure_ascii=False) + "\n")
-            log.write(json.dumps(row, ensure_ascii=False, default=str) + "\n")
             answers.flush()
+            log.write(json.dumps(row, ensure_ascii=False, default=str) + "\n")
             log.flush()
+            if records is not None:
+                records.write(json.dumps(log_record(question["id"], final, calls, elapsed_ms, branch),
+                                         ensure_ascii=False, default=str) + "\n")
+                records.flush()
             counts[final.get("type")] += 1
             if progress_every and (index % progress_every == 0 or index == len(questions)):
                 print(f"{index}/{len(questions)} {dict(counts)} {time.perf_counter() - started:.0f}s", flush=True)
+    if records is not None:
+        records.close()
     if run is not None:
         run.metric(submission=str(out), answer_types=dict(counts))
     return counts

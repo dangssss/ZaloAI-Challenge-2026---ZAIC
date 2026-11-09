@@ -11,7 +11,7 @@
 # One question at a time vLLM is no faster than HF here (~4.4 s per LLM call on a 4060 Ti):
 # its gain is parallel requests (8 at once: ~0.6 s each).
 set -e
-ENV="$HOME/vllm-env"
+ENV="${VLLM_ENV:-$HOME/vllm-env}"  # VLLM_ENV=$HOME/vllm0101-env: the contest image's vLLM 0.10.1.1
 REPO="$(cd "$(dirname "$0")/../../.." && pwd)"
 export PATH="$HOME/.local/bin:$PATH"
 

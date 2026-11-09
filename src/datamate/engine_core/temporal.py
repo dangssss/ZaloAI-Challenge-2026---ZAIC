@@ -94,7 +94,7 @@ class TemporalEngine:
             scope.start_hour = 14
             scope.end_hour = 22
 
-        # 2. Year-to-date ("từ đầu năm", "từ 1/1 đến hết hôm nay", "tinh tu ngay 1/1 den het hnay")
+        # 2. Year-to-date ("từ đầu năm", "từ 1/1", accented or not)
         if any(w in t for w in [
             "từ đầu năm", "tu dau nam", "đầu năm tới nay", "dau nam toi nay",
             "tu ngay 1/1", "từ ngày 1/1", "tu 1/1", "từ 1/1", "1/1 đến hết", "1/1 den het"

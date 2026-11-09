@@ -127,7 +127,7 @@ class PharmacySolver:
                     return "unanswerable", None, 0.95, "Dữ liệu không có thông tin giới tính khách hàng"
 
             # 2. Near-expiry batch date for specific product
-            # e.g. "lô Berocca Performance... gần hết hạn nhất", "cận date nhứt hết hạn ngày nào"
+            # e.g. "lô <thuốc> nào gần hết hạn nhất", "hạn dùng của lô cận date nhất là ngày nào"
             if any(k in q_clean for k in ["gan_het_han_nhat", "can_date_nhut", "can_date_nhat", "het_han_ngay_may", "hsd_la_ngay_may"]):
                 c.execute("SELECT MaHangHoa, TenGoi FROM san_pham")
                 prods = c.fetchall()
@@ -163,8 +163,8 @@ class PharmacySolver:
                         return "date", row[0], 0.95, "Lô gần hết hạn nhất còn tồn"
 
             # 3. Capital tied up in expiring batches / inventory
-            # e.g. "mấy lô còn tồn có hạn dùng từ 08/08/2026 tới hết 06/12/2026 đang đọng bnhiu tiền vốn"
-            if any(k in q_clean for k in ["dong_bnhiu_tien_von", "dong_bao_nhieu_tien_von", "con_ton_bao_nhieu_tien_von", "tinh_gia_von_la_bao_nhieu_tien"]):
+            # e.g. "các lô hết hạn từ <ngày> đến <ngày> còn đọng bao nhiêu tiền vốn"
+            if re.search(r"(?:^|_)(?:tien|gia)_von(?:_|$)", q_clean):
                 m_dates = re.findall(r"(\d{1,2}[/.-]\d{1,2}[/.-]\d{2,4})", question)
                 if len(m_dates) >= 2:
                     d1_dt = datetime.strptime(m_dates[0].replace("/", "-"), "%d-%m-%Y")
@@ -205,8 +205,8 @@ class PharmacySolver:
                 return "number", int(val), 0.95, "Tiền vốn đọng ở các lô còn tồn"
 
             # 4. Products with expiring batches list
-            # e.g. "kể giúp các sp còn lô tồn hết hạn trong 90 ngày tới"
-            if any(k in q_clean for k in ["con_lo_ton_het_han_trong", "sp_con_lo_ton_het_han"]):
+            # e.g. "những sản phẩm có lô tồn sắp hết hạn trong N ngày"
+            if re.search(r"(?:^|_)lo(?:_ton)?_\w*het_han", q_clean) and re.search(r"(?:^|_)(?:sp|san_pham|mat_hang|thuoc|nhung|cac|ke)(?:_|$)", q_clean):
                 m_d = re.search(r"(\d+)\s*ngay", q_clean)
                 days = int(m_d.group(1)) if m_d else 90
                 s2 = (datetime.strptime(as_of, "%Y-%m-%d") + timedelta(days=days)).strftime("%Y-%m-%d")
@@ -236,7 +236,7 @@ class PharmacySolver:
                 return "list", items, 0.95, "Danh sách sp còn lô cận date"
 
             # 5. Count of batches remaining expiring in N days
-            # e.g. "kòn bn lô chua ban het mà hạn dùng rơi zô 120 ngay toi"
+            # e.g. "bao nhiêu lô chưa bán hết có hạn dùng trong N ngày tới"
             if any(k in q_clean for k in ["bn_lo_chua_ban_het", "bao_nhieu_lo_chua_ban_het", "may_lo_chua_ban_het", "may_lo_con_ton"]):
                 m_d = re.search(r"(\d+)\s*ngay", q_clean)
                 days = int(m_d.group(1)) if m_d else 120
@@ -265,7 +265,7 @@ class PharmacySolver:
                 return "number", int(cnt), 0.95, "Số lô chưa bán hết cận date"
 
             # 6. Debt aging buckets [0-7, 8-15, >15]
-            # e.g. "chia tiền nợ còn lại theo tuổi nợ 0–7 ngày, 8–15 ngày và trên 15 ngày"
+            # e.g. outstanding debt split by age buckets (days since the sale)
             if any(k in q_clean for k in ["07_ngay_815_ngay_va_tren_15_ngay", "theo_tuoi_no_07"]):
                 m_date = re.search(r"(\d{1,2}[/.-]\d{1,2}[/.-]\d{2,4})", question)
                 target_as_of = as_of
@@ -306,7 +306,7 @@ class PharmacySolver:
                 return "list", [int(b0_7), int(b8_15), int(b_gt15)], 0.95, "Phân loại công nợ theo tuổi nợ"
 
             # 7. Single aging bucket (> 7 days)
-            # e.g. "các khoản nợ có tuổi nợ quá 7 ngày còn bnhiu tiền"
+            # e.g. "nợ quá N ngày còn bao nhiêu tiền"
             if any(k in q_clean for k in ["tuoi_no_qua_7_ngay", "da_dat_qua_7_ngay"]):
                 m_date = re.search(r"(\d{1,2}[/.-]\d{1,2}[/.-]\d{2,4})", question)
                 target_as_of = as_of
@@ -343,7 +343,7 @@ class PharmacySolver:
                 return "number", int(total_over7), 0.95, "Nợ quá 7 ngày"
 
             # 8. Customer specific debt in month [nợ thêm, trả nợ]
-            # e.g. "Le Son Trung T7/2026: no them bnhiu tien, tra no bnhiu?"
+            # e.g. "<khách> tháng M: nợ thêm bao nhiêu, trả bao nhiêu"
             if any(k in q_clean for k in ["no_them", "tra_no", "tra_bot_no"]) and any(k in q_clean for k in ["bnhiu", "bao_nhieu", "nhieu"]):
                 c.execute("SELECT MaKhachHang, TenGoi FROM khach_hang")
                 all_kh = c.fetchall()
@@ -354,7 +354,7 @@ class PharmacySolver:
                         break
                 if target_kh:
                     m_mth = re.search(r"(\d{1,2})[/.-](\d{2,4})", question)
-                    mth_str = "2026-07"
+                    mth_str = as_of[:7]
                     if m_mth:
                         m = int(m_mth.group(1))
                         y = int(m_mth.group(2))
@@ -395,10 +395,10 @@ class PharmacySolver:
                     return "list", [int(no_them), int(tra_no)], 0.95, f"Nợ thêm và trả nợ của {target_kh[1]} trong {mth_str}"
 
             # 9. Debt collected by store in period
-            # e.g. "Tháng 11 năm 2025 tiệm đòi được bnhiu tiền nợ từ khách mua chịu?"
-            if any(k in q_clean for k in ["doi_duoc", "thu_duoc_bao_nhieu_tien_khach_tra_no", "tra_no_cho_cac_don_ban_thieu"]):
+            # e.g. debt repayments collected in a month
+            if re.search(r"(?:^|_)(?:doi_duoc|thu_no|khach_tra_no|tra_no_cho)(?:_|$)", q_clean):
                 m_mth = re.search(r"(\d{1,2})[/.-](\d{2,4})", question) or re.search(r"tháng\s*(\d{1,2})\s*năm\s*(\d{4})", question.lower())
-                mth_str = "2025-11"
+                mth_str = as_of[:7]
                 if m_mth:
                     m = int(m_mth.group(1))
                     y = int(m_mth.group(2))
@@ -418,8 +418,8 @@ class PharmacySolver:
                 return "number", int(val), 0.95, f"Tiền thu nợ trong tháng {mth_str}"
 
             # 10. Count customers owing debt as of date
-            # e.g. "Den het ngay 13/12/2025 tiem con bao nhieu khach no chua tra xong?"
-            if any(k in q_clean for k in ["bao_nhieu_khach_no_chua_tra_xong", "cac_khach_con_thieu_tien", "con_bnhiu_khach_thieu_tien"]):
+            # e.g. "tính tới ngày D còn mấy khách đang nợ"
+            if re.search(r"(?:^|_)(?:bao_nhieu|bnhiu|bn|may)_khach\w*_(?:no|thieu)(?:_|$)", q_clean):
                 m_date = re.search(r"(\d{1,2}[/.-]\d{1,2}[/.-]\d{2,4})", question)
                 target_as_of = as_of
                 if m_date:
@@ -454,7 +454,7 @@ class PharmacySolver:
                 return "number", len(owing), 0.95, f"Số khách nợ tính đến {target_as_of}"
 
             # 11. Top debtors table
-            # e.g. "tại ngày 11/05/2026 ai đang nợ tiệm nhiều nhất, cho top 3 kèm số nợ"
+            # e.g. "top N khách nợ nhiều nhất tại ngày D, kèm số nợ"
             if any(k in q_clean for k in ["dang_no_tiem_nhieu_nhat", "khach_no_nhiu_nhut"]) and any(k in q_clean for k in ["top_3", "3_khach", "kem_so_no"]):
                 m_date = re.search(r"(\d{1,2}[/.-]\d{1,2}[/.-]\d{2,4})", question)
                 target_as_of = as_of
@@ -538,7 +538,7 @@ class PharmacySolver:
                     return "number", int(rev), 0.95, f"Doanh thu thuốc {'kê đơn' if is_ke_don else 'không kê đơn'} {mth_str}"
 
             # 13. Active ingredient revenue
-            # e.g. "tháng 11/25 thuốc có hoạt chất Loratadin bán được bnhiu tiền?"
+            # e.g. "tháng M thuốc có hoạt chất X bán được bao nhiêu tiền"
             if "hoat_chat" in q_clean:
                 m_hc = re.search(r"hoạt chất\s+([A-Za-z0-9\s+-]+?)(?:\s+bán|\s+thu|\s+được|\s+trong|\?|$)", question, re.IGNORECASE)
                 if m_hc:
@@ -618,7 +618,7 @@ class PharmacySolver:
                     return "percent", pct, 0.95, f"Ca chiều so với ca sáng tháng {mth_str}"
 
             # 16. Supplier with highest purchase value / most orders
-            if any(k in q_clean for k in ["nhap_cua_ncc_nao_nhieu_tien_nhat", "ncc_nao_nhieu_tien_nhat", "nha_cung_cap_nao_nhieu_tien_nhat"]):
+            if re.search(r"(?:^|_)(?:ncc|nha_cung_cap)_nao_\w*nhieu_tien_nhat", q_clean):
                 mth_str = as_of[:7]
                 c.execute("""
                     SELECT n.TenGoi, SUM(p.TongGiaTriNhap) as tong_nhap
@@ -634,7 +634,7 @@ class PharmacySolver:
                     return "string", row[0], 0.95, f"Nhà cung cấp nhập nhiều tiền nhất tháng {mth_str}"
 
             # 17. Out of stock count at date
-            # e.g. "cuối ngày hôm nay có mấy mặt hàng đang cháy hàng / đứt hàng / hết hàng"
+            # e.g. how many items are out of stock now
             if any(k in q_clean for k in ["chay_hang", "dut_hang", "het_hang_may_mat_hang"]):
                 m_date = re.search(r"(\d{1,2}[/.-]\d{1,2}[/.-]\d{2,4})", question)
                 target_as_of = as_of
@@ -657,7 +657,7 @@ class PharmacySolver:
                 return "number", int(cnt), 0.95, f"Số mặt hàng hết hàng cuối ngày {target_as_of}"
 
             # 18. Customer frequency count & ratio
-            # e.g. "02/2026 có mấy khách mua từ 4 đơn trở lên z?"
+            # e.g. "tháng M bao nhiêu khách có từ N đơn"
             m_freq = re.search(r"(?:mua|dat)[_\s]*(?:tu|it_nhat)?[_\s]*(\d+)[_\s]*(?:don|dh)", q_clean)
             if m_freq:
                 k_orders = int(m_freq.group(1))
@@ -705,8 +705,8 @@ class PharmacySolver:
                     return "number", int(cnt), 0.95, f"Số khách mua >= {k_orders} đơn trong {mth_str}"
 
             # 19. Peak hour (Giờ cao điểm)
-            # e.g. "tiệm mình thường đông khách nhất dào mấy giờ z?"
-            if any(k in q_clean for k in ["dong_khach_nhat_dao_may_gio", "dong_khach_nhat_vao_may_gio", "khung_gio_nao_dong_khach", "gio_cao_diem"]):
+            # e.g. "giờ nào trong ngày tiệm đông khách nhất"
+            if re.search(r"dong_khach_nhat_\w*may_gio|(?:khung_)?gio_nao_\w*dong_khach|gio_cao_diem", q_clean):
                 c.execute("""
                     SELECT CAST(SUBSTR(ThoiGianLap, 12, 2) AS INTEGER) as hr, COUNT(*) as cnt
                     FROM don_hang
@@ -720,7 +720,7 @@ class PharmacySolver:
                     return "number", int(row[0]), 0.95, "Giờ cao điểm đông khách nhất"
 
             # 20. Wholesale customer group revenue
-            # e.g. "th9/2025 khách nhóm sỉ trung bình mỗi đơn bao nhiêu tiền hàng"
+            # e.g. "tháng M khách nhóm X bình quân mỗi đơn bao nhiêu tiền"
             if "nhom_khach_si" in q_clean or "nhom_si" in q_clean:
                 m_mth = re.search(r"(\d{1,2})[/.-](\d{2,4})", question)
                 mth_str = as_of[:7]
@@ -793,8 +793,8 @@ class RepairShopSolver:
             mth_str = f"{y:04d}-{m:02d}"
 
         # 3. Mechanic vehicle count / Most vehicles mechanic
-        # e.g. "Th3/2026 thợ mô làm nhiều lựơt xe nhất?"
-        if any(k in q_clean for k in ["tho_mo_lam_nhieu_luot_xe_nhat", "tho_nao_lam_nhieu_xe_nhat", "tho_lam_nhieu_nhat", "tho_nao_sua_nhieu_nhat"]):
+        # e.g. "tháng M thợ nào sửa nhiều xe nhất"
+        if re.search(r"(?:^|_)tho_(?:\w+_)?(?:lam|sua)_nhieu_\w*nhat", q_clean):
             tho_rows = ws.duckdb_conn.execute("SELECT ho_ten FROM danhsachtho").fetchall()
             tho_counts = {}
             for (full_name,) in tho_rows:
@@ -809,7 +809,7 @@ class RepairShopSolver:
             return "string", best_tho, 0.95, f"Thợ làm nhiều xe nhất {mth_str}"
 
         # 4. Count repair tickets / dem phieu
-        # e.g. "Tháng ni đếm phiếu sửa xe được mấy phiếu?"
+        # e.g. "tháng này có bao nhiêu phiếu sửa"
         if any(k in q_clean for k in ["dem_phieu_sua_xe", "dem_phieu", "duoc_may_phieu", "bao_nhieu_phieu", "may_phieu"]):
             cnt = ws.duckdb_conn.execute(f"""
                 SELECT COUNT(*) FROM sales
@@ -818,7 +818,7 @@ class RepairShopSolver:
             return "number", int(cnt), 0.95, f"Số phiếu sửa xe {mth_str}"
 
         # 5. Vehicle model repair count (distinct license plates)
-        # e.g. "check jum, shop mik thang nay bn chiec SH Mode khac nhau zo sua hen"
+        # e.g. "tháng này có mấy chiếc <dòng xe> khác nhau vào sửa"
         if any(k in q_clean for k in ["bn_chiec", "bao_nhieu_chiec", "may_chiec", "khac_nhau_zo_sua", "khac_nhau_vao_sua"]):
             for model_kw in ["sh_mode", "sh", "air_blade", "lead", "vision", "wave", "future", "sirius", "exciter", "vario", "winner"]:
                 if model_kw in q_clean:
@@ -831,8 +831,8 @@ class RepairShopSolver:
                     return "number", int(cnt), 0.95, f"Số xe {m_norm} khác nhau vào sửa {mth_str}"
 
         # 6. Top vehicle model by revenue
-        # e.g. "10/2025 dòng xe mô đem lại nhiều tiền sửa nhất?"
-        if any(k in q_clean for k in ["dong_xe_mo_dem_lai_nhieu_tien", "dong_xe_nao_nhieu_tien_nhat", "xe_nao_nhieu_tien_nhat"]):
+        # e.g. "tháng M dòng xe nào cho nhiều tiền sửa nhất"
+        if re.search(r"(?:dong_)?xe_(?:nao|mo)_\w*nhieu_tien", q_clean):
             ws.duckdb_conn.execute("""
                 CREATE OR REPLACE TEMPORARY MACRO extract_model(x) AS
                 TRIM(REGEXP_REPLACE(x, '\\s+[0-9]{2}[A-Z0-9]+-[0-9]{3}\\.[0-9]{2}$', ''))
@@ -846,7 +846,7 @@ class RepairShopSolver:
                 LIMIT 1
             """).fetchone()
             if row:
-                return "string", row[0], 0.95, f"Dòng xe đem lại nhiều tiền sửa nhất {mth_str}"
+                return "string", row[0], 0.95, f"Dòng xe có tổng tiền sửa cao nhất {mth_str}"
 
         # 7. Regular customer vehicles (biển số xe khách quen)
         if any(k in q_clean for k in ["khach_quen", "xe_toi_nhieu_lan", "xe_nao_toi_nhieu_lan"]):
@@ -882,8 +882,7 @@ class PhoneStoreSolver:
             return "unanswerable", None, 0.95, "Dữ liệu không có thông tin địa chỉ khách hàng"
 
         # 2. Thu máy cũ (Trade-in)
-        # e.g. "9/2025 cộng các khoản tiền thu máy cũ trừ vào đơn, hết nhiêu tiền z?"
-        # e.g. "Thang nay tien thu may cu tru vao don cong lai la bao nhieu?"
+        # e.g. trade-in amounts taken off orders in a period, summed
         if any(k in q_clean for k in ["thu_may_cu", "tien_thu_may_cu"]):
             m_mth = re.search(r'(?:(?:tháng|thang|th|t)\s*|\b)(\d{1,2})[/.-](\d{2,4})\b', question.lower())
             mth_str = as_of[:7]
@@ -946,8 +945,8 @@ class PhoneStoreSolver:
                 as_of_dt = datetime.strptime(as_of, "%Y-%m-%d")
 
                 # 3.1 Total remaining unpaid installment debt
-                # e.g. "Đến hết hôm nay, các hợp đồng trả góp còn lại bao nhiêu tiền chưa góp, tính cả kỳ chưa tới hạn?"
-                if any(k in q_clean for k in ["con_lai_bao_nhieu_tien_chua_gop", "tien_gop_khach_chua_tra_ke_ca_cac_ky_chua_toi_han"]):
+                # e.g. instalments still owed on every contract, future periods included
+                if re.search(r"con_lai_\w*tien_chua_gop|tien_gop_\w*chua_toi_han", q_clean):
                     tot_rem = 0
                     for c in contracts:
                         if c['ngay_mua'] and c['ngay_mua'] <= as_of:
@@ -959,8 +958,8 @@ class PhoneStoreSolver:
                     return "number", int(round(tot_rem)), 0.95, f"Tổng tiền góp chưa trả tính cả chưa tới hạn đến {as_of}"
 
                 # 3.2 Single customer remaining installment debt
-                # e.g. "khách Ông Hiếu Anh còn thiếu bao nhiêu tiền góp, tính cả kỳ chưa tới hạn?"
-                if any(k in q_clean for k in ["con_thieu_bao_nhieu_tien_gop", "con_lai_bao_nhieu_tien_chua_gop"]):
+                # e.g. instalments one named customer still owes
+                if re.search(r"con_thieu_\w*tien_gop|con_lai_\w*tien_chua_gop", q_clean):
                     for c in contracts:
                         if strip_accents(c['khach'].lower()) in q_clean:
                             tot_loan = c['gia'] - c['tra_truoc']
@@ -968,7 +967,7 @@ class PhoneStoreSolver:
                             return "number", int(round(max(0, tot_loan - paid))), 0.95, f"Tiền góp còn thiếu của {c['khach']}"
 
                 # 3.3 Customer reached due periods count
-                # e.g. "khách Tạ Dũng Long góp tới hạn mấy kỳ rồi, tính luôn kỳ hạn hôm nay nha?"
+                # e.g. "khách <tên> đã tới hạn mấy kỳ góp"
                 if any(k in q_clean for k in ["gop_toi_han_may_ky", "toi_han_may_ky_gop"]):
                     for c in contracts:
                         if strip_accents(c['khach'].lower()) in q_clean:
@@ -986,8 +985,8 @@ class PhoneStoreSolver:
                             return "number", due_periods, 0.95, f"Số kỳ tới hạn của {c['khach']}"
 
                 # 3.4 Overdue installment customer count
-                # e.g. "co may khach tra gop con no ky gop qua han", "mí ngừi trả góp kòn kỳ quá hạn chưa đóng", "bnhiu khach qua han gop"
-                if any(k in q_clean for k in ["con_no_ky_gop_qua_han", "ky_qua_han_chua_dong", "qua_han_gop", "co_bnhiu_khach_qua_han"]):
+                # e.g. "mấy khách trả góp có kỳ quá hạn chưa đóng"
+                if re.search(r"ky_(?:gop_)?qua_han|qua_han_gop|khach_\w*qua_han", q_clean):
                     overdue_custs = 0
                     for c in contracts:
                         if c['ngay_mua'] and c['ngay_mua'] <= as_of:
@@ -1009,8 +1008,8 @@ class PhoneStoreSolver:
                     return "number", overdue_custs, 0.95, f"Số khách có kỳ góp quá hạn đến {as_of}"
 
                 # 3.5 Total overdue installment money unpaid
-                # e.g. "tien cham gop cua khach tra gop tong cong bnhiu", "tien gop qua han khach chua tra la bao nhieu"
-                if any(k in q_clean for k in ["tien_cham_gop", "tien_gop_qua_han", "cac_ky_gop_da_qua_han"]):
+                # e.g. overdue instalment amount not yet paid
+                if re.search(r"tien_cham_gop|tien_gop_qua_han|ky_gop_\w*qua_han", q_clean):
                     tot_overdue_amt = 0
                     for c in contracts:
                         if c['ngay_mua'] and c['ngay_mua'] <= as_of:

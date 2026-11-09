@@ -10,7 +10,10 @@ LOGS_DIR = RESULT_DIR / "logs"
 CACHE_DIR = PROJECT_ROOT / ".cache"
 
 for p in [RESULT_DIR, LOGS_DIR, CACHE_DIR]:
-    p.mkdir(parents=True, exist_ok=True)
+    try:
+        p.mkdir(parents=True, exist_ok=True)
+    except OSError:  # a read-only /code in the contest image: nothing here writes to them
+        pass
 
 # Evaluation Settings
 CONFIDENCE_THRESHOLD = 0.90  # Optimal calibrated threshold: if confidence < 0.90 -> abstain

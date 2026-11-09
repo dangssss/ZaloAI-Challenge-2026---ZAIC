@@ -112,6 +112,8 @@ def ask(url: str, model: str, turns: list[dict[str, str]], timeout: float = 120)
     started = time.perf_counter()
     with urllib.request.urlopen(request, timeout=timeout) as response:
         text = json.loads(response.read())["choices"][0]["message"]["content"]
+    from datamate.evaluation.question_log import model_call
+    model_call(model, text)
     return text, time.perf_counter() - started
 
 

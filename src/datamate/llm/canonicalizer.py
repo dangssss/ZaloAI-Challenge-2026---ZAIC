@@ -20,6 +20,8 @@ import threading
 from pathlib import Path
 from typing import Any, Iterable, Optional
 
+from datamate.evaluation.question_log import model_call
+
 logger = logging.getLogger(__name__)
 
 SYSTEM_PROMPT = (
@@ -206,7 +208,10 @@ class MicroCanonicalizer:
         url = os.environ.get("DATAMATE_CANON_URL")
         if url:
             ahead = _REWRITES.get(question)  # prefetch() asked it already, beside many others
-            return ahead if ahead is not None else self._served(url, question, max_new_tokens)
+            if ahead is None:
+                return self._served(url, question, max_new_tokens)
+            model_call("canon", _RAW.get(question))  # the question's log shows the reply it used
+            return ahead
         if not self._load():
             return question
 
@@ -230,7 +235,9 @@ class MicroCanonicalizer:
                     pad_token_id=self._tokenizer.eos_token_id,
                 )
             generated = outputs[0][inputs["input_ids"].shape[1]:]
-            return _first_line(self._tokenizer.decode(generated, skip_special_tokens=True), question)
+            raw = self._tokenizer.decode(generated, skip_special_tokens=True)
+            model_call("canon", raw)
+            return _first_line(raw, question)
         except Exception as error:
             logger.warning("Canonicalization failed: %s", error)
             return question
@@ -254,10 +261,19 @@ class MicroCanonicalizer:
         request = urllib.request.Request(f"{url.rstrip('/')}/chat/completions", data=body,
                                          headers={"Content-Type": "application/json"})
         with urllib.request.urlopen(request, timeout=60) as response:
-            return _first_line(json.loads(response.read())["choices"][0]["message"]["content"], question)
+            raw = json.loads(response.read())["choices"][0]["message"]["content"]
+        _RAW[question] = raw
+        model_call("canon", raw)  # inside a question's recording only (prefetch has none)
+        return _first_line(raw, question)
 
 
 _REWRITES: dict[str, str] = {}
+_RAW: dict[str, str] = {}  # the model's reply as written, for the question logs
+
+
+def prefetched(questions: Iterable[str]) -> list[str]:
+    """The questions among these whose rewrite prefetch() holds."""
+    return [question for question in questions if question in _REWRITES]
 
 
 def prefetch(questions: Iterable[str], workers: Optional[int] = None) -> int:

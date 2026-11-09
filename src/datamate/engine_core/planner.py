@@ -1151,7 +1151,7 @@ class SemanticPlanner:
         if answer_type == "abstain":
             # E0.1 Mechanic / Vehicle Service Queries (dev_012)
             if "danhsachtho" in ws.tables:
-                # 1. Mechanic commission ("thợ X lãnh bao nhiêu tiền huê hồng / hoa hồng")
+                # 1. Mechanic commission (a named mechanic's commission, "hoa hồng")
                 if any(k in q_clean for k in ["hoa_hong", "hue_hong"]):
                     if expected_type == "table":
                         try:
@@ -1201,7 +1201,7 @@ class SemanticPlanner:
                     except Exception:
                         pass
 
-                # 3. Specific service vehicle count ("lượt xe sửa điện", "thay dầu láp cho bao nhiêu lượt xe")
+                # 3. Vehicle count for one named service (how many vehicles got service X)
                 elif any(k in q_clean for k in ["luot_xe", "bao_nhieu_luot_xe", "may_luot_xe"]):
                     for s_act in ["sua_dien", "thay_dau_lap", "thay_nhot", "ve_sinh_noi", "thay_lop", "va_xe", "thay_bugi", "nhong_xich"]:
                         s_norm = s_act.replace('_', ' ')

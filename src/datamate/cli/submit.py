@@ -54,6 +54,9 @@ def main() -> None:
     args.add_argument("--progress-every", type=int, default=25)
     args.add_argument("--workers", type=int, default=WORKERS,
                       help="questions in flight on a vLLM server (vllm_api only; other backends: one at a time)")
+    args.add_argument("--log-dir", type=Path, default=None,
+                      help="per-question records (questions.jsonl: id, answer, elapsed_ms, thinking, code) and the "
+                           "pipeline trace (trace.jsonl) go here, e.g. /result/logs; default: <out>.log.jsonl only")
     args.add_argument("--micro-llm", action="store_true",
                       help="Enable micro-LLM query canonicalizer for P0 fallback on abstain")
     options = args.parse_args()
@@ -71,8 +74,9 @@ def main() -> None:
                                   use_micro_canonicalizer=options.micro_llm)
     run.metric(set_dir=str(options.set_dir), policy=options.policy, questions=len(questions))
     with run.stage("answer"):
-        write_submission(pipeline, questions, options.out, progress_every=options.progress_every, workers=options.workers)
-    print("WROTE", options.out, "and", options.out.with_suffix(".log.jsonl"))
+        write_submission(pipeline, questions, options.out, progress_every=options.progress_every,
+                         workers=options.workers, log_dir=options.log_dir)
+    print("WROTE", options.out, "and", options.log_dir or options.out.with_suffix(".log.jsonl"))
 
 
 if __name__ == "__main__":
