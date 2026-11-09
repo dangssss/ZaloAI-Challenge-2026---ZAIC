@@ -12,12 +12,13 @@ the same numbers and dates, no content word added or dropped, only spellings men
 
 from __future__ import annotations
 
+import json
 import logging
 import os
 import re
 import threading
 from pathlib import Path
-from typing import Optional
+from typing import Any, Iterable, Optional
 
 logger = logging.getLogger(__name__)
 
@@ -54,24 +55,101 @@ def _edits(a: str, b: str) -> int:
     return previous[-1]
 
 
-def faithful(question: str, rewritten: str) -> bool:
-    """The rewrite asks the same: same numbers and dates, every content word matched both ways.
+# Folded particles a rewrite may add or drop: politeness, chat vocatives, "có ... là", "bao" of
+# "bao nhiêu". Never a word that changes the question (không, tăng, giảm, từ, đến, trong).
+PARTICLES = frozenset("""
+    a ah ak nha nhe nhen nhi ha hen oi ne vay the day do roi
+    cho hoi xiu minh em e anh chi ad shop tiem quan
+    co la thi bao duoc giup xem biet voi
+""".split())
+# Number words: "tháng ba" and "tháng bảy" are one letter apart and two months apart.
+NUMBER_WORDS = frozenset("mot hai ba bon tu nam sau bay tam chin muoi lam mươi".split())
 
-    Both sides are normalized first (short forms, marks); a word may differ only by a mended
-    spelling ("tiềng" -> "tiền", "nhiu" -> "nhiêu"), so no product, filter or period is added
-    or dropped by the model.
-    """
-    from demo_lab.router.template_router import FILLER, _slots
-    q_numbers, q_words = _slots(question)
-    r_numbers, r_words = _slots(rewritten)
-    if q_numbers != r_numbers:
+
+def _words(text: str) -> list[str]:
+    """Accent-folded words with chat short forms spelled out ("bnhiu" -> "bao nhieu", "dh" -> "don hang")."""
+    from demo_lab.question.normalizer import TOKEN_MAP, fold  # ORIGINAL_MAP keys are marked: "rứa" and "rua" fold alike
+    out: list[str] = []
+    words = re.findall(r"[^\W_]+|%", text.lower())
+    for i, word in enumerate(words):
+        spelled = TOKEN_MAP.get(fold(word))
+        if word == "th" and i + 1 < len(words) and words[i + 1][:1].isdigit():
+            spelled = "tháng"  # "th 5/26" is "tháng 5/26"
+        out += fold(spelled).split() if spelled else [fold(word)]
+    return out
+
+
+def _same_word(a: str, b: str) -> bool:
+    """One word, its spelling mended: a slip of a letter or two, never a number or a number word."""
+    if a == b or re.sub(r"(.)\1+", r"\1", a) == re.sub(r"(.)\1+", r"\1", b):
+        return True  # "nợợ" -> "nợ", "thángg" -> "tháng"
+    if any(ch.isdigit() for ch in a + b) or a in NUMBER_WORDS or b in NUMBER_WORDS or min(len(a), len(b)) <= 2:
         return False
-    asked, said = q_words - FILLER, r_words - FILLER
+    return _edits(a, b) <= (1 if max(len(a), len(b)) <= 4 else MAX_EDIT)
 
-    def near(word: str, pool: set[str]) -> bool:
-        return word in pool or any(_edits(word, other) <= MAX_EDIT for other in pool)
 
-    return all(near(w, r_words) for w in asked) and all(near(w, q_words) for w in said)
+def faithful(question: str, rewritten: str, protected: Iterable[str] = ()) -> bool:
+    """The rewrite asks the same question: the same letters once marks are folded away.
+
+    Restoring marks keeps every letter ("Thang bay" -> "Tháng bảy"), so the two sides are
+    compared accent-folded, word by word in order: a word may be mended by a letter or two
+    ("thuu" -> "thu", "đơng" -> "đơn"), a short form spelled out ("bnhiu" -> "bao nhiêu"),
+    a particle added or dropped. Anything else -- a word dropped ("tháng trước" -> "trước"),
+    a word invented ("hem kê đơn" -> "hải sản"), a number or a number word changed -- asks
+    another question. A word of the shop's own names (`protected`: folded words of its products,
+    customers, units...) may get its marks back but no letter changed: "Chocopie" -> "Chocoie"
+    or "bn nồi" -> "bao nhiêu nhỉ" loses the name the question asks about.
+    """
+    from difflib import SequenceMatcher
+    asked, said, keep = _words(question), _words(rewritten), frozenset(protected)
+    for op, i1, i2, j1, j2 in SequenceMatcher(None, asked, said, autojunk=False).get_opcodes():
+        if op != "equal" and not _paired(asked[i1:i2], said[j1:j2], keep):
+            return False
+    return True
+
+
+def _paired(left: list[str], right: list[str], keep: frozenset[str] = frozenset()) -> bool:
+    """Words of a differing stretch pair off in order, mended; a particle left unpaired may go
+    ("baoo nhiêuu z" -> "bao nhiêu": "baoo" pairs with "bao", though "bao" alone is a particle)."""
+    i = j = 0
+    while i < len(left) and j < len(right):
+        if _same_word(left[i], right[j]) and (left[i] == right[j] or left[i] not in keep):
+            i, j = i + 1, j + 1
+        elif left[i] in PARTICLES:
+            i += 1
+        elif right[j] in PARTICLES:
+            j += 1
+        else:
+            return False
+    return all(w in PARTICLES for w in left[i:] + right[j:])
+
+
+_MARKED: Optional[frozenset[str]] = None
+
+
+def marked_words() -> frozenset[str]:
+    """Folded words shop questions write with marks (scripts/build_marked_words.py)."""
+    global _MARKED
+    if _MARKED is None:
+        from demo_lab.paths import RESOURCES
+        path = RESOURCES / "marked_words.json"
+        _MARKED = frozenset(json.loads(path.read_text(encoding="utf-8"))) if path.is_file() else frozenset()
+    return _MARKED
+
+
+def doubtful(question: str, normalized: Any, protected: Iterable[str] = ()) -> bool:
+    """The question is worth a rewrite: a word left unread, a slip mended, or marks lost.
+
+    `normalized` is the question's NormalizedQuestion. Marks lost: a word that shop questions
+    write with marks ("tháng", "huỷ") typed bare, not a name of the shop's data. Such a question
+    may hold a phrase the word rules read only when marked ("tháng bảy", "bao nhiêu bữa").
+    """
+    from demo_lab.question.normalizer import fold
+    if normalized.unknown or any(rule in ("typo", "telex", "glued") for *_, rule in normalized.changes):
+        return True
+    keep, marked = set(protected), marked_words()
+    return any(word.isascii() and fold(word) in marked and fold(word) not in keep
+               for word in re.findall(r"[^\W\d_]+", question.lower()))
 
 
 class MicroCanonicalizer:
@@ -125,6 +203,9 @@ class MicroCanonicalizer:
         """Rewrite noisy/colloquial text into canonical question text."""
         if not question or len(question.strip()) < 4:
             return question
+        url = os.environ.get("DATAMATE_CANON_URL")
+        if url:
+            return self._served(url, question, max_new_tokens)
         if not self._load():
             return question
 
@@ -148,19 +229,38 @@ class MicroCanonicalizer:
                     pad_token_id=self._tokenizer.eos_token_id,
                 )
             generated = outputs[0][inputs["input_ids"].shape[1]:]
-            raw_text = self._tokenizer.decode(generated, skip_special_tokens=True).strip()
-
-            # Clean output to single canonical question
-            lines = [line.strip() for line in raw_text.splitlines() if line.strip()]
-            if not lines:
-                return question
-            clean = lines[0].strip("\"'“”`* ")
-            if clean.startswith("Câu hỏi chuẩn:"):
-                clean = clean[len("Câu hỏi chuẩn:"):].strip()
-            return clean if len(clean) >= 5 else question
+            return _first_line(self._tokenizer.decode(generated, skip_special_tokens=True), question)
         except Exception as error:
             logger.warning("Canonicalization failed: %s", error)
             return question
+
+    @staticmethod
+    def _served(url: str, question: str, max_new_tokens: int) -> str:
+        """The rewrite adapter served by vLLM beside the parser's (vllm_wsl.sh: "canon" on Qwen3-4B)."""
+        import urllib.request
+        body = json.dumps({"model": os.environ.get("DATAMATE_CANON_MODEL", "canon"),
+                           "messages": [{"role": "system", "content": SYSTEM_PROMPT},
+                                        {"role": "user", "content": question}],
+                           "temperature": 0, "max_tokens": max_new_tokens}).encode("utf-8")
+        request = urllib.request.Request(f"{url.rstrip('/')}/chat/completions", data=body,
+                                         headers={"Content-Type": "application/json"})
+        try:
+            with urllib.request.urlopen(request, timeout=60) as response:
+                return _first_line(json.loads(response.read())["choices"][0]["message"]["content"], question)
+        except Exception as error:  # noqa: BLE001  no server: the question stands as asked
+            logger.warning("Canonicalization failed: %s", error)
+            return question
+
+
+def _first_line(raw_text: str, question: str) -> str:
+    """The one rewritten question in a model reply, or the question when the reply holds none."""
+    lines = [line.strip() for line in (raw_text or "").splitlines() if line.strip()]
+    if not lines:
+        return question
+    clean = lines[0].strip("\"'“”`* ")
+    if clean.startswith("Câu hỏi chuẩn:"):
+        clean = clean[len("Câu hỏi chuẩn:"):].strip()
+    return clean if len(clean) >= 5 else question
 
 
 _GLOBAL_CANONICALIZER: Optional[MicroCanonicalizer] = None

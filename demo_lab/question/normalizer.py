@@ -36,7 +36,7 @@ TOKEN_MAP: dict[str, str] = {
     "bn": "bao nhiêu", "bnhiu": "bao nhiêu", "bnhieu": "bao nhiêu", "bnhui": "bao nhiêu",
     "bna": "bao nhiêu", "nhiu": "nhiêu",
     # common words
-    "dthu": "doanh thu", "dc": "được", "ko": "không", "k": "không", "hok": "không",
+    "dthu": "doanh thu", "dc": "được", "ko": "không", "k": "không", "hok": "không", "hem": "không", "thia": "thế",
     "z": "vậy", "zay": "vậy", "zi": "vậy", "dza": "vậy", "dzay": "vậy", "j": "gì",
     "zo": "vô", "zia": "về", "za": "ra", "mik": "mình", "mk": "mình", "mjk": "mình",
     "hnay": "hôm nay", "hqua": "hôm qua", "ni": "này", "trc": "trước", "vs": "với",

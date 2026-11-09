@@ -29,8 +29,11 @@ case "${1:-serve}" in
     ADAPTER="${2:-$REPO/demo_lab/checkpoints/finetune-20261102T021257Z}"
     # The column-role adapter (llm/column_roles.py), served beside the parser's as "columns" when present.
     COLUMN_ADAPTER="${3:-${COLUMN_ADAPTER:-$REPO/demo_lab/checkpoints/columns-latest}}"
+    # The question-rewrite adapter (llm/canonicalizer.py, DATAMATE_CANON_URL), as "canon" when present.
+    CANON_ADAPTER="${CANON_ADAPTER:-$REPO/demo_lab/checkpoints/canon-latest}"
     LORAS=("datamate=$ADAPTER")
     [ -d "$COLUMN_ADAPTER" ] && LORAS+=("columns=$COLUMN_ADAPTER")
+    [ -d "$CANON_ADAPTER" ] && LORAS+=("canon=$CANON_ADAPTER")
     WIN_HOME="$(wslpath "$(cmd.exe /c 'echo %USERPROFILE%' 2>/dev/null | tr -d '\r')")"
     # Weights read from the Windows drive (9P) can stall for many minutes; a copy in WSL loads in ~1 min.
     LOCAL_CACHE="$HOME/hf-cache"
@@ -43,7 +46,7 @@ case "${1:-serve}" in
     export VLLM_USE_FLASHINFER_SAMPLER=0
     exec "$ENV/bin/vllm" serve Qwen/Qwen3-4B-Instruct-2507 --host 0.0.0.0 --port 8000 --dtype bfloat16 \
       --max-model-len 8512 --gpu-memory-utilization 0.85 \
-      --enable-lora --max-lora-rank 16 --max-loras 2 --lora-modules "${LORAS[@]}"
+      --enable-lora --max-lora-rank 16 --max-loras 3 --lora-modules "${LORAS[@]}"
     ;;
   *)
     echo "usage: vllm_wsl.sh setup | serve [adapter dir]" >&2

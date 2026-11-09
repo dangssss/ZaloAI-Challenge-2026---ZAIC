@@ -15,6 +15,7 @@ answer (line numbers only; the planner's values are never touched). Each branch 
 from __future__ import annotations
 
 import inspect
+import os
 import re
 import sys
 from typing import Any, Optional
@@ -152,9 +153,11 @@ class LabPlanner:
         self.sets, self.clears = answer_lines()
 
     def plan_and_execute(self, question: str, as_of_date: str, ws: Any) -> PlannerResult:
+        asked, read = question, None
         if self.normalize_questions:
             from demo_lab.question.normalizer import normalize_question, shop_vocabulary
-            question = normalize_question(question, protected=shop_vocabulary(ws)).text
+            read = normalize_question(question, protected=shop_vocabulary(ws))
+            question = read.text
         answer_type, value, confidence, reason = self._answer(question, as_of_date, ws)
         if answer_type in (None, "abstain") and getattr(self, "use_template_router", True):
             try:
@@ -168,20 +171,9 @@ class LabPlanner:
                         answer_type, value, confidence, reason = a2, v2, c2, f"{r2} [template_routed]"
             except Exception:
                 pass
-        if answer_type in (None, "abstain") and getattr(self, "use_micro_canonicalizer", False):
-            try:
-                from demo_lab.llm.canonicalizer import faithful, get_canonicalizer
-                canonicalizer = get_canonicalizer()
-                rewritten = canonicalizer.canonicalize(question)
-                # a rewrite that adds, drops or changes a number, date or content word asks
-                # another question: P0 would answer that one with full confidence
-                if rewritten and rewritten.lower().strip() != question.lower().strip() \
-                        and faithful(question, rewritten):
-                    a2, v2, c2, r2 = self._answer(rewritten, as_of_date, ws)
-                    if a2 not in (None, "abstain"):
-                        answer_type, value, confidence, reason = a2, v2, c2, f"{r2} [canonicalized]"
-            except Exception:
-                pass
+        if getattr(self, "use_micro_canonicalizer", False):
+            question, (answer_type, value, confidence, reason) = self._mended(
+                asked, read, question, (answer_type, value, confidence, reason), as_of_date, ws)
         why = contradiction(question, answer_type, reason)
         if not why and answer_type == "string" and self._wrong_kind(question, value, ws):
             why = "wrong_kind"
@@ -195,6 +187,43 @@ class LabPlanner:
         if why:  # the branch answered another question than the one asked (p0/intent.py)
             return "abstain", None, 0.0, f"intent {why}: {reason}"
         return answer_type, value, confidence, reason
+
+    def _mended(self, asked: str, read: Any, question: str, result: PlannerResult,
+                as_of_date: str, ws: Any) -> tuple[str, PlannerResult]:
+        """Read the question again as the micro-LLM rewrites it, when it is worth a rewrite.
+
+        Asked when P0 abstained or the question is doubtful (a slip, an unread word, marks lost:
+        "Thang bay co may dh huy" holds a month the word rules read only marked). The rewrite
+        counts only when faithful: the same letters once marks are folded away. Then
+        - P0 abstained: the rewrite's answer stands;
+        - both read the same answer: it stands;
+        - they differ: the plain reading missed what the mended one read ("prefer", the
+          default), or neither is trusted and P0 abstains ("defer", DATAMATE_CANON_MODE).
+        """
+        answer_type = result[0]
+        try:
+            from demo_lab.llm.canonicalizer import doubtful, faithful, get_canonicalizer
+            from demo_lab.question.normalizer import normalize_question, shop_vocabulary
+            protected = shop_vocabulary(ws)
+            unread = answer_type in (None, "abstain")
+            if not unread and (read is None or not doubtful(asked, read, protected)):
+                return question, result
+            rewritten = get_canonicalizer().canonicalize(asked)
+            if not rewritten or rewritten.strip() == asked.strip() or not faithful(asked, rewritten, protected):
+                return question, result
+            mended = normalize_question(rewritten, protected=protected).text if self.normalize_questions else rewritten
+            if mended == question:
+                return question, result
+            again = self._answer(mended, as_of_date, ws)
+            if again[0] in (None, "abstain"):
+                return question, result
+            if unread or (again[0], again[1]) == (result[0], result[1]):
+                return mended, (*again[:3], f"{again[3]} [canonicalized]")
+            if os.environ.get("DATAMATE_CANON_MODE", "prefer") == "defer":
+                return question, ("abstain", None, 0.0, f"canonicalized reading differs: {again[3]}")
+            return mended, (*again[:3], f"{again[3]} [canonicalized over {result[3]}]")
+        except Exception:
+            return question, result
 
     def _names_one(self, question: str, ws: Any) -> bool:
         """The question names one product, customer, staff member or supplier of the shop, word for word.

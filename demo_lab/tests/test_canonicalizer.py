@@ -56,6 +56,29 @@ class TestCanonicalizer(unittest.TestCase):
         self.assertFalse(faithful("doanh thu tháng 5", "Doanh thu tháng 6 là bao nhiêu?"))
         self.assertFalse(faithful("doanh thu tháng 5", "Doanh thu nhóm cà phê tháng 5 là bao nhiêu?"))
 
+    def test_restored_marks_keep_every_letter(self):
+        from demo_lab.llm.canonicalizer import faithful
+        self.assertTrue(faithful("Thang bay co may dh huy?", "Tháng bảy có mấy đh huỷ?"))
+        self.assertTrue(faithful("cho hỏi thang muoi hai co may dh huy vay?", "Tháng mười hai có mấy đh huỷ vậy?"))
+        self.assertTrue(faithful("30 ngày gần nhất có tổng cộng nhiu đơng?", "30 ngày gần nhất có tổng cộng bao nhiêu đơn?"))
+        self.assertTrue(faithful("khach cao thuu hanh ghi no them", "khach cao thu hanh ghi no them"))
+        # an invented word, a dropped word, a month word changed, a negation dropped
+        self.assertFalse(faithful("nha thuoc ban hang hem ke don", "nhà thuốc bán hàng hải sản"))
+        self.assertFalse(faithful("doanh thu thang truoc", "doanh thu trước"))
+        self.assertFalse(faithful("thang ba co may don huy", "tháng bảy có mấy đơn huỷ"))
+        self.assertFalse(faithful("doanh thu khong ke don", "doanh thu kê đơn"))
+
+    def test_shop_names_keep_their_letters(self):
+        from demo_lab.llm.canonicalizer import faithful
+        names = {"banh", "chocopie", "cai", "vo", "thao", "khanh", "noi"}
+        self.assertTrue(faithful("Doanh thu cua Banh Chocopie 12 cai", "Doanh thu của Bánh Chocopie 12 cái", names))
+        self.assertTrue(faithful("doanh thuu Banh Chocopie", "doanh thu Bánh Chocopie", names))
+        # a name's letters changed, a unit read as a particle
+        self.assertFalse(faithful("Doanh thu cua Banh Chocopie 12 cai", "Doanh thu của Bánh Chocoie 12 cái", names))
+        self.assertFalse(faithful("Vo Thao Khanh ghi no them", "Vò Thấu Khăng ghi nợ thêm", names))
+        self.assertFalse(faithful("tat ca ban duoc bn noi z?", "tất cả bán được bao nhiêu nhỉ?", names))
+        self.assertTrue(faithful("Doanh thu cua Banh Chocopie", "Doanh thu của Bánh Chocoie"))  # no names given
+
 
 if __name__ == "__main__":
     unittest.main()
