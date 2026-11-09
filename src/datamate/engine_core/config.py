@@ -2,7 +2,7 @@ import os
 from pathlib import Path
 
 # Base Paths
-PROJECT_ROOT = Path(__file__).resolve().parents[2]
+PROJECT_ROOT = Path(__file__).resolve().parents[3]
 DATA_TRAIN_DIR = PROJECT_ROOT / "train"
 DATA_TEST_DIR = PROJECT_ROOT / "public_test"
 RESULT_DIR = PROJECT_ROOT / "result"

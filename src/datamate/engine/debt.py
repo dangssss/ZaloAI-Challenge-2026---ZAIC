@@ -17,7 +17,7 @@ from typing import Any, Optional
 
 import pandas as pd
 
-from demo_lab.engine.plan_context import Period, PlanError, SalesContext
+from datamate.engine.plan_context import Period, PlanError, SalesContext
 
 DEBT_MEASURES = {"debt_outstanding", "debtor_count", "debt_added", "debt_repaid", "debt_age_amount"}
 CREDIT_CODES = ("debt", "ghi no", "no", "cong no")
@@ -28,7 +28,7 @@ HALF_DONG = 0.5
 
 
 def _folded(series: pd.Series) -> pd.Series:
-    from demo_lab.engine.plan_context import product_key
+    from datamate.engine.plan_context import product_key
     return series.fillna("").astype(str).map(product_key)
 
 

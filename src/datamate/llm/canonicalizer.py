@@ -68,7 +68,7 @@ NUMBER_WORDS = frozenset("mot hai ba bon tu nam sau bay tam chin muoi lam mươi
 
 def _words(text: str) -> list[str]:
     """Accent-folded words with chat short forms spelled out ("bnhiu" -> "bao nhieu", "dh" -> "don hang")."""
-    from demo_lab.question.normalizer import TOKEN_MAP, fold  # ORIGINAL_MAP keys are marked: "rứa" and "rua" fold alike
+    from datamate.question.normalizer import TOKEN_MAP, fold  # ORIGINAL_MAP keys are marked: "rứa" and "rua" fold alike
     out: list[str] = []
     words = re.findall(r"[^\W_]+|%", text.lower())
     for i, word in enumerate(words):
@@ -131,7 +131,7 @@ def marked_words() -> frozenset[str]:
     """Folded words shop questions write with marks (scripts/build_marked_words.py)."""
     global _MARKED
     if _MARKED is None:
-        from demo_lab.paths import RESOURCES
+        from datamate.paths import RESOURCES
         path = RESOURCES / "marked_words.json"
         _MARKED = frozenset(json.loads(path.read_text(encoding="utf-8"))) if path.is_file() else frozenset()
     return _MARKED
@@ -144,7 +144,7 @@ def doubtful(question: str, normalized: Any, protected: Iterable[str] = ()) -> b
     write with marks ("tháng", "huỷ") typed bare, not a name of the shop's data. Such a question
     may hold a phrase the word rules read only when marked ("tháng bảy", "bao nhiêu bữa").
     """
-    from demo_lab.question.normalizer import fold
+    from datamate.question.normalizer import fold
     if normalized.unknown or any(rule in ("typo", "telex", "glued") for *_, rule in normalized.changes):
         return True
     keep, marked = set(protected), marked_words()
@@ -274,7 +274,7 @@ def prefetch(questions: Iterable[str], workers: Optional[int] = None) -> int:
     if not url:
         return 0
     from concurrent.futures import ThreadPoolExecutor
-    from demo_lab.question.normalizer import normalize_question
+    from datamate.question.normalizer import normalize_question
 
     todo = []
     for question in dict.fromkeys(questions):

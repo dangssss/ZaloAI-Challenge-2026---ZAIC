@@ -35,14 +35,14 @@ for _path in (ROOT / "src", ROOT / "training_code"):
 
 import pandas as pd  # noqa: E402
 
-from app.ingestion import strip_accents  # noqa: E402
-from demo_lab.ingest.attributes import NAMED, _labels, _looks_like  # noqa: E402
-from demo_lab.ingest.shop_readme import load_shop_readme  # noqa: E402
-from demo_lab.ingest.workspace import load_lab_workspace  # noqa: E402
-from demo_lab.llm.column_roles import (COLUMN_LORA, VALUES_SHOWN, ask, messages, read_role, reply,  # noqa: E402
+from datamate.engine_core.ingestion import strip_accents  # noqa: E402
+from datamate.ingest.attributes import NAMED, _labels, _looks_like  # noqa: E402
+from datamate.ingest.shop_readme import load_shop_readme  # noqa: E402
+from datamate.ingest.workspace import load_lab_workspace  # noqa: E402
+from datamate.llm.column_roles import (COLUMN_LORA, VALUES_SHOWN, ask, messages, read_role, reply,  # noqa: E402
                                        teacher_role)
-from demo_lab.paths import RUNS_DIR, TRAIN_DIR  # noqa: E402
-from demo_lab.runlog import current, logged_run  # noqa: E402
+from datamate.paths import RUNS_DIR, TRAIN_DIR  # noqa: E402
+from datamate.runlog import current, logged_run  # noqa: E402
 
 OUT_DIR = RUNS_DIR / "column_roles"
 SPLITS = {"train": "train_businesses", "validation": "val_businesses", "internal_test": "internal_test_businesses"}

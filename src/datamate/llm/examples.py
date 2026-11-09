@@ -18,8 +18,8 @@ from collections import Counter
 from pathlib import Path
 from typing import Any, Iterable, Optional
 
-from demo_lab.paths import RESOURCES
-from demo_lab.question.normalizer import fold_tokens
+from datamate.paths import RESOURCES
+from datamate.question.normalizer import fold_tokens
 
 EXAMPLES_PATH = RESOURCES / "spec_examples.jsonl"
 SHOWN = 4

@@ -5,9 +5,9 @@ from types import SimpleNamespace
 
 import pandas as pd
 
-from app.temporal import TemporalEngine
-from demo_lab.ingest.canonical_views import CanonicalViews
-from demo_lab.engine.plan_executor import execute_plan
+from datamate.engine_core.temporal import TemporalEngine
+from datamate.ingest.canonical_views import CanonicalViews
+from datamate.engine.plan_executor import execute_plan
 
 AS_OF = "2026-03-31"
 
@@ -265,7 +265,7 @@ class PriceAndStockTests(unittest.TestCase):
 
 class QuantityRepairTests(unittest.TestCase):
     def test_a_misread_quantity_comes_from_amount_and_price(self):
-        from demo_lab.engine.plan_context import build_sales_context
+        from datamate.engine.plan_context import build_sales_context
         row = {**_line("O1", "2026-03-02", "Cát", 600000, qty=2), "_qty": 2_000_000, "_base_qty": 2_000_000,
                "_price": 300000}
         ws, _ = _shop([row, _line("O2", "2026-03-02", "Đá", 380000)])
@@ -274,7 +274,7 @@ class QuantityRepairTests(unittest.TestCase):
         self.assertEqual(lines.loc["Đá", "qty"], 1)
 
     def test_a_shuffled_base_column_falls_back_to_the_sold_quantity(self):
-        from demo_lab.engine.plan_context import build_sales_context
+        from datamate.engine.plan_context import build_sales_context
         qty, shuffled = [1, 2, 3, 4], [4, 3, 1, 2]
         rows = [{**_line(f"O{i}", "2026-03-02", "Thuốc", 1000 * q, qty=q), "_base_qty": b}
                 for i, (q, b) in enumerate(zip(qty, shuffled))]

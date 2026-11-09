@@ -25,9 +25,9 @@ for _path in (ROOT / "src", ROOT / "training_code"):
     if str(_path) not in sys.path:
         sys.path.insert(0, str(_path))
 
-from demo_lab.evaluation.runs import SPLITS, LabConfig, evaluate_planner, load_split, split_by_shop, write_json  # noqa: E402
-from demo_lab.guard.router import MIN_SUPPORT, TRUST_PATH, TrustTable  # noqa: E402
-from demo_lab.runlog import current, logged_run  # noqa: E402
+from datamate.evaluation.runs import SPLITS, LabConfig, evaluate_planner, load_split, split_by_shop, write_json  # noqa: E402
+from datamate.guard.router import MIN_SUPPORT, TRUST_PATH, TrustTable  # noqa: E402
+from datamate.runlog import current, logged_run  # noqa: E402
 
 OUT_DIR = ROOT / ".cache/datamate_lab/p0"
 

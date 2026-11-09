@@ -21,10 +21,10 @@ for _path in (ROOT / "src", ROOT / "training_code"):
     if str(_path) not in sys.path:
         sys.path.insert(0, str(_path))
 
-from demo_lab.guard.arbiter import ARBITER_PATH, MIN_DISAGREEMENTS, Arbiter  # noqa: E402
-from demo_lab.guard.llm_trust import LLM_GATE, LLM_TRUST_PATH, LLMTrust  # noqa: E402
-from demo_lab.paths import RUNS_DIR  # noqa: E402
-from demo_lab.runlog import logged_run  # noqa: E402
+from datamate.guard.arbiter import ARBITER_PATH, MIN_DISAGREEMENTS, Arbiter  # noqa: E402
+from datamate.guard.llm_trust import LLM_GATE, LLM_TRUST_PATH, LLMTrust  # noqa: E402
+from datamate.paths import RUNS_DIR  # noqa: E402
+from datamate.runlog import logged_run  # noqa: E402
 
 
 @logged_run("learn_arbiter")

@@ -1,6 +1,6 @@
 from typing import Any, Dict, Optional
-from app.output import OutputFormatter
-from app.config import CONFIDENCE_THRESHOLD, ENABLE_ABSTAIN
+from datamate.engine_core.output import OutputFormatter
+from datamate.engine_core.config import CONFIDENCE_THRESHOLD, ENABLE_ABSTAIN
 
 # Calibrated Risk Thresholds per Answer Type
 # Under PA = (+1)*p + (-1)*(1-p), Expected Value EV = 2p - 1.

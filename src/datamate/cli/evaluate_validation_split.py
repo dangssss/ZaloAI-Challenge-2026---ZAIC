@@ -7,10 +7,10 @@ ROOT = Path(__file__).resolve().parents[3]
 if str(ROOT / "src") not in sys.path:
     sys.path.insert(0, str(ROOT / "src"))
 
-from demo_lab.pipeline import build_pipeline
-from demo_lab.evaluation.runs import LabConfig, prepare_run, split_by_shop, load_split
-from demo_lab.evaluation.scoring import score_answer
-from demo_lab.paths import RUNS_DIR
+from datamate.pipeline import build_pipeline
+from datamate.evaluation.runs import LabConfig, prepare_run, split_by_shop, load_split
+from datamate.evaluation.scoring import score_answer
+from datamate.paths import RUNS_DIR
 
 import shutil
 if (RUNS_DIR / "eval_val").exists():

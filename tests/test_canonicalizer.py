@@ -5,8 +5,8 @@ from __future__ import annotations
 import unittest
 from unittest.mock import MagicMock, patch
 
-from demo_lab.llm.canonicalizer import MicroCanonicalizer, get_canonicalizer
-from demo_lab.p0.planner import LabPlanner
+from datamate.llm.canonicalizer import MicroCanonicalizer, get_canonicalizer
+from datamate.solvers.planner import LabPlanner
 
 
 class TestCanonicalizer(unittest.TestCase):
@@ -47,7 +47,7 @@ class TestCanonicalizer(unittest.TestCase):
         self.assertFalse(planner_off.use_micro_canonicalizer)
 
     def test_a_rewrite_may_only_mend_spellings(self):
-        from demo_lab.llm.canonicalizer import faithful
+        from datamate.llm.canonicalizer import faithful
         self.assertTrue(faithful("ban duoc bao nhieu tiềng thang 3", "Bán được bao nhiêu tiền tháng 3?"))
         self.assertTrue(faithful("thang nay tong gia tri cac phieu nhap hang la baoo nhiu",
                                  "Tháng này tổng giá trị các phiếu nhập hàng là bao nhiêu?"))
@@ -57,7 +57,7 @@ class TestCanonicalizer(unittest.TestCase):
         self.assertFalse(faithful("doanh thu tháng 5", "Doanh thu nhóm cà phê tháng 5 là bao nhiêu?"))
 
     def test_restored_marks_keep_every_letter(self):
-        from demo_lab.llm.canonicalizer import faithful
+        from datamate.llm.canonicalizer import faithful
         self.assertTrue(faithful("Thang bay co may dh huy?", "Tháng bảy có mấy đh huỷ?"))
         self.assertTrue(faithful("cho hỏi thang muoi hai co may dh huy vay?", "Tháng mười hai có mấy đh huỷ vậy?"))
         self.assertTrue(faithful("30 ngày gần nhất có tổng cộng nhiu đơng?", "30 ngày gần nhất có tổng cộng bao nhiêu đơn?"))
@@ -69,7 +69,7 @@ class TestCanonicalizer(unittest.TestCase):
         self.assertFalse(faithful("doanh thu khong ke don", "doanh thu kê đơn"))
 
     def test_shop_names_keep_their_letters(self):
-        from demo_lab.llm.canonicalizer import faithful
+        from datamate.llm.canonicalizer import faithful
         names = {"banh", "chocopie", "cai", "vo", "thao", "khanh", "noi"}
         self.assertTrue(faithful("Doanh thu cua Banh Chocopie 12 cai", "Doanh thu của Bánh Chocopie 12 cái", names))
         self.assertTrue(faithful("doanh thuu Banh Chocopie", "doanh thu Bánh Chocopie", names))
@@ -82,7 +82,7 @@ class TestCanonicalizer(unittest.TestCase):
     def test_prefetch_asks_doubtful_questions_once(self):
         import os
         from unittest import mock
-        from demo_lab.llm import canonicalizer as cz
+        from datamate.llm import canonicalizer as cz
         asked = []
 
         def served(url, question, max_new_tokens):

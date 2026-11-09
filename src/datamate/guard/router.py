@@ -25,8 +25,8 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Iterable, Optional
 
-from demo_lab.paths import RESOURCES
-from demo_lab.question.normalizer import fold
+from datamate.paths import RESOURCES
+from datamate.question.normalizer import fold
 
 TRUST_PATH = RESOURCES / "p0_trust.json"
 # Precision for P0 to answer without asking the LLM. Chosen on train, one shop held out

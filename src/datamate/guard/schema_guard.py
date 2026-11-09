@@ -15,8 +15,8 @@ import re
 from dataclasses import dataclass
 from typing import Optional
 
-from demo_lab.question.normalizer import fold
-from demo_lab.ingest.shop_profile import ShopProfile
+from datamate.question.normalizer import fold
+from datamate.ingest.shop_profile import ShopProfile
 
 
 @dataclass(frozen=True)

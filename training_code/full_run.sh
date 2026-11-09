@@ -4,7 +4,7 @@
 #   bash training_code/full_run.sh <log dir>
 #
 # Windows + WSL: the app runs in .venv, LoRA training in .cache/venv-train, the vLLM server in
-# WSL (src/demo_lab/scripts/vllm_wsl.sh). Steps:
+# WSL (src/datamate/cli/vllm_wsl.sh). Steps:
 #   1 ingest every shop                 2 vLLM server (current adapter)   3 internal_test, as committed
 #   4 P0 on train + P0 trust table      5 train llm_first, base model     6 LLM trust, arbiter, examples
 #   7 RFT data (base model, HF)         8 LoRA training                   9 vLLM server (new adapter)
@@ -34,7 +34,7 @@ step() {  # step <name> <command...>: runs it, logs output and seconds
 }
 
 serve() {  # serve [adapter dir]: start vLLM in WSL and wait until it answers
-  wsl.exe -d Ubuntu --cd "${WSL_REPO:-/mnt/b/THIZALO_ZAIC}" -- bash src/demo_lab/scripts/vllm_wsl.sh serve "${1:-}" \
+  wsl.exe -d Ubuntu --cd "${WSL_REPO:-/mnt/b/THIZALO_ZAIC}" -- bash src/datamate/cli/vllm_wsl.sh serve "${1:-}" \
     > "$LOG/vllm_serve.log" 2>&1 &
   for _ in $(seq 1 120); do
     curl -s -m 3 "$URL/models" | grep -q datamate && return 0
@@ -46,23 +46,23 @@ serve() {  # serve [adapter dir]: start vLLM in WSL and wait until it answers
 stop() { wsl.exe -d Ubuntu -- bash -c "pkill -9 -f '[E]ngineCore'; pkill -f '[v]llm serve'; true"; wsl.exe --shutdown; sleep 5; }
 held_out() {  # held_out <split> [extra args]
   local split="$1"; shift
-  $PY src/demo_lab/scripts/run_pipeline.py --split "$split" --policy router --backend vllm_api --vllm-url "$URL" --workers 8 "$@"
+  $PY src/datamate/cli/run_pipeline.py --split "$split" --policy router --backend vllm_api --vllm-url "$URL" --workers 8 "$@"
 }
 newest() { ls -td .cache/datamate_lab/$1 2>/dev/null | head -1; }
 
 step 01_ingest $PY -c "
-from demo_lab.paths import TRAIN_DIR
-from demo_lab.ingest.workspace import load_lab_workspace
-from demo_lab.engine.plan_context import build_sales_context
+from datamate.paths import TRAIN_DIR
+from datamate.ingest.workspace import load_lab_workspace
+from datamate.engine.plan_context import build_sales_context
 shops = sorted(p.name for p in (TRAIN_DIR / 'data').iterdir() if p.is_dir())
 for shop in shops:
     build_sales_context(load_lab_workspace(shop, TRAIN_DIR / 'data'))
 print(len(shops), 'shops')"
 step 02_vllm_current serve || { echo "vLLM did not start: $LOG/vllm_serve.log"; exit 1; }
 step 03_internal_test_committed held_out internal_test
-cp src/demo_lab/resources/p0_trust.json "$LOG/p0_trust_kept.json"
+cp src/datamate/resources/p0_trust.json "$LOG/p0_trust_kept.json"
 step 04_p0_train_trust $PY training_code/data_generation/p0_records.py --split train
-cp src/demo_lab/resources/p0_trust.json "$LOG/p0_trust_relearned.json"
+cp src/datamate/resources/p0_trust.json "$LOG/p0_trust_relearned.json"
 step 05_train_llm_first held_out train --policy llm_first --no-lora
 RUN=$(newest "pipeline-train-llm_first-*")
 step 06_relearn_tables bash -c "$PY training_code/data_generation/learn_arbiter.py --run $RUN && $PY training_code/data_generation/spec_examples.py --run $RUN"
@@ -75,7 +75,7 @@ ADAPTER=models/$(basename "$(dirname "$DATA")")
 echo "$ADAPTER" > "$LOG/adapter.txt"
 step 09_vllm_new_adapter serve "${WSL_REPO:-/mnt/b/THIZALO_ZAIC}/$ADAPTER" || { echo "vLLM did not start"; exit 1; }
 step 10_internal_test_relearned held_out internal_test --lora-path "$ADAPTER"
-cp "$LOG/p0_trust_kept.json" src/demo_lab/resources/p0_trust.json
+cp "$LOG/p0_trust_kept.json" src/datamate/resources/p0_trust.json
 step 11_internal_test_kept_p0_table held_out internal_test --lora-path "$ADAPTER"
 step 12_validation held_out validation --lora-path "$ADAPTER"
 stop

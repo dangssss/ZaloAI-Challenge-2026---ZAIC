@@ -15,7 +15,7 @@ from dataclasses import dataclass
 from functools import lru_cache
 from pathlib import Path
 
-from demo_lab.question.normalizer import fold_tokens
+from datamate.question.normalizer import fold_tokens
 
 # Very common words carry no signal for choosing a rule.
 STOP_WORDS = {"la", "cua", "va", "cac", "mot", "khong", "co", "cho", "theo", "trong", "thi", "duoc", "nhu", "voi",

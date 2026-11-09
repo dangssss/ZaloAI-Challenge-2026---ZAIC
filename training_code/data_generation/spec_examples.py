@@ -18,9 +18,9 @@ for _path in (ROOT / "src", ROOT / "training_code"):
     if str(_path) not in sys.path:
         sys.path.insert(0, str(_path))
 
-from demo_lab.llm.examples import EXAMPLES_PATH, ExampleStore, verified_examples  # noqa: E402
-from demo_lab.paths import RUNS_DIR  # noqa: E402
-from demo_lab.runlog import logged_run  # noqa: E402
+from datamate.llm.examples import EXAMPLES_PATH, ExampleStore, verified_examples  # noqa: E402
+from datamate.paths import RUNS_DIR  # noqa: E402
+from datamate.runlog import logged_run  # noqa: E402
 
 
 @logged_run("spec_examples")

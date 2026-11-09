@@ -1,7 +1,7 @@
 """Unit tests for Rulebook §4 debt solver."""
 
 import unittest
-from demo_lab.p0.debt_solver import _asked_month, _extract_age_condition, _q
+from datamate.solvers.debt_solver import _asked_month, _extract_age_condition, _q
 import operator
 
 

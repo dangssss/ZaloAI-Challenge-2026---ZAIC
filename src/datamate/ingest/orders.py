@@ -1,6 +1,6 @@
-"""Order id, order status and line amount where app.ingestion picked the wrong column.
+"""Order id, order status and line amount where engine_core.ingestion picked the wrong column.
 
-app.ingestion takes the first column whose name contains a keyword: the first one
+engine_core.ingestion takes the first column whose name contains a keyword: the first one
 with "tien" or "tong" becomes the line amount, so an order-total column placed before
 "Thành tiền" doubles revenue; an order id called "Bill" or a status called "Tiến độ"
 is not recognised at all; a book with no status column, whose notes say which orders
@@ -30,8 +30,8 @@ from typing import Any, Optional
 
 import pandas as pd
 
-from app.ingestion import canonical_status, parse_numeric, strip_accents
-from demo_lab.question.normalizer import fold
+from datamate.engine_core.ingestion import canonical_status, parse_numeric, strip_accents
+from datamate.question.normalizer import fold
 
 FEE_ITEMS = re.compile(r"^(?:voucher|ma giam gia|giam gia(?: don| hoa don)?|chiet khau(?: don)?|khuyen mai|"
                        r"phi ship|phi giao(?: hang)?|phi van chuyen|ship|dung \d+ diem|tru \d+ diem|doi \d+ diem)$")

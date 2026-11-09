@@ -4,8 +4,8 @@ import unittest
 
 import pandas as pd
 
-from demo_lab.ingest.orders import repair
-from demo_lab.ingest.shop_readme import parse_shop_readme
+from datamate.ingest.orders import repair
+from datamate.ingest.shop_readme import parse_shop_readme
 
 README = """# x
 

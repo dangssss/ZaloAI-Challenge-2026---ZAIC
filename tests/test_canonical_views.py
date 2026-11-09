@@ -5,8 +5,8 @@ from types import SimpleNamespace
 
 import pandas as pd
 
-from demo_lab.ingest.canonical_views import build_canonical_views, role_for
-from demo_lab.ingest.shop_readme import parse_shop_readme
+from datamate.ingest.canonical_views import build_canonical_views, role_for
+from datamate.ingest.shop_readme import parse_shop_readme
 
 
 README = """# Dữ liệu demo

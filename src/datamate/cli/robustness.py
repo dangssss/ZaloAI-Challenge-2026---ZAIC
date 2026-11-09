@@ -22,8 +22,8 @@ customer group, product group and staff. A perturbation passes when every figure
 unchanged. Columns are found through the README descriptions, so no shop is special.
 Only train shops are read; copies go under .cache/ and are never committed.
 
-    python src/demo_lab/scripts/robustness.py                       # train-split shops, every perturbation
-    python src/demo_lab/scripts/robustness.py --shops biz_105 biz_118 --perturb renamed first_row
+    python src/datamate/cli/robustness.py                       # train-split shops, every perturbation
+    python src/datamate/cli/robustness.py --shops biz_105 biz_118 --perturb renamed first_row
 """
 
 from __future__ import annotations
@@ -43,14 +43,14 @@ if str(ROOT / "src") not in sys.path:
 
 import pandas as pd  # noqa: E402
 
-from app.ingestion import parse_numeric  # noqa: E402
+from datamate.engine_core.ingestion import parse_numeric  # noqa: E402
 
-from demo_lab.engine.plan_context import build_sales_context  # noqa: E402
-from demo_lab.ingest.shop_readme import load_shop_readme  # noqa: E402
-from demo_lab.ingest.workspace import load_lab_workspace  # noqa: E402
-from demo_lab.paths import RUNS_DIR, TRAIN_DIR  # noqa: E402
-from demo_lab.question.normalizer import fold  # noqa: E402
-from demo_lab.runlog import current, logged_run  # noqa: E402
+from datamate.engine.plan_context import build_sales_context  # noqa: E402
+from datamate.ingest.shop_readme import load_shop_readme  # noqa: E402
+from datamate.ingest.workspace import load_lab_workspace  # noqa: E402
+from datamate.paths import RUNS_DIR, TRAIN_DIR  # noqa: E402
+from datamate.question.normalizer import fold  # noqa: E402
+from datamate.runlog import current, logged_run  # noqa: E402
 
 PERTURBATIONS = ("renamed", "undescribed", "reworded", "duplicated", "first_row", "dates", "money",
                  "amount_first", "ids_renamed", "status_notes", "fee_rows")

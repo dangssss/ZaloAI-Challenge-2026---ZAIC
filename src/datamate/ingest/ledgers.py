@@ -26,8 +26,8 @@ from typing import Any, Optional
 
 import pandas as pd
 
-from app.ingestion import parse_numeric
-from demo_lab.question.normalizer import fold
+from datamate.engine_core.ingestion import parse_numeric
+from datamate.question.normalizer import fold
 
 INSTALMENT_COLUMNS = {"tra_truoc", "so_ky"}
 DEBT_BOOK_COLUMNS = {"da_tra", "ngay_tra"}
@@ -50,7 +50,7 @@ def _day(value: Any) -> Optional[str]:
 
 
 def _day_of_month(value: Any) -> Optional[int]:
-    """A due day (1-31). app.ingestion reads a column named "... (ngày)" as dates and turns the
+    """A due day (1-31). engine_core.ingestion reads a column named "... (ngày)" as dates and turns the
     number 3 into "2025-00-03"; the day is then the last part."""
     number = pd.to_numeric(value, errors="coerce")
     if pd.notna(number):
@@ -82,7 +82,7 @@ def _orders(sales: pd.DataFrame, readme: Any) -> pd.DataFrame:
 
 
 def _described_column(readme: Any, frame: pd.DataFrame, pattern: str) -> Optional[str]:
-    from app.ingestion import strip_accents
+    from datamate.engine_core.ingestion import strip_accents
     for section in getattr(readme, "sections", None) or []:
         for header, description in section.columns.items():
             column = strip_accents(header)

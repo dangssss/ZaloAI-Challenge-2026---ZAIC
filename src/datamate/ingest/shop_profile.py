@@ -17,11 +17,11 @@ from typing import Any, Optional
 
 import pandas as pd
 
-from app.ingestion import parse_date_str, parse_numeric, strip_accents
-from demo_lab.ingest.canonical_views import FALLBACK_SECTIONS, get_canonical_views, role_for
-from demo_lab.ingest.shop_readme import ColumnSection, ShopReadme, load_shop_readme
+from datamate.engine_core.ingestion import parse_date_str, parse_numeric, strip_accents
+from datamate.ingest.canonical_views import FALLBACK_SECTIONS, get_canonical_views, role_for
+from datamate.ingest.shop_readme import ColumnSection, ShopReadme, load_shop_readme
 
-# Tables app.ingestion derives from the files; the profile lists the files themselves.
+# Tables engine_core.ingestion derives from the files; the profile lists the files themselves.
 DERIVED_TABLES = {"sales", "sales_canonical"}
 # Organiser descriptions that mark the sales register itself (rows of orders or order lines).
 SALES_DESCRIPTIONS = {"trạng thái đơn", "ngày bán", "thành tiền sau giảm"}

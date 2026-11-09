@@ -1,1 +1,1 @@
-"""Unit tests: python -m unittest discover -s demo_lab/tests -t ."""
+"""Unit tests: python -m unittest discover -s datamate/tests -t ."""

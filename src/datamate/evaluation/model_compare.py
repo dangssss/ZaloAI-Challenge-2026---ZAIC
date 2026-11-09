@@ -12,11 +12,11 @@ import time
 from datetime import datetime, timezone
 from typing import Any, Optional
 
-from demo_lab.evaluation.runner import run_split
-from demo_lab.evaluation.runs import write_json
-from demo_lab.llm.local_model import MODELS
-from demo_lab.paths import RUNS_DIR
-from demo_lab.pipeline import build_pipeline, load_model
+from datamate.evaluation.runner import run_split
+from datamate.evaluation.runs import write_json
+from datamate.llm.local_model import MODELS
+from datamate.paths import RUNS_DIR
+from datamate.pipeline import build_pipeline, load_model
 
 
 def _row(name: str, report: dict[str, Any], seconds: float, peak_vram_gib: Optional[float]) -> dict[str, Any]:

@@ -1,11 +1,11 @@
-"""ingest/attributes.py: attributes a shop records under names app.ingestion does not read."""
+"""ingest/attributes.py: attributes a shop records under names engine_core.ingestion does not read."""
 
 import unittest
 
 import pandas as pd
 
-from demo_lab.ingest.attributes import fill
-from demo_lab.ingest.shop_readme import parse_shop_readme
+from datamate.ingest.attributes import fill
+from datamate.ingest.shop_readme import parse_shop_readme
 
 
 def _sales(**columns) -> pd.DataFrame:

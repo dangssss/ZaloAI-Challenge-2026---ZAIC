@@ -9,9 +9,9 @@ from __future__ import annotations
 import re
 from typing import Any, Optional
 
-from demo_lab.engine.plan_context import resolve_period
-from demo_lab.question.normalizer import fold
-from demo_lab.p0.rounding import half_up
+from datamate.engine.plan_context import resolve_period
+from datamate.question.normalizer import fold
+from datamate.solvers.rounding import half_up
 
 CONFIDENCE = 0.95
 Result = tuple[str, Any, float, Optional[str]]

@@ -12,7 +12,7 @@ import re
 from pathlib import Path
 from typing import Any, List, Optional, Tuple
 
-from demo_lab.question.normalizer import fold, normalize_question, strip_conversational_noise
+from datamate.question.normalizer import fold, normalize_question, strip_conversational_noise
 
 logger = logging.getLogger(__name__)
 

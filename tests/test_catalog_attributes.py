@@ -4,10 +4,10 @@ import unittest
 
 import pandas as pd
 
-from app.temporal import TemporalEngine
-from demo_lab.engine.plan_executor import execute_plan
-from demo_lab.engine.query_engine import execute_spec
-from demo_lab.tests.test_plan_executor import AS_OF, _line, _shop
+from datamate.engine_core.temporal import TemporalEngine
+from datamate.engine.plan_executor import execute_plan
+from datamate.engine.query_engine import execute_spec
+from tests.test_plan_executor import AS_OF, _line, _shop
 
 
 def _mother_and_baby():

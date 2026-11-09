@@ -28,10 +28,10 @@ from typing import Any, Optional
 
 import pandas as pd
 
-from demo_lab.engine.plan_context import (
+from datamate.engine.plan_context import (
     PlanError, SalesContext, build_sales_context, check_coverage, customer_display, resolve_period,
 )
-from demo_lab.question.normalizer import fold
+from datamate.question.normalizer import fold
 
 CONFIDENCE = 0.95
 Result = tuple[str, Any, float, Optional[str]]
@@ -80,7 +80,7 @@ def family(question: str) -> Optional[str]:
     if re.search(r"(may|bao nhieu|bn|bnhiu) (mat hang|san pham|mon|hang) (?:bi\s+)?(e|e am|e han|khong ai mua|ko ai mua|khong ban duoc|khong ban ra duoc|khong ban dc|khong tieu thu duoc)\b", q):
         return "unsold_items_count"
     # "bao nhiêu mặt hàng vẫn đang bán mà trong 7 ngày gần nhất không bán ra được cái nào":
-    # the same count with words between; app.planner's E3.45 counts catalog items, not §2's
+    # the same count with words between; engine_core.planner's E3.45 counts catalog items, not §2's
     if re.search(r"(may|bao nhieu|bn|bnhiu) (mat hang|san pham|mon)\b.{0,90}?\b(?:khong|ko) "
                  r"(?:ban (?:ra )?(?:duoc|dc)|ai mua|tieu thu duoc)\b", q):
         return "unsold_items_count"
@@ -217,7 +217,7 @@ def answer(kind: str, question: str, period, context: SalesContext) -> Result:
     if kind == "unsold_items_count":
         stock_raw = context.views.stock_products()
         if stock_raw:
-            from demo_lab.question.normalizer import fold
+            from datamate.question.normalizer import fold
             stock_prods = {re.sub(r"\s+", " ", re.sub(r"[^\w\s]", " ", fold(str(p)))).strip()
                            for p in stock_raw if str(p).strip()}
         else:  # the items the sales name (§3): a service fee ("Phí phục vụ") is not an item
@@ -404,7 +404,7 @@ def solve(question: str, as_of_date: str, ws: Any, engine: Any) -> Optional[Resu
         context = build_sales_context(ws)
         if kind in ("main_supplier", "top_supplier_amount"):
             # The supplier question is about a period of receipts, not of sales.
-            from demo_lab.engine.plan_context import Period
+            from datamate.engine.plan_context import Period
             scope = engine.resolve(question, as_of_date)
             if not scope.start_date:
                 return None

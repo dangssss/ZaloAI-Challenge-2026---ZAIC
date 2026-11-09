@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import unittest
-from demo_lab.router.template_router import TemplateRouter, get_template_router, same_slots
+from datamate.router.template_router import TemplateRouter, get_template_router, same_slots
 
 
 class TestTemplateRouter(unittest.TestCase):

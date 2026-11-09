@@ -13,9 +13,9 @@ import json
 from pathlib import Path
 from typing import Any, Iterable, Optional
 
-from demo_lab.evaluation.scoring import score_answer
-from demo_lab.guard.router import in_sample_or_held_out
-from demo_lab.paths import RESOURCES
+from datamate.evaluation.scoring import score_answer
+from datamate.guard.router import in_sample_or_held_out
+from datamate.paths import RESOURCES
 
 LLM_TRUST_PATH = RESOURCES / "llm_trust.json"
 # Bayes break-even (algorithm 18): +1 / -1 scoring makes an answer worth submitting when

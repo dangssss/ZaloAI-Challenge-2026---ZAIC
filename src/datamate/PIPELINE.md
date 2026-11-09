@@ -1,6 +1,6 @@
-# DataMate pipeline (demo_lab)
+# DataMate pipeline (datamate)
 
-Luồng chạy theo sơ đồ kiến trúc của README gốc, dựng hoàn toàn trong `demo_lab/`; `app/` được gọi như thư viện, không sửa.
+Luồng chạy theo sơ đồ kiến trúc của README gốc, dựng hoàn toàn trong `datamate/`; `engine_core/` (engine gốc) được gọi như thư viện, không sửa.
 Mục tiêu: không gắn với ngành hay định dạng file nào. Shop mới (kể cả ngành chưa gặp) được hiểu qua README của BTC và rulebook của bộ đề.
 
 ```
@@ -14,12 +14,12 @@ dữ liệu shop ─► A Hồ sơ shop (README + file) ─► B Tầng nghiệp
 | Bước | Module | Việc |
 |---|---|---|
 | A | `ingest/shop_profile.py` | Đọc README + file: bảng, cột, mô tả của BTC, vai trò chung, kiểu, giá trị mẫu, khoảng ngày có dữ liệu, quy đổi đơn vị. Không có bảng mapping theo shop. |
-| A | `ingest/workspace.py`, `ingest/toppings.py` | Nạp dữ liệu bằng `app.ingestion`, thêm hai sửa: giữ dòng chỉ bắt đầu bằng "Tổng/Cộng"; topping ghi chung ô với món ("Trà sữa + Topping Trân châu đen", "Hồng trà (thêm trân châu x2)") tách thành dòng riêng: topping lấy giá bán lẻ thường ngày của nó, món chính giữ phần còn lại, tổng tiền đơn không đổi; cả P0 (DuckDB) và engine đều thấy dòng đã tách. |
+| A | `ingest/workspace.py`, `ingest/toppings.py` | Nạp dữ liệu bằng `engine_core.ingestion`, thêm hai sửa: giữ dòng chỉ bắt đầu bằng "Tổng/Cộng"; topping ghi chung ô với món ("Trà sữa + Topping Trân châu đen", "Hồng trà (thêm trân châu x2)") tách thành dòng riêng: topping lấy giá bán lẻ thường ngày của nó, món chính giữ phần còn lại, tổng tiền đơn không đổi; cả P0 (DuckDB) và engine đều thấy dòng đã tách. |
 | B | `ingest/semantic_layer.py` | Đăng ký lên DuckDB: các view nghiệp vụ chung (`order_lines`, `orders`, `purchase_lines`, `payments`, `products`, `customers`, `lots`) đã áp luật chung của rulebook, và mọi bảng thô `raw_<bảng>` với cột giữ nguyên tên và mô tả. Thêm view trạng thái cho `engine/state_sql.py`: `debt_orders` (nợ theo đơn, §4), `stock_snapshot` / `stock_ledger` / `stock_moves` (tồn, §5). |
 | 1 | `question/normalizer.py` | Teencode, viết tắt, thiếu dấu. |
 | 2 | `pipeline.py` (`resolve_time`) | Kỳ hỏi, mốc "đến hết ngày", kỳ nằm ngoài dữ liệu. |
 | 3 | `guard/schema_guard.py`, `guard/router.py` | Schema guard (§7), luôn bật: kỳ hỏi nằm hoàn toàn ngoài dữ liệu; câu hỏi cần loại thông tin (giới tính, địa chỉ khách, lý do huỷ, đánh giá nhân viên, liều dùng) mà không cột nào của shop ghi → `unanswerable`. Lọc theo một trường bán hàng mà shop để trống toàn bộ (kênh, thanh toán, nhóm khách, nhân viên…) cũng là `unanswerable`. Rồi chọn nhánh: P0 chỉ khi solver P0 trả lời thuộc nhóm đã đo là đáng tin trên train; còn lại cho LLM. |
-| 4a | `p0/planner.py`, `p0/intent.py` | P0: solver của `app/planner.py` + view solver của lab. Đáp án P0 trả lời một câu khác câu được hỏi thì bị giữ lại (thành abstain, câu sang LLM): đếm đơn huỷ/trả hàng khi câu không nói gì về trạng thái đơn ("đơn trả bằng chuyển khoản"), một số cho câu hỏi hai giá trị ("lần lượt", "bên nào"), số bán cho câu "số nhập trừ số bán". Ba luật này trên train chỉ bắt câu sai, không giữ lại câu đúng nào. |
+| 4a | `p0/planner.py`, `p0/intent.py` | P0: solver của `engine_core/planner.py` + view solver của lab. Đáp án P0 trả lời một câu khác câu được hỏi thì bị giữ lại (thành abstain, câu sang LLM): đếm đơn huỷ/trả hàng khi câu không nói gì về trạng thái đơn ("đơn trả bằng chuyển khoản"), một số cho câu hỏi hai giá trị ("lần lượt", "bên nào"), số bán cho câu "số nhập trừ số bán". Ba luật này trên train chỉ bắt câu sai, không giữ lại câu đúng nào. |
 | 4b | `llm/query_parser.py`, `llm/examples.py` | LLM đọc câu + catalog của shop + vài dòng rulebook liên quan + 4 câu train giống nhất (của shop khác, mỗi câu một dạng spec) mà spec đã cho đáp án đúng → `QuerySpec` (JSON); sửa lỗi hiển nhiên, kiểm tra theo catalog, thử lại tối đa 3 lần. Khi bộ máy chạy spec bị lỗi sửa được (tên/kỳ không khớp dữ liệu, dạng phép tính không hỗ trợ) thì gửi lỗi đó cho LLM viết lại, tối đa 3 lần (`engine_feedback`, thuật toán 17; trên train 3 lần cho kết quả như 1 lần); lỗi về dữ liệu (không ghi, không có giá trị) thì không hỏi lại. |
 | 5 | `engine/query_engine.py` | `QuerySpec` → SQL trên DuckDB; phép toán chung (giá trị, tỉ trọng, % thay đổi, chênh lệch, lớn nhất/nhỏ nhất, top k, đếm nhóm, liệt kê, bảng); metric theo rulebook (nợ, nợ của các đơn đặt quá N ngày, tồn, tồn "mấy hộp chẵn, mấy viên lẻ" khi mặt hàng có một đơn vị đóng gói, giá trị tồn theo giá vốn, giá bán ngày D, lô, đếm số lô / số mặt hàng sắp hết hạn, hiệu ứng tăng giá — câu chỉ nói giá mới thì ngày tăng giá là ngày đầu bán theo giá đó…). Tiền mặt thu được (`cash_received`, `engine/cash.py`, P0 có solver riêng cho câu "ca sáng / ca chiều"): tính theo giờ thu trên phiếu thu, gồm cả tiền khách trả nợ, bỏ phiếu của đơn huỷ; shop không có phiếu thu hoặc không ghi giờ thu thì không tự tính. Dòng bán có số lượng đọc sai (số lượng × đơn giá gấp ≥ 100 000 lần thành tiền) lấy lại số lượng = thành tiền / đơn giá; cột quy đổi lệch dòng (đa số dòng trái hệ số của chính mặt hàng, tổng vẫn bằng số lượng bán) thì dùng số lượng bán (`engine/plan_context.py`). |
 | 6 | `engine/query_engine.py` (`cross_check`), `engine/state_sql.py` | DPC: câu đi đường rulebook (Pandas) về bán hàng, nợ, tồn được tính lại bằng SQL trên view DuckDB; hai bên khác nhau thì `abstain`. |
@@ -66,7 +66,7 @@ Fine-tune LoRA cho LLM (`llm/finetune.py`), cũng chỉ từ lần chạy train 
 ```
 python training_code/data_generation/rejection_sample_rft.py --split train --candidates 12
 .cache/venv-train/Scripts/python.exe training_code/src/train_unsloth_lora.py --dataset .cache/datamate_lab/finetune-<time>/data.jsonl
-python src/demo_lab/scripts/run_pipeline.py --split validation --lora-path models/finetune-<time>
+python src/datamate/cli/run_pipeline.py --split validation --lora-path models/finetune-<time>
 ```
 
 Adapter lưu ở `models/` (git bỏ qua vì nặng hàng chục MB); dữ liệu ở `.cache/` vì chứa câu hỏi train.

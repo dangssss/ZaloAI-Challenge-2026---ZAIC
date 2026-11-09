@@ -16,7 +16,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from typing import Any, Optional
 
-from demo_lab.engine.query_plan import (ANSWER_TYPES, COMPARE_KINDS, COMPARISON_OPS, LOT_COUNT_MEASURES, OPERATION_TYPES,
+from datamate.engine.query_plan import (ANSWER_TYPES, COMPARE_KINDS, COMPARISON_OPS, LOT_COUNT_MEASURES, OPERATION_TYPES,
                                          OPERATIONS)
 
 # Rulebook metrics (general sections and the industry sections of the train rulebook).

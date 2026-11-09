@@ -3,7 +3,7 @@
 Columns are mapped by the organiser description written in each shop README
 ("mã phiếu nhập", "tồn kho (đơn vị cơ bản)" ...), not by guessing from column
 names, so new shops with new file layouts map the same way. The views are built
-from the tables app.ingestion already loaded; `ws.tables` and the `sales` table
+from the tables engine_core.ingestion already loaded; `ws.tables` and the `sales` table
 are left untouched, so the P0 solvers behave exactly as before.
 
 Views are registered in the workspace DuckDB connection as cv_<name>.
@@ -18,8 +18,8 @@ from typing import Any, Optional
 
 import pandas as pd
 
-from app.ingestion import parse_date_str, parse_numeric, strip_accents
-from demo_lab.ingest.shop_readme import ColumnSection, ShopReadme, load_shop_readme
+from datamate.engine_core.ingestion import parse_date_str, parse_numeric, strip_accents
+from datamate.ingest.shop_readme import ColumnSection, ShopReadme, load_shop_readme
 
 
 # Organiser description -> canonical role. Exact matches first, then prefixes.
@@ -411,8 +411,8 @@ def _section_frame(ws: Any, section: ColumnSection) -> tuple[Optional[pd.DataFra
         # a column the README does not describe, or describes in words role_for does not
         # read: the column-role model may name it from its header, values and README words,
         # behind a data check (ingest/column_model.py)
-        from demo_lab.ingest.attributes import _labels
-        from demo_lab.ingest.column_model import model_columns
+        from datamate.ingest.attributes import _labels
+        from datamate.ingest.column_model import model_columns
         descriptions = {strip_accents(raw): text for raw, text in section.columns.items()}
         unnamed = [c for c in frame.columns if not str(c).startswith("_")
                    and (c not in descriptions or role_for(descriptions[c]) is None)]
@@ -442,7 +442,7 @@ def _kinds(roles: set[str]) -> list[str]:
             return ["sales_lots"]
         if roles & {"order_due", "customer_code"}:
             return ["order_info"]
-        return []  # other sales files stay with app.ingestion
+        return []  # other sales files stay with engine_core.ingestion
     if "customer_code" in roles and "name" in roles:
         return ["customers"]
     if {"supplier_code", "supplier"} <= roles and not has_product:

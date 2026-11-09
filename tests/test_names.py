@@ -4,10 +4,10 @@ import unittest
 
 import pandas as pd
 
-from demo_lab.engine.plan_context import model_line, model_line_mask, resolve_name
-from demo_lab.ingest.attributes import fill
-from demo_lab.p0.intent import contradiction
-from demo_lab.question.synonyms import variants
+from datamate.engine.plan_context import model_line, model_line_mask, resolve_name
+from datamate.ingest.attributes import fill
+from datamate.solvers.intent import contradiction
+from datamate.question.synonyms import variants
 
 
 class SynonymTests(unittest.TestCase):
@@ -23,7 +23,7 @@ class SynonymTests(unittest.TestCase):
         self.assertEqual(variants("salonpas"), [])
 
     def test_the_linker_tries_the_other_word(self):
-        from demo_lab.question.entity_linker import link
+        from datamate.question.entity_linker import link
         found = link("thang 4 pho mat hoang gia hop 10 mieng ban duoc may hop", ["Phô mai Hoàng Gia hộp 10 miếng"])
         self.assertEqual(found.name, "Phô mai Hoàng Gia hộp 10 miếng")
 

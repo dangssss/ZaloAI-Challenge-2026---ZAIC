@@ -18,8 +18,8 @@ from typing import Any, Optional
 
 import pandas as pd
 
-from demo_lab.engine.plan_context import PlanError, SalesContext, product_key
-from demo_lab.question.normalizer import fold
+from datamate.engine.plan_context import PlanError, SalesContext, product_key
+from datamate.question.normalizer import fold
 
 LOT_MEASURES = {"expiring_stock_value", "nearest_expiry"}
 EXPIRY_FILTERS = ("expiry_between", "expiry_within_days")

@@ -22,8 +22,8 @@ from typing import Any, Optional
 
 import pandas as pd
 
-from demo_lab.engine.plan_context import customer_name_key
-from demo_lab.question.normalizer import fold
+from datamate.engine.plan_context import customer_name_key
+from datamate.question.normalizer import fold
 
 
 def _due_dates(day: str, due_day: int, periods: int) -> list[str]:

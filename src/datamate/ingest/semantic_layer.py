@@ -19,10 +19,10 @@ from typing import Any, Optional
 import duckdb
 import pandas as pd
 
-from demo_lab.ingest.canonical_views import name_key as view_key
-from demo_lab.engine.debt import build_orders
-from demo_lab.engine.plan_context import PlanError, SalesContext, build_sales_context, product_key
-from demo_lab.ingest.shop_profile import ShopProfile, get_profile
+from datamate.ingest.canonical_views import name_key as view_key
+from datamate.engine.debt import build_orders
+from datamate.engine.plan_context import PlanError, SalesContext, build_sales_context, product_key
+from datamate.ingest.shop_profile import ShopProfile, get_profile
 
 MORNING_START, AFTERNOON_START, EVENING_START = 6.0, 14.0, 22.0
 SIZE_SUFFIX = r"\(\s*([MLml])\s*\)\s*$"  # rulebook: size M / L = name ending in (M) / (L), any case

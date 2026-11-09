@@ -12,9 +12,9 @@ from __future__ import annotations
 import re
 from typing import Any, Optional
 
-from demo_lab.engine.plan_context import resolve_period
-from demo_lab.question.normalizer import fold, fold_tokens
-from demo_lab.p0.rounding import half_up, quantity
+from datamate.engine.plan_context import resolve_period
+from datamate.question.normalizer import fold, fold_tokens
+from datamate.solvers.rounding import half_up, quantity
 
 CONFIDENCE = 0.95
 Result = tuple[str, Any, float, Optional[str]]
@@ -30,7 +30,7 @@ def _named_together(name: str, q: str) -> bool:
     The linker only asks for the words somewhere in the question: "khách trả nợ cho các
     đơn đã mua" holds "tra" and "da", which is not "Trà đá".
     """
-    from demo_lab.question.entity_linker import GENERIC_WORDS
+    from datamate.question.entity_linker import GENERIC_WORDS
     words = [t for t in fold_tokens(name) if t not in GENERIC_WORDS and not any(c.isdigit() for c in t)]
     return bool(words) and re.search(r"\b" + r"\s+".join(map(re.escape, words)) + r"\b", q) is not None
 
@@ -110,7 +110,7 @@ def solve_specific_product(question: str, as_of_date: str, ws: Any, engine: Any)
                     max_len = len(p_fold)
 
         if not best_match:
-            from demo_lab.question.entity_linker import link
+            from datamate.question.entity_linker import link
             link_res = link(q, [p_raw for (p_raw,) in all_prods if p_raw])
             if link_res and link_res.linked and link_res.name and _named_together(link_res.name, q):
                 best_match = link_res.name
@@ -216,7 +216,7 @@ def _base_quantity(ws: Any, period: Any, names: list[str]) -> Optional[float]:
     """Base-unit quantity of the named item over the valid orders of the window, from the sales
     context, whose base quantity applies the README conversions; None when it has no such lines."""
     try:
-        from demo_lab.engine.plan_context import build_sales_context, product_key
+        from datamate.engine.plan_context import build_sales_context, product_key
         lines = build_sales_context(ws).lines
     except Exception:
         return None

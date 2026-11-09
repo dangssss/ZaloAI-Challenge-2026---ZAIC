@@ -22,16 +22,16 @@ import random
 from pathlib import Path
 from typing import Any, Iterable, Optional
 
-from app.temporal import TemporalEngine
-from demo_lab.engine.query_engine import execute_spec
-from demo_lab.evaluation.scoring import score_answer
-from demo_lab.guard.answer_guard import check
-from demo_lab.ingest.semantic_layer import get_layer
-from demo_lab.ingest.workspace import load_lab_workspace
-from demo_lab.llm.examples import compact
-from demo_lab.llm.query_parser import QueryParser, extract_json, layer_tables, repair_spec, user_prompt
-from demo_lab.llm.query_spec import parse_spec
-from demo_lab.question.normalizer import fold, fold_tokens
+from datamate.engine_core.temporal import TemporalEngine
+from datamate.engine.query_engine import execute_spec
+from datamate.evaluation.scoring import score_answer
+from datamate.guard.answer_guard import check
+from datamate.ingest.semantic_layer import get_layer
+from datamate.ingest.workspace import load_lab_workspace
+from datamate.llm.examples import compact
+from datamate.llm.query_parser import QueryParser, extract_json, layer_tables, repair_spec, user_prompt
+from datamate.llm.query_spec import parse_spec
+from datamate.question.normalizer import fold, fold_tokens
 
 CANDIDATES = 12  # sampled specs per missed question, at most
 BATCH = 3        # sampled together: ~5k-token prompts, so a larger batch spills out of 16 GB VRAM and crawls

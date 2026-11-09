@@ -3,7 +3,7 @@
 import json
 import unittest
 
-from demo_lab.llm.column_roles import ROLES, messages, read_role, teacher_role
+from datamate.llm.column_roles import ROLES, messages, read_role, teacher_role
 
 
 class ColumnRoleTests(unittest.TestCase):

@@ -36,33 +36,33 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Optional
 
-from app.decision import DecisionController
-from app.output import OutputFormatter
-from app.temporal import TemporalEngine
-from demo_lab.guard.answer_guard import check
-from demo_lab.guard.criterion import unmeasured
-from app.planner import detect_expected_type
-from demo_lab.guard.arbiter import Arbiter, disagree
-from demo_lab.p0.intent import ASKS_AMOUNT, ASKS_ENTITY, QUALIFIERS, unread
-from demo_lab.p0.planner import LabPlanner
-from demo_lab.ingest.workspace import get_lab_workspace, load_lab_workspace
-from demo_lab.engine.plan_context import PlanError, build_sales_context, resolve_period
-from demo_lab.engine.plan_executor import word_rule_answer
-from demo_lab.evaluation.run_monitor import timed
-from demo_lab.runlog import current
-from demo_lab.engine.query_engine import execute_hybrid_duckdb, execute_spec
-from demo_lab.question.normalizer import fold_tokens, normalize_question, shop_vocabulary
-from demo_lab.guard.llm_trust import LLMTrust
-from demo_lab.guard.router import TIERED_TRUST_MIN, TRUST_MIN, TRUST_PATH, Route, TrustTable, route, signature
-from demo_lab.guard.schema_guard import missing_information
-from demo_lab.guard.spec_check import hint as spec_hint, misread
-from demo_lab.ingest.semantic_layer import get_layer
-from demo_lab.ingest.shop_profile import get_profile
-from demo_lab.llm.local_model import DEFAULT_BACKEND, DEFAULT_MODEL, MODELS, LocalModel
-from demo_lab.llm.examples import ExampleStore
-from demo_lab.llm.query_parser import REPAIR_TRIES, QueryParser
-from demo_lab.llm.rulebook import load_rules
-from demo_lab.paths import CHECKPOINTS, TRAIN_DIR
+from datamate.engine_core.decision import DecisionController
+from datamate.engine_core.output import OutputFormatter
+from datamate.engine_core.temporal import TemporalEngine
+from datamate.guard.answer_guard import check
+from datamate.guard.criterion import unmeasured
+from datamate.engine_core.planner import detect_expected_type
+from datamate.guard.arbiter import Arbiter, disagree
+from datamate.solvers.intent import ASKS_AMOUNT, ASKS_ENTITY, QUALIFIERS, unread
+from datamate.solvers.planner import LabPlanner
+from datamate.ingest.workspace import get_lab_workspace, load_lab_workspace
+from datamate.engine.plan_context import PlanError, build_sales_context, resolve_period
+from datamate.engine.plan_executor import word_rule_answer
+from datamate.evaluation.run_monitor import timed
+from datamate.runlog import current
+from datamate.engine.query_engine import execute_hybrid_duckdb, execute_spec
+from datamate.question.normalizer import fold_tokens, normalize_question, shop_vocabulary
+from datamate.guard.llm_trust import LLMTrust
+from datamate.guard.router import TIERED_TRUST_MIN, TRUST_MIN, TRUST_PATH, Route, TrustTable, route, signature
+from datamate.guard.schema_guard import missing_information
+from datamate.guard.spec_check import hint as spec_hint, misread
+from datamate.ingest.semantic_layer import get_layer
+from datamate.ingest.shop_profile import get_profile
+from datamate.llm.local_model import DEFAULT_BACKEND, DEFAULT_MODEL, MODELS, LocalModel
+from datamate.llm.examples import ExampleStore
+from datamate.llm.query_parser import REPAIR_TRIES, QueryParser
+from datamate.llm.rulebook import load_rules
+from datamate.paths import CHECKPOINTS, TRAIN_DIR
 
 POLICIES = ("router", "tiered", "p0_first", "llm_first", "p0_only")
 EVEN_ODDS = 0.5  # an answer is worth submitting only when right more often than wrong
@@ -499,7 +499,7 @@ def p0_fits_the_shape(trace: Trace, p0: dict[str, Any], final: dict[str, Any]) -
 
 
 def whole_shop_unit(words: str) -> bool:
-    from demo_lab.p0.unit_solvers import AGGREGATE_UNIT_PATTERN, _whole_shop_unit
+    from datamate.solvers.unit_solvers import AGGREGATE_UNIT_PATTERN, _whole_shop_unit
     return bool(AGGREGATE_UNIT_PATTERN.search(words)) or _whole_shop_unit(words)
 
 
@@ -721,7 +721,7 @@ def _prefetch_rewrites(pipeline: Pipeline, questions: list[dict[str, Any]]) -> N
     """
     if not getattr(getattr(pipeline, "p0", None), "use_micro_canonicalizer", False) or not os.environ.get("DATAMATE_CANON_URL"):
         return
-    from demo_lab.llm.canonicalizer import prefetch
+    from datamate.llm.canonicalizer import prefetch
     started = time.perf_counter()
     count = prefetch(question["question"] for question in questions)
     print(f"micro-LLM rewrites ahead: {count} questions in {time.perf_counter() - started:.0f}s", flush=True)

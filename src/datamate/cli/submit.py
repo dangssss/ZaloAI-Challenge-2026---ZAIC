@@ -4,8 +4,8 @@ The folder is any DataMate set laid out like the organiser's: questions.jsonl,
 rulebook.md, calendar.csv and data/<shop>/. The set's own rulebook and calendar
 are used, so a private set with new shops and new industry rules runs the same way.
 
-    python src/demo_lab/scripts/submit.py --set-dir public_test --out result/submission.jsonl
-    PYTHONPATH=src python -m demo_lab.scripts.validate_submission --submission result/submission.jsonl --questions public_test/questions.jsonl
+    python src/datamate/cli/submit.py --set-dir public_test --out result/submission.jsonl
+    PYTHONPATH=src python -m datamate.cli.validate_submission --submission result/submission.jsonl --questions public_test/questions.jsonl
 
 The default LLM is Qwen3-4B-Instruct-2507 with the LoRA adapter in
 models/ merged in (pipeline.DEFAULT_LORA); the checkpoints are not in git,
@@ -17,7 +17,7 @@ against 0.9010 for p0_first, which submits every P0 answer whatever its solver's
 Each line of the output: {"id", "type", "answer"} (or "reason" for unanswerable).
 A trace line per question goes to <out>.log.jsonl. The run itself (console, one event per
 question with its step times, CPU / RAM / GPU samples, summary) goes to the run log,
-demo_lab/logs/<time>_submit/ (runlog.py).
+logs/<time>_submit/ (runlog.py).
 """
 
 from __future__ import annotations
@@ -30,10 +30,10 @@ ROOT = Path(__file__).resolve().parents[3]
 if str(ROOT / "src") not in sys.path:
     sys.path.insert(0, str(ROOT / "src"))
 
-from demo_lab.llm.local_model import BACKENDS, DEFAULT_BACKEND, DEFAULT_MODEL, MODELS  # noqa: E402
-from demo_lab.pipeline import (DEFAULT_LORA, POLICIES, WORKERS, build_pipeline, load_model,  # noqa: E402
+from datamate.llm.local_model import BACKENDS, DEFAULT_BACKEND, DEFAULT_MODEL, MODELS  # noqa: E402
+from datamate.pipeline import (DEFAULT_LORA, POLICIES, WORKERS, build_pipeline, load_model,  # noqa: E402
                                read_questions, write_submission)
-from demo_lab.runlog import current, logged_run  # noqa: E402
+from datamate.runlog import current, logged_run  # noqa: E402
 
 
 @logged_run("submit")

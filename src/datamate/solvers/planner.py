@@ -1,9 +1,9 @@
-"""The P0 planner with the lab's additions in front of it; app/ code is used unchanged.
+"""The P0 planner with the lab's additions in front of it; engine_core/ code is used unchanged.
 
-Answers that contradict the question are withheld (demo_lab/p0/intent.py).
+Answers that contradict the question are withheld (datamate/solvers/intent.py).
 
-Order per question: optional question normalisation (demo_lab/question/normalizer.py),
-then the view solvers (demo_lab/p0/view_solvers.py), then app.planner.SemanticPlanner.
+Order per question: optional question normalisation (datamate/question/normalizer.py),
+then the view solvers (datamate/solvers/view_solvers.py), then engine_core.planner.SemanticPlanner.
 View answers pass through the planner's own type and sanity guard.
 
 The router trusts a P0 answer by the solver that gave it, read from the planner's reason.
@@ -20,11 +20,11 @@ import re
 import sys
 from typing import Any, Optional
 
-from app.planner import SemanticPlanner, detect_expected_type
-from app.temporal import TemporalEngine
-from demo_lab.engine.plan_context import UNRESOLVED_START, build_sales_context, product_key, resolve_period
-from demo_lab.p0.intent import EXPIRY_WORDS, TOTAL_REVENUE_REASON, contradiction
-from demo_lab.question.normalizer import fold_tokens
+from datamate.engine_core.planner import SemanticPlanner, detect_expected_type
+from datamate.engine_core.temporal import TemporalEngine
+from datamate.engine.plan_context import UNRESOLVED_START, build_sales_context, product_key, resolve_period
+from datamate.solvers.intent import EXPIRY_WORDS, TOTAL_REVENUE_REASON, contradiction
+from datamate.question.normalizer import fold_tokens
 
 # What a "which ..." question asks for, on folded words; first match wins.
 # A bare "khách" is often the agent of a product question ("hàng nào được khách
@@ -38,7 +38,7 @@ ASKED_KINDS = (("staff", re.compile(r"\bnhan vien\b|\bthu ngan\b")),
 
 
 def _safe_expected_type(question: str) -> str:
-    from demo_lab.question.normalizer import fold
+    from datamate.question.normalizer import fold
     q_fold = fold(question)
     expected = detect_expected_type(question)
     if expected == "percent":
@@ -155,13 +155,13 @@ class LabPlanner:
     def plan_and_execute(self, question: str, as_of_date: str, ws: Any) -> PlannerResult:
         asked, read = question, None
         if self.normalize_questions:
-            from demo_lab.question.normalizer import normalize_question, shop_vocabulary
+            from datamate.question.normalizer import normalize_question, shop_vocabulary
             read = normalize_question(question, protected=shop_vocabulary(ws))
             question = read.text
         answer_type, value, confidence, reason = self._answer(question, as_of_date, ws)
         if answer_type in (None, "abstain") and getattr(self, "use_template_router", True):
             try:
-                from demo_lab.router.template_router import get_template_router
+                from datamate.router.template_router import get_template_router
                 router = get_template_router()
                 matched_q = router.canonicalize(question, min_score=0.45)
 
@@ -202,8 +202,8 @@ class LabPlanner:
         """
         answer_type = result[0]
         try:
-            from demo_lab.llm.canonicalizer import doubtful, faithful, get_canonicalizer
-            from demo_lab.question.normalizer import normalize_question, shop_vocabulary
+            from datamate.llm.canonicalizer import doubtful, faithful, get_canonicalizer
+            from datamate.question.normalizer import normalize_question, shop_vocabulary
             protected = shop_vocabulary(ws)
             unread = answer_type in (None, "abstain")
             if not unread and (read is None or not doubtful(asked, read, protected)):
@@ -286,7 +286,7 @@ class LabPlanner:
             return False
         answer = str(value)
         if len(answer) == 7:
-            from demo_lab.p0.sequence_solvers import asked_months
+            from datamate.solvers.sequence_solvers import asked_months
             if answer in {month for month, _, _ in asked_months(question, as_of_date)}:
                 return False  # "tháng 2, tháng 3, tháng 4/2026 tháng nào ...": one of the months listed
         start, end = (period.start[:7], period.end[:7]) if len(answer) == 7 else (period.start, period.end)
@@ -305,10 +305,10 @@ class LabPlanner:
         return not any(period.start[:7] <= month <= period.end[:7] for month in months)
 
     def _open_period(self, question: str, as_of_date: str) -> bool:
-        """app.planner read everything up to the as-of date where the question names a window.
+        """engine_core.planner read everything up to the as-of date where the question names a window.
 
-        Only app.planner's answers are checked: the lab solvers read the period with
-        resolve_period themselves. app.temporal matches whole keywords, so a half-repaired phrase ("tuan trước" from
+        Only engine_core.planner's answers are checked: the lab solvers read the period with
+        resolve_period themselves. engine_core.temporal matches whole keywords, so a half-repaired phrase ("tuan trước" from
         "tuan trc") leaves its start unresolved and the planner sums all the data: 2.7 billion
         for a week's 34 million on train. plan_context.resolve_period reads both spellings;
         when it finds a bounded window the planner did not, the answer is withheld. A question
@@ -324,33 +324,33 @@ class LabPlanner:
 
     def _answer(self, question: str, as_of_date: str, ws: Any) -> PlannerResult:
         if self.use_view_solvers:
-            from demo_lab.p0.percent_solvers import solve as solve_percents
-            from demo_lab.p0.ranking_solvers import solve as solve_rankings
-            from demo_lab.p0.share_solvers import solve as solve_shares
-            from demo_lab.p0.sequence_solvers import solve_sequence, solve_dual
-            from demo_lab.p0.prescription_solvers import solve_prescription
-            from demo_lab.p0.stock_value_solver import solve_stock_value
-            from demo_lab.p0.unit_solvers import solve_unit_quantity, solve_product_quantity
-            from demo_lab.p0.category_revenue_solver import solve_category_revenue
-            from demo_lab.p0.product_solvers import solve_specific_product
-            from demo_lab.p0.customer_solvers import (
+            from datamate.solvers.percent_solvers import solve as solve_percents
+            from datamate.solvers.ranking_solvers import solve as solve_rankings
+            from datamate.solvers.share_solvers import solve as solve_shares
+            from datamate.solvers.sequence_solvers import solve_sequence, solve_dual
+            from datamate.solvers.prescription_solvers import solve_prescription
+            from datamate.solvers.stock_value_solver import solve_stock_value
+            from datamate.solvers.unit_solvers import solve_unit_quantity, solve_product_quantity
+            from datamate.solvers.category_revenue_solver import solve_category_revenue
+            from datamate.solvers.product_solvers import solve_specific_product
+            from datamate.solvers.customer_solvers import (
                 solve_customer_threshold, solve_product_threshold,
                 solve_customer_group_revenue, solve_customer_debt_changes,
             )
-            from demo_lab.p0.debt_solver import solve_debt
-            from demo_lab.p0.expiry_solver import solve_nearest_expiry_lot
-            from demo_lab.p0.delivery_solver import solve_delivery_count
-            from demo_lab.p0.order_solvers import solve_order_count
-            from demo_lab.p0.payment_solver import solve_payment_revenue
-            from demo_lab.p0.table_solver import solve_table
-            from demo_lab.p0.unanswerable_solver import solve_unanswerable
-            from demo_lab.p0.stock_change_solver import solve_stock_change
-            from demo_lab.p0.view_solvers import solve
+            from datamate.solvers.debt_solver import solve_debt
+            from datamate.solvers.expiry_solver import solve_nearest_expiry_lot
+            from datamate.solvers.delivery_solver import solve_delivery_count
+            from datamate.solvers.order_solvers import solve_order_count
+            from datamate.solvers.payment_solver import solve_payment_revenue
+            from datamate.solvers.table_solver import solve_table
+            from datamate.solvers.unanswerable_solver import solve_unanswerable
+            from datamate.solvers.stock_change_solver import solve_stock_change
+            from datamate.solvers.view_solvers import solve
 
-            from demo_lab.p0.shift_solvers import solve_shift
-            from demo_lab.p0.order_solvers import solve_order_threshold, solve_day_count, solve_aov
-            from demo_lab.p0.category_revenue_solver import solve_category_revenue
-            from demo_lab.p0.product_solvers import solve_specific_product
+            from datamate.solvers.shift_solvers import solve_shift
+            from datamate.solvers.order_solvers import solve_order_threshold, solve_day_count, solve_aov
+            from datamate.solvers.category_revenue_solver import solve_category_revenue
+            from datamate.solvers.product_solvers import solve_specific_product
 
             unans = solve_unanswerable(question, as_of_date, ws, self.temporal_engine)
             if unans:
@@ -368,7 +368,7 @@ class LabPlanner:
             if debt_res:
                 return self.planner._enforce_type_guard(*debt_res, debt_res[0], ws, question)
 
-            from demo_lab.p0.profit_solver import solve_gross_profit
+            from datamate.solvers.profit_solver import solve_gross_profit
             profit_res = solve_gross_profit(question, as_of_date, ws, self.temporal_engine)
             if profit_res:
                 return self.planner._enforce_type_guard(*profit_res, profit_res[0], ws, question)
@@ -397,7 +397,7 @@ class LabPlanner:
 
             # "nhóm X, mặt hàng nào doanh thu cao nhất" names an item; the group's total
             # below would answer it with a number
-            from demo_lab.p0.ranking_solvers import solve_group_top_revenue
+            from datamate.solvers.ranking_solvers import solve_group_top_revenue
             group_top = solve_group_top_revenue(question, as_of_date, ws, self.temporal_engine)
             if group_top:
                 return self.planner._enforce_type_guard(*group_top, group_top[0], ws, question)

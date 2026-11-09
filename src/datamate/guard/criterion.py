@@ -24,7 +24,7 @@ from __future__ import annotations
 import re
 from typing import Optional
 
-from demo_lab.question.normalizer import fold_tokens
+from datamate.question.normalizer import fold_tokens
 
 # The ranked thing: the criterion follows the last of these before "nhất"
 # ("khách nào đem về doanh thu cao nhất", "nhân viên nào chăm chỉ nhất").

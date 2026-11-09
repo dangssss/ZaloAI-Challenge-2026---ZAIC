@@ -47,18 +47,18 @@ for _path in (ROOT / "src", ROOT / "training_code"):
 
 import pandas as pd  # noqa: E402
 
-from app.temporal import TemporalEngine  # noqa: E402
-from demo_lab.engine.plan_context import customer_display, product_key  # noqa: E402
-from demo_lab.engine.query_engine import execute_spec  # noqa: E402
-from demo_lab.evaluation.scoring import score_answer  # noqa: E402
-from demo_lab.ingest.semantic_layer import get_layer  # noqa: E402
-from demo_lab.ingest.workspace import get_lab_workspace  # noqa: E402
-from demo_lab.llm.examples import EXAMPLES_PATH  # noqa: E402
-from demo_lab.llm.query_parser import layer_tables  # noqa: E402
-from demo_lab.llm.query_spec import parse_spec  # noqa: E402
-from demo_lab.paths import RUNS_DIR, TRAIN_DIR  # noqa: E402
-from demo_lab.question.normalizer import normalize_question, shop_vocabulary  # noqa: E402
-from demo_lab.runlog import logged_run  # noqa: E402
+from datamate.engine_core.temporal import TemporalEngine  # noqa: E402
+from datamate.engine.plan_context import customer_display, product_key  # noqa: E402
+from datamate.engine.query_engine import execute_spec  # noqa: E402
+from datamate.evaluation.scoring import score_answer  # noqa: E402
+from datamate.ingest.semantic_layer import get_layer  # noqa: E402
+from datamate.ingest.workspace import get_lab_workspace  # noqa: E402
+from datamate.llm.examples import EXAMPLES_PATH  # noqa: E402
+from datamate.llm.query_parser import layer_tables  # noqa: E402
+from datamate.llm.query_spec import parse_spec  # noqa: E402
+from datamate.paths import RUNS_DIR, TRAIN_DIR  # noqa: E402
+from datamate.question.normalizer import normalize_question, shop_vocabulary  # noqa: E402
+from datamate.runlog import logged_run  # noqa: E402
 from data_generation.synth_questions import Shop, best, chat, month_span, month_text, number, splits  # noqa: E402
 
 OUT = RUNS_DIR / "shapes" / "examples.jsonl"
@@ -338,10 +338,10 @@ def store(rows: list[dict[str, Any]], families: tuple[str, ...] = STORED) -> int
 
 def finetune_data(rows: list[dict[str, Any]], base: Path) -> Path:
     """`base` re-rendered with the current prompt, plus these examples, in a new finetune folder."""
-    from demo_lab.llm.examples import ExampleStore
-    from demo_lab.llm.finetune import Rescuer, reply
-    from demo_lab.llm.query_parser import QueryParser
-    from demo_lab.llm.rulebook import load_rules
+    from datamate.llm.examples import ExampleStore
+    from datamate.llm.finetune import Rescuer, reply
+    from datamate.llm.query_parser import QueryParser
+    from datamate.llm.rulebook import load_rules
     from data_generation.rejection_sample_rft import rebuild
 
     output = RUNS_DIR / f"finetune-{time.strftime('%Y%m%dT%H%M%SZ', time.gmtime())}" / "data.jsonl"

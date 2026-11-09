@@ -1,6 +1,6 @@
-"""Sales attributes app.ingestion leaves empty although the shop records them.
+"""Sales attributes engine_core.ingestion leaves empty although the shop records them.
 
-app.ingestion reads channel, payment method, customer group, staff and product group
+engine_core.ingestion reads channel, payment method, customer group, staff and product group
 only from a few fixed column names, and only on some of its loaders. A shop that
 calls the channel "Nguồn" or "Kênh", the payment "Thanh toán bằng", the mechanic
 "Thợ", or keeps product groups in an abbreviation sheet ends up with empty columns,
@@ -11,7 +11,7 @@ that is empty on every line. A column's meaning is read, in this order, from
 
 1. the shop's README, whose organiser descriptions use a fixed vocabulary
    ("**Nguồn**: kênh bán", "**Thanh toán bằng**: hình thức thanh toán của đơn");
-2. its name (accent-free snake case, as app.ingestion writes it);
+2. its name (accent-free snake case, as engine_core.ingestion writes it);
 3. its values, for channel and payment method only (store / Zalo / tại quầy,
    tiền mặt / chuyển khoản / COD).
 
@@ -40,9 +40,9 @@ from typing import Any, Optional
 
 import pandas as pd
 
-from app.ingestion import strip_accents
-from demo_lab.ingest.column_model import TARGETS as MODEL_TARGETS, model_columns
-from demo_lab.question.normalizer import fold
+from datamate.engine_core.ingestion import strip_accents
+from datamate.ingest.column_model import TARGETS as MODEL_TARGETS, model_columns
+from datamate.question.normalizer import fold
 
 # What a README description says a column holds (organiser vocabulary).
 DESCRIBED = {

@@ -13,8 +13,8 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from typing import Iterable, Optional
 
-from demo_lab.question.normalizer import UNIT_WORDS, fold_tokens
-from demo_lab.question.synonyms import variants
+from datamate.question.normalizer import UNIT_WORDS, fold_tokens
+from datamate.question.synonyms import variants
 
 # Words that describe packaging or size, not which product it is.
 GENERIC_WORDS = UNIT_WORDS | {"x", "ml", "mg", "g", "gr", "kg", "lit", "size", "loai", "goi", "hop", "va", "co"}

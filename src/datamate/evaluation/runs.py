@@ -24,7 +24,7 @@ DEFAULT_SEED = 20261028
 SPLITS = ("validation", "internal_test")
 # Inputs whose hashes go into every run's metadata, so a result can be traced to its code and data.
 TRACKED_SOURCES = ("train/questions.jsonl", "train/answers.jsonl", "train/calendar.csv", "train/rulebook.md",
-                   "src/app/*.py", "src/demo_lab/**/*.py", "src/demo_lab/resources/*",
+                   "src/datamate/engine_core/*.py", "src/datamate/**/*.py", "src/datamate/resources/*",
                    "training_code/**/*.py")
 
 
@@ -190,13 +190,13 @@ def evaluate_planner(config: LabConfig, questions: list[dict[str, Any]], truths:
                      use_view_solvers: bool = True, normalize_questions: bool = False,
                      lab_ingestion: bool = True) -> dict[str, Any]:
     """Run the lab planner (P0 + lab additions) on every question and score it (strict scorer)."""
-    from app.decision import DecisionController
-    from app.ingestion import get_workspace
-    from demo_lab.ingest.workspace import get_lab_workspace
-    from app.output import OutputFormatter
-    from app.temporal import TemporalEngine
-    from demo_lab.p0.planner import LabPlanner
-    from demo_lab.evaluation.scoring import compute_pa_metrics, score_answer
+    from datamate.engine_core.decision import DecisionController
+    from datamate.engine_core.ingestion import get_workspace
+    from datamate.ingest.workspace import get_lab_workspace
+    from datamate.engine_core.output import OutputFormatter
+    from datamate.engine_core.temporal import TemporalEngine
+    from datamate.solvers.planner import LabPlanner
+    from datamate.evaluation.scoring import compute_pa_metrics, score_answer
 
     planner = LabPlanner(TemporalEngine(str(config.root / "train/calendar.csv")),
                          use_view_solvers=use_view_solvers, normalize_questions=normalize_questions)

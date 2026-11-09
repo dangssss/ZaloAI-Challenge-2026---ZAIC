@@ -22,7 +22,7 @@ from typing import Any, Optional
 
 import pandas as pd
 
-from demo_lab.question.normalizer import fold_tokens
+from datamate.question.normalizer import fold_tokens
 
 # Accented words only: "kem" is also the topping "Kem cheese".
 SEPARATORS = re.compile(r"\s*(?:\+|,|;|\(|\)|\bkèm\b|\bthêm\b|\bvới\b|&)\s*", re.IGNORECASE)

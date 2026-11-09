@@ -4,13 +4,13 @@ import unittest
 
 import pandas as pd
 
-from app.temporal import TemporalEngine
-from demo_lab.engine.plan_context import CHANNEL_WORDS, _match_codes, resolve_period
-from demo_lab.engine.plan_executor import execute_plan
-from demo_lab.guard.answer_guard import asks_each_amount, asks_one_amount
-from demo_lab.ingest.workspace import _known_key_names, _text_under_money_name
-from demo_lab.p0.intent import contradiction
-from demo_lab.tests.test_plan_executor import AS_OF, _line, _shop
+from datamate.engine_core.temporal import TemporalEngine
+from datamate.engine.plan_context import CHANNEL_WORDS, _match_codes, resolve_period
+from datamate.engine.plan_executor import execute_plan
+from datamate.guard.answer_guard import asks_each_amount, asks_one_amount
+from datamate.ingest.workspace import _known_key_names, _text_under_money_name
+from datamate.solvers.intent import contradiction
+from tests.test_plan_executor import AS_OF, _line, _shop
 
 
 class PhraseTests(unittest.TestCase):

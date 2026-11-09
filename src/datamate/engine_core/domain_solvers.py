@@ -3,7 +3,7 @@ import calendar
 from datetime import datetime, timedelta
 from typing import Optional, Tuple, Any, List, Dict
 import pandas as pd
-from app.ingestion import strip_accents, BusinessWorkspace
+from datamate.engine_core.ingestion import strip_accents, BusinessWorkspace
 
 def parse_currency_str(val: Any) -> float:
     if val is None or pd.isna(val):
@@ -31,7 +31,7 @@ class PharmacySolver:
             if not t_id or not p_id or not p_name:
                 return None
 
-            from app.temporal import TemporalEngine
+            from datamate.engine_core.temporal import TemporalEngine
             from decimal import Decimal, ROUND_HALF_UP
             te = TemporalEngine()
             scope = te.resolve(question, as_of)
@@ -875,7 +875,7 @@ class PhoneStoreSolver:
         if "sono" not in ws.tables and "thumaycu" not in ws.tables:
             return None
 
-        from app.ingestion import parse_numeric, parse_date_str
+        from datamate.engine_core.ingestion import parse_numeric, parse_date_str
 
         # 1. Unanswerable address
         if any(k in q_clean for k in ["duong_nguyen_van_linh", "dia_chi", "tuyen_duong"]):
@@ -1165,9 +1165,9 @@ class DebtSolver:
             return None
 
         try:
-            from demo_lab.engine.plan_context import build_sales_context, Period, product_key
-            from demo_lab.engine.debt import debt_value, aged_debt
-            from app.temporal import TemporalEngine
+            from datamate.engine.plan_context import build_sales_context, Period, product_key
+            from datamate.engine.debt import debt_value, aged_debt
+            from datamate.engine_core.temporal import TemporalEngine
             import operator
 
             ctx = build_sales_context(ws)
@@ -1240,9 +1240,9 @@ class LotsSolver:
             return None
 
         try:
-            from demo_lab.engine.plan_context import build_sales_context
-            from demo_lab.engine.lots import lot_stock, in_window, expiring_value, items_by_expiry, of_product, nearest_expiry
-            from app.temporal import TemporalEngine
+            from datamate.engine.plan_context import build_sales_context
+            from datamate.engine.lots import lot_stock, in_window, expiring_value, items_by_expiry, of_product, nearest_expiry
+            from datamate.engine_core.temporal import TemporalEngine
 
             ctx = build_sales_context(ws)
             if not getattr(ctx, "views", None) or "lots" not in ctx.views.views or "stock_moves" not in ctx.views.views:
@@ -1274,7 +1274,7 @@ class LotsSolver:
             if any(k in q_clean for k in ["gan_het_han_nhat", "can_date_nhat", "can_date_nhut", "han_dung_ngay_nao", "co_han_dung"]):
                 prods = stock["product"].dropna().unique()
                 target_p = None
-                from demo_lab.engine.plan_context import product_key
+                from datamate.engine.plan_context import product_key
                 q_pk = product_key(question)
                 for p in prods:
                     p_pk = product_key(p)

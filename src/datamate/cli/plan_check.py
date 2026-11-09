@@ -1,6 +1,6 @@
 """Execute hand-written seed plans of train questions and score them against real answers.
 
-    python src/demo_lab/scripts/plan_check.py
+    python src/datamate/cli/plan_check.py
 """
 
 from __future__ import annotations
@@ -15,12 +15,12 @@ if str(ROOT / "src") not in sys.path:
 
 
 def check_seed_plans() -> list[dict]:
-    from demo_lab.ingest.workspace import get_lab_workspace
-    from app.temporal import TemporalEngine
-    from demo_lab.evaluation.runs import read_jsonl
-    from demo_lab.engine.plan_executor import execute_plan
-    from demo_lab.evaluation.plan_seeds import SEEDS
-    from demo_lab.evaluation.scoring import score_answer
+    from datamate.ingest.workspace import get_lab_workspace
+    from datamate.engine_core.temporal import TemporalEngine
+    from datamate.evaluation.runs import read_jsonl
+    from datamate.engine.plan_executor import execute_plan
+    from datamate.evaluation.plan_seeds import SEEDS
+    from datamate.evaluation.scoring import score_answer
 
     questions = {row["id"]: row for row in read_jsonl(ROOT / "train/questions.jsonl")}
     answers = {row["id"]: row for row in read_jsonl(ROOT / "train/answers.jsonl")}

@@ -4,10 +4,10 @@ import json
 import unittest
 from pathlib import Path
 
-from demo_lab.engine.query_plan import validate_plan
-from demo_lab.evaluation.plan_seeds import SEEDS
+from datamate.engine.query_plan import validate_plan
+from datamate.evaluation.plan_seeds import SEEDS
 
-ROOT = Path(__file__).resolve().parents[3]
+ROOT = Path(__file__).resolve().parents[1]
 
 
 def _rows(split):

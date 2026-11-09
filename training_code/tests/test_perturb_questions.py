@@ -4,7 +4,7 @@ import random
 import re
 import unittest
 
-from demo_lab.question.normalizer import fold
+from datamate.question.normalizer import fold
 from data_generation.perturb_questions import (MARK, filler, month_style, no_marks, short_forms, typo,
                                                 variants)
 

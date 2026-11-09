@@ -1,6 +1,6 @@
 # DataMate lab
 
-Hệ thống trả lời câu hỏi dữ liệu SME (Zalo AI Challenge 2026), dựng theo sơ đồ kiến trúc của README gốc. Mọi code nằm trong `demo_lab/`; `app/` được gọi như thư viện, không sửa. Thiết kế từng bước: [PIPELINE.md](PIPELINE.md). Chi tiết hệ thống Đối Chiếu Kép 5 Tầng & Chuẩn Hóa Từ Lóng SME: [DUAL_TRACK_CONSENSUS.md](DUAL_TRACK_CONSENSUS.md).
+Hệ thống trả lời câu hỏi dữ liệu SME (Zalo AI Challenge 2026), dựng theo sơ đồ kiến trúc của README gốc. Mọi code nằm trong `datamate/`; `engine_core/` (engine gốc) được gọi như thư viện, không sửa. Thiết kế từng bước: [PIPELINE.md](PIPELINE.md). Chi tiết hệ thống Đối Chiếu Kép 5 Tầng & Chuẩn Hóa Từ Lóng SME: [DUAL_TRACK_CONSENSUS.md](DUAL_TRACK_CONSENSUS.md).
 
 ```
 câu hỏi → 1 chuẩn hoá → 2 kỳ hỏi → 3 schema guard & router ─┬─ không hỗ trợ ─────────────► unanswerable
@@ -12,7 +12,7 @@ câu hỏi → 1 chuẩn hoá → 2 kỳ hỏi → 3 schema guard & router ─�
 ## Thư mục
 
 ```
-demo_lab/
+datamate/
 ├── DataMate_Lab.ipynb   notebook: chạy và quan sát mọi bước (bắt đầu từ đây)
 ├── DUAL_TRACK_CONSENSUS.md tài liệu chi tiết Đối Chiếu Kép 5 Tầng & Chuẩn Hóa Từ Lóng SME
 ├── PIPELINE.md          thiết kế từng bước pipeline và cơ chế đối chiếu DPC
@@ -25,7 +25,7 @@ demo_lab/
 ├── guard/               3,6,7 schema guard, router, verifier; spec_check: spec trái chữ của câu hỏi
 │                             (hỏi số ly mà tính tiền, nói "nhóm X" mà không lọc nhóm, lọc giá trị câu không nói)
 │                             thì hỏi lại mô hình một lần, vẫn trái thì bỏ trống
-├── p0/                  4a   solver P0 (app/planner.py + view solver của lab)
+├── p0/                  4a   solver P0 (engine_core/planner.py + view solver của lab)
 ├── llm/                 4b   nạp mô hình, prompt, QuerySpec, chọn luật rulebook liên quan
 ├── engine/              5    QuerySpec → SQL DuckDB; đường rulebook (Pandas); nợ, tồn, lô; đối chiếu DPC;
 │                             luật đọc từ câu cho sổ riêng (trả góp, sửa xe, điện thoại, sổ giao hàng, sổ hạn nợ)
@@ -38,16 +38,16 @@ demo_lab/
 ## Cài đặt (Windows, GPU NVIDIA)
 
 1. Cần `uv` trên PATH.
-2. Chạy `demo_lab/setup_local.ps1`: tạo `.venv` ở gốc repo, cài PyTorch CUDA, các gói trong `requirements-local.txt` (gồm JupyterLab) và kernel `DataMate Local GPU`.
+2. Chạy `datamate/setup_local.ps1`: tạo `.venv` ở gốc repo, cài PyTorch CUDA, các gói trong `requirements-local.txt` (gồm JupyterLab) và kernel `DataMate Local GPU`.
 3. Lần đầu chạy LLM sẽ tải weights Qwen3-4B (~8 GB). Mô hình chiếm khoảng 8 GB VRAM; đã chạy trên RTX 4060 Ti 16 GB.
 
 ## Chạy bằng notebook
 
 ```bash
-powershell -ExecutionPolicy Bypass -File demo_lab/open_lab.ps1
+powershell -ExecutionPolicy Bypass -File datamate/open_lab.ps1
 ```
 
-Hoặc mở `demo_lab/DataMate_Lab.ipynb` trong VS Code, chọn kernel `DataMate Local GPU`. Các mục:
+Hoặc mở `datamate/DataMate_Lab.ipynb` trong VS Code, chọn kernel `DataMate Local GPU`. Các mục:
 
 | Mục | Làm gì |
 |---|---|
@@ -68,15 +68,15 @@ Mọi lệnh chạy từ **gốc repo** bằng Python của `.venv` (máy không
 
 | Việc | Lệnh |
 |---|---|
-| Hỏi một câu, in từng bước | `.venv/Scripts/python.exe src/demo_lab/scripts/ask.py --shop biz_124 --as-of 2026-05-25 "Tháng 3/2026 doanh thu bao nhiêu?"` (thêm `--p0-only` để không cần GPU) |
-| Tạo file nộp | `.venv/Scripts/python.exe src/demo_lab/scripts/submit.py --set-dir public_test --out result/submission.jsonl` |
-| Cả luồng trên split train | `.venv/Scripts/python.exe src/demo_lab/scripts/run_pipeline.py --split train --limit 300 --policy llm_first` |
-| Cả luồng trên tập giữ lại | `.venv/Scripts/python.exe src/demo_lab/scripts/run_pipeline.py --split validation --policy router` |
-| So các cách điều hướng | `.venv/Scripts/python.exe src/demo_lab/scripts/policy_sim.py .cache/datamate_lab/<run>/trace.jsonl` |
+| Hỏi một câu, in từng bước | `.venv/Scripts/python.exe src/datamate/cli/ask.py --shop biz_124 --as-of 2026-05-25 "Tháng 3/2026 doanh thu bao nhiêu?"` (thêm `--p0-only` để không cần GPU) |
+| Tạo file nộp | `.venv/Scripts/python.exe src/datamate/cli/submit.py --set-dir public_test --out result/submission.jsonl` |
+| Cả luồng trên split train | `.venv/Scripts/python.exe src/datamate/cli/run_pipeline.py --split train --limit 300 --policy llm_first` |
+| Cả luồng trên tập giữ lại | `.venv/Scripts/python.exe src/datamate/cli/run_pipeline.py --split validation --policy router` |
+| So các cách điều hướng | `.venv/Scripts/python.exe src/datamate/cli/policy_sim.py .cache/datamate_lab/<run>/trace.jsonl` |
 | Học lại bảng tin cậy của router | `.venv/Scripts/python.exe training_code/data_generation/p0_records.py --split train` |
-| Kiểm tra executor theo luật | `.venv/Scripts/python.exe src/demo_lab/scripts/plan_check.py` |
+| Kiểm tra executor theo luật | `.venv/Scripts/python.exe src/datamate/cli/plan_check.py` |
 | Dựng lại từ vựng câu hỏi | `.venv/Scripts/python.exe training_code/data_generation/build_question_vocab.py` |
-| Unit test (không GPU) | `.venv/Scripts/python.exe -m unittest discover -s demo_lab/tests -t .` |
+| Unit test (không GPU) | `.venv/Scripts/python.exe -m unittest discover -s datamate/tests -t .` |
 
 - `--policy`: `router` (mặc định: P0 khi đáng tin, còn lại LLM), `llm_first`, `p0_first`, `p0_only`. `--model`: `Qwen3-4B` (mặc định), `Qwen2.5-1.5B`, `Phi-4-mini`, `Gemma-4-E2B`.
 - Qwen3-4B mặc định gộp adapter LoRA `models/finetune-20261031T223852Z` (`pipeline.DEFAULT_LORA`). Thư mục checkpoints không nằm trong git: máy không có adapter thì chạy mô hình gốc và in một dòng báo. `--no-lora` chạy mô hình gốc, `--lora-path <thư mục>` chọn adapter khác.
@@ -103,11 +103,11 @@ Câu hỏi train chỉ phủ một số dạng; rulebook còn định nghĩa nh�
 |---|---|
 | Sinh (2 câu mỗi dạng mỗi shop) | `.venv/Scripts/python.exe training_code/data_generation/synth_questions.py --per-family 2` |
 | Chấm P0 theo dạng câu | `.venv/Scripts/python.exe training_code/data_generation/synth_questions.py --eval-p0 validation` |
-| Chấm cả pipeline (server đang chạy) | `.venv/Scripts/python.exe src/demo_lab/scripts/run_pipeline.py --split validation --synthetic .cache/datamate_lab/synth/validation --policy router --backend vllm_api --vllm-url http://localhost:8000/v1` (report có `status_by_family`) |
+| Chấm cả pipeline (server đang chạy) | `.venv/Scripts/python.exe src/datamate/cli/run_pipeline.py --split validation --synthetic .cache/datamate_lab/synth/validation --policy router --backend vllm_api --vllm-url http://localhost:8000/v1` (report có `status_by_family`) |
 
 ## Log hệ thống
 
-Mọi script ở `scripts/` (trừ `validate_submission.py`, viết để chạy độc lập, và `plan_check.py`) ghi một thư mục log mỗi lần chạy, kể cả `train_unsloth_lora.py` trong môi trường huấn luyện riêng (`runlog.py` chỉ dùng thư viện chuẩn; thêm sự kiện `train_step` mỗi lần trainer báo loss, learning rate, grad norm), `demo_lab/logs/<YYYYmmdd-HHMMSS>_<tên script>/`; đổi chỗ bằng biến môi trường `DATAMATE_LOG_DIR`.
+Mọi script ở `scripts/` (trừ `validate_submission.py`, viết để chạy độc lập, và `plan_check.py`) ghi một thư mục log mỗi lần chạy, kể cả `train_unsloth_lora.py` trong môi trường huấn luyện riêng (`runlog.py` chỉ dùng thư viện chuẩn; thêm sự kiện `train_step` mỗi lần trainer báo loss, learning rate, grad norm), `logs/<YYYYmmdd-HHMMSS>_<tên script>/`; đổi chỗ bằng biến môi trường `DATAMATE_LOG_DIR`.
 
 | File | Nội dung |
 |---|---|
@@ -116,7 +116,7 @@ Mọi script ở `scripts/` (trừ `validate_submission.py`, viết để chạy
 | `resources.jsonl` | mỗi 2 giây: CPU %, RAM của tiến trình (gồm tiến trình con), CPU %, RAM % của máy, bộ nhớ và % dùng GPU (`nvidia-smi`, gồm cả server vLLM) |
 | `summary.json` | lệnh, commit git, giờ bắt đầu / kết thúc, trạng thái (`ok` / `error` kèm traceback / `interrupted`), thời gian từng giai đoạn, chỉ số (PA, số đúng / sai ...), tổng kết câu hỏi (loại đáp án, nhánh, giây theo bước: tổng / trung bình / p95 / max, lượt gọi LLM và token, lỗi), đỉnh và trung bình tài nguyên |
 
-`demo_lab/logs/runs.jsonl` thêm một dòng mỗi lần chạy (tên, thư mục, giờ, số giây, trạng thái, commit, tham số) để xem lại lịch sử. Gọi pipeline ngoài một lượt chạy (notebook, test) thì không ghi gì.
+`logs/runs.jsonl` thêm một dòng mỗi lần chạy (tên, thư mục, giờ, số giây, trạng thái, commit, tham số) để xem lại lịch sử. Gọi pipeline ngoài một lượt chạy (notebook, test) thì không ghi gì.
 
 ## Quy tắc dữ liệu
 

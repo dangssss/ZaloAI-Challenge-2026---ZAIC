@@ -21,21 +21,21 @@ from typing import Any, Optional
 
 import pandas as pd
 
-from app.output import OutputFormatter
-from app.temporal import TemporalEngine
-from demo_lab.question.entity_linker import link
-from demo_lab.engine.plan_context import (
+from datamate.engine_core.output import OutputFormatter
+from datamate.engine_core.temporal import TemporalEngine
+from datamate.question.entity_linker import link
+from datamate.engine.plan_context import (
     RECORDED_COLUMNS, Period, PlanError, check_coverage, coded_values, compare_period, customer_display, item_key,
     product_key, require_recorded, resolve_name, resolve_period,
 )
-from demo_lab.engine.plan_executor import (COMPARISONS, _round_half_up, _split, execute_plan, not_answerable,
+from datamate.engine.plan_executor import (COMPARISONS, _round_half_up, _split, execute_plan, not_answerable,
                                            word_rule_answer)
-from demo_lab.llm.query_spec import Condition, Measure, QuerySpec
-from demo_lab.question.normalizer import fold, fold_tokens
-from demo_lab.ingest.canonical_views import name_key as view_key
-from demo_lab.ingest.semantic_layer import VIEW_DOCS, SemanticLayer, get_layer
-from demo_lab.engine.state_sql import DEBT_SQL_METRICS, stock_at
-from demo_lab.engine.state_sql import debt_value as state_debt_value
+from datamate.llm.query_spec import Condition, Measure, QuerySpec
+from datamate.question.normalizer import fold, fold_tokens
+from datamate.ingest.canonical_views import name_key as view_key
+from datamate.ingest.semantic_layer import VIEW_DOCS, SemanticLayer, get_layer
+from datamate.engine.state_sql import DEBT_SQL_METRICS, stock_at
+from datamate.engine.state_sql import debt_value as state_debt_value
 
 # Business columns that the rulebook path understands, and what it calls them.
 LEGACY_FILTERS = {"product": "product", "product_code": "product", "category": "category",
@@ -537,7 +537,7 @@ def execute_hybrid_duckdb(question: dict[str, Any], spec: Any, ws: Any,
     try:
         layer = get_layer(ws)
         if isinstance(spec, dict):
-            from demo_lab.llm.query_spec import parse_spec
+            from datamate.llm.query_spec import parse_spec
             spec = parse_spec(spec, layer)
         if spec is None or not getattr(spec, "answerable", False):
             return None, "unanswerable_spec"

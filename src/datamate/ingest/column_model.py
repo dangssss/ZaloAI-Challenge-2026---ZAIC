@@ -27,8 +27,8 @@ from typing import Any, Optional
 
 import pandas as pd
 
-from demo_lab.llm.column_roles import COLUMN_LORA, ask, column_prompt, messages, read_role
-from demo_lab.paths import RUNS_DIR
+from datamate.llm.column_roles import COLUMN_LORA, ask, column_prompt, messages, read_role
+from datamate.paths import RUNS_DIR
 
 TARGETS = {"channel": "_channel", "payment_method": "_payment_method", "customer_group": "_customer_group",
            "staff": "_seller", "category": "_category"}
@@ -92,7 +92,7 @@ def model_columns(frame: pd.DataFrame, wanted: dict[str, str], table: str, label
     the README's words for a column (loaded name -> description): the rules did not read a
     role in them, the model may.
     """
-    from demo_lab.runlog import current
+    from datamate.runlog import current
     if not wanted or not enabled():
         return {}
     raw = [c for c in frame.columns if not str(c).startswith("_")]

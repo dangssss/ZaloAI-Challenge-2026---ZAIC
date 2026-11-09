@@ -2,8 +2,8 @@ import re
 import unicodedata
 from typing import Dict, Any, Optional, Tuple, List
 import pandas as pd
-from app.temporal import TemporalEngine, TimeScope
-from app.ingestion import BusinessWorkspace, strip_accents, normalize_text, parse_numeric
+from datamate.engine_core.temporal import TemporalEngine, TimeScope
+from datamate.engine_core.ingestion import BusinessWorkspace, strip_accents, normalize_text, parse_numeric
 
 WALK_IN_CUSTOMERS = {
     'khach_le', 'khach_vãng_lai', 'khach_vang_lai', 'kl', 'le', 'le_', 'vang_lai', 'vl', 'khach_le_vl', 'khach_hang_le'
@@ -175,7 +175,7 @@ class SemanticPlanner:
                 elif answer_type != "list":
                     return "abstain", None, 0.0, f"Type mismatch: expected list but got {answer_type}"
         # DPC & Boundary Sanity Guard
-        from app.verifier import DPCVerifier
+        from datamate.engine_core.verifier import DPCVerifier
         if ws is None:
             return answer_type, raw_val, confidence, reason
         verifier = DPCVerifier(ws)
@@ -241,7 +241,7 @@ class SemanticPlanner:
                 return "unanswerable", None, 0.95, "Dữ liệu doanh nghiệp không có theo dõi công nợ"
 
         # Domain-specific specialized solvers (P0 Execution)
-        from app.domain_solvers import PharmacySolver, RepairShopSolver, PhoneStoreSolver, MomBabySolver, DebtSolver, LotsSolver
+        from datamate.engine_core.domain_solvers import PharmacySolver, RepairShopSolver, PhoneStoreSolver, MomBabySolver, DebtSolver, LotsSolver
         
         is_asking_purchase = any(k in q_clean for k in ["gia_nhap", "nhap_binh_quan", "gia_mua", "nhap_vao_gia", "binh_quan_mot_thung", "binh_quan_mot_hop", "binh_quan_mot_cay", "binh_quan_mot_lon", "binh_quan_mot_chai", "binh_quan_mot_bo"])
         is_asking_staff = any(k in q_clean for k in ["nguoi_ban", "nhan_vien", "seller"]) or bool(re.search(r'\b(NV\d{3,4})\b', q_raw, re.I))

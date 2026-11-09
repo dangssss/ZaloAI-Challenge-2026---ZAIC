@@ -14,10 +14,10 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Optional
 
-from demo_lab.evaluation.runs import SPLITS, LabConfig, load_split, percentile, prepare_run, split_by_shop, write_json
-from demo_lab.evaluation.scoring import compute_pa_metrics, score_answer
-from demo_lab.paths import ROOT, RUNS_DIR
-from demo_lab.pipeline import Pipeline, answer_all, trace_row
+from datamate.evaluation.runs import SPLITS, LabConfig, load_split, percentile, prepare_run, split_by_shop, write_json
+from datamate.evaluation.scoring import compute_pa_metrics, score_answer
+from datamate.paths import ROOT, RUNS_DIR
+from datamate.pipeline import Pipeline, answer_all, trace_row
 
 SAMPLE_SEED = 20261030  # the same --limit sample every time
 

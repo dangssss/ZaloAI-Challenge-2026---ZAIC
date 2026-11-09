@@ -6,8 +6,8 @@ from unittest import mock
 
 import pandas as pd
 
-from demo_lab.ingest import column_model
-from demo_lab.ingest.attributes import fill
+from datamate.ingest import column_model
+from datamate.ingest.attributes import fill
 
 
 def _sales(**columns) -> pd.DataFrame:

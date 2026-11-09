@@ -1,9 +1,9 @@
 #!/bin/bash
-# vLLM server for demo_lab's vllm_api backend, inside WSL (vLLM runs on Linux only).
+# vLLM server for datamate's vllm_api backend, inside WSL (vLLM runs on Linux only).
 #
-#   wsl -d Ubuntu -- bash src/demo_lab/scripts/vllm_wsl.sh setup     # once: uv, Python 3.12 env, vLLM, a C compiler
-#   wsl -d Ubuntu -- bash src/demo_lab/scripts/vllm_wsl.sh serve [adapter dir] [column adapter dir]
-#   python src/demo_lab/scripts/run_pipeline.py --split internal_test --backend vllm_api --vllm-url http://localhost:8000/v1
+#   wsl -d Ubuntu -- bash src/datamate/cli/vllm_wsl.sh setup     # once: uv, Python 3.12 env, vLLM, a C compiler
+#   wsl -d Ubuntu -- bash src/datamate/cli/vllm_wsl.sh serve [adapter dir] [column adapter dir]
+#   python src/datamate/cli/run_pipeline.py --split internal_test --backend vllm_api --vllm-url http://localhost:8000/v1
 #
 # No sudo needed: WSL's Ubuntu has no pip or gcc, so uv brings Python and zig's clang stands in
 # for the C compiler Triton builds its kernels with. The base model is read from the Windows

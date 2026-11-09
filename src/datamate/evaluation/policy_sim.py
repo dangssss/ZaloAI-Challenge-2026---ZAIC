@@ -13,8 +13,8 @@ from collections import Counter
 from pathlib import Path
 from typing import Any, Callable
 
-from demo_lab.guard.router import TRUST_MIN, TrustTable, signature
-from demo_lab.evaluation.scoring import score_answer
+from datamate.guard.router import TRUST_MIN, TrustTable, signature
+from datamate.evaluation.scoring import score_answer
 
 ABSTAIN = {"type": "abstain"}
 Policy = Callable[[dict[str, Any], TrustTable], dict[str, Any]]

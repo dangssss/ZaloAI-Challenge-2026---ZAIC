@@ -7,8 +7,8 @@ from unittest import mock
 import duckdb
 import pandas as pd
 
-from app.temporal import TemporalEngine
-from demo_lab.paths import TRAIN_DIR
+from datamate.engine_core.temporal import TemporalEngine
+from datamate.paths import TRAIN_DIR
 
 AS_OF = "2026-03-31"
 
@@ -44,14 +44,14 @@ class SolverTests(unittest.TestCase):
         cls.ws = _workspace(_sales())
 
     def test_order_count_counts_valid_orders(self):
-        from demo_lab.p0.order_solvers import solve_order_count
+        from datamate.solvers.order_solvers import solve_order_count
         result = solve_order_count("Tháng 3/2026 có bao nhiêu đơn hàng?", AS_OF, self.ws, self.engine)
         self.assertEqual(result[:2], ("number", 5))
         result = solve_order_count("Số đơn hủy trong tháng 3/2026 là mấy?", AS_OF, self.ws, self.engine)
         self.assertEqual(result[:2], ("number", 1))
 
     def test_order_count_leaves_other_counts_alone(self):
-        from demo_lab.p0.order_solvers import solve_order_count
+        from datamate.solvers.order_solvers import solve_order_count
         for question in ["Tháng 3/2026 ca sáng có bao nhiêu đơn hàng?",
                          "Tháng 3/2026 số đơn ca chiều hơn hay kém ca sáng bao nhiêu %?",
                          "Tháng 3/2026 có bao nhiêu đơn từ 100.000 đồng trở lên?",
@@ -61,7 +61,7 @@ class SolverTests(unittest.TestCase):
                 self.assertIsNone(solve_order_count(question, AS_OF, self.ws, self.engine))
 
     def test_specific_product_sums_sales_and_leaves_stock_alone(self):
-        from demo_lab.p0.product_solvers import solve_specific_product
+        from datamate.solvers.product_solvers import solve_specific_product
         ws = _workspace(_sales().assign(_qty=1.0))
         result = solve_specific_product("Tháng 3/2026 bánh mì bán ra bao nhiêu?", AS_OF, ws, self.engine)
         self.assertEqual(result[:2], ("number", 5))
@@ -72,7 +72,7 @@ class SolverTests(unittest.TestCase):
                 self.assertIsNone(solve_specific_product(question, AS_OF, ws, self.engine))
 
     def test_customer_threshold_skips_walk_ins_and_shares(self):
-        from demo_lab.p0.customer_solvers import solve_customer_threshold
+        from datamate.solvers.customer_solvers import solve_customer_threshold
         # KH1 is written "Khách A" and "Khách A 0912345678": one customer (§9); the walk-in has no key
         lines = pd.DataFrame({"order_id": ["O1", "O2", "O3", "O4", "O5", "O6"],
                               "day": ["2026-03-02", "2026-03-05", "2026-03-09", "2026-03-12", "2026-03-15", "2026-03-20"],
@@ -88,7 +88,7 @@ class SolverTests(unittest.TestCase):
             "Khách tháng 3/2026 mua từ 2 đơn trở lên là bao nhiêu % tổng số khách?", AS_OF, ws, self.engine))
 
     def test_payment_revenue_one_or_two_methods(self):
-        from demo_lab.p0.payment_solver import solve_payment_revenue
+        from datamate.solvers.payment_solver import solve_payment_revenue
         result = solve_payment_revenue("Tháng 3/2026 doanh thu các đơn trả bằng tiền mặt là bao nhiêu?",
                                        AS_OF, self.ws, self.engine)
         self.assertEqual(result[:2], ("number", 330000))
@@ -97,12 +97,12 @@ class SolverTests(unittest.TestCase):
         self.assertEqual(result[:2], ("list", [70000, 330000]))
 
     def test_debt_table_leaves_age_buckets_alone(self):
-        from demo_lab.p0.table_solver import solve_table
+        from datamate.solvers.table_solver import solve_table
         self.assertIsNone(solve_table("tuổi nợ khách đến hết ngày 31/03/2026: số tiền còn nợ của nhóm 0–7 ngày, "
                                       "8–15 ngày, trên 15 ngày lần lượt là bao nhiêu", AS_OF, self.ws, self.engine))
 
     def test_purchase_minus_sales_skips_pack_products(self):
-        from demo_lab.p0 import stock_change_solver
+        from datamate.solvers import stock_change_solver
         purchase = pd.DataFrame({"product": ["Telfast HD 180mg hộp 3 vỉ x 10 viên"], "receipt_date": ["2026-03-01"],
                                  "is_cancelled": [False], "base_qty": [30.0]})
         views = SimpleNamespace(views={"purchase": purchase})
@@ -112,7 +112,7 @@ class SolverTests(unittest.TestCase):
                 AS_OF, self.ws, self.engine))
 
     def test_unanswerable_only_when_the_shop_has_no_such_data(self):
-        from demo_lab.p0.unanswerable_solver import solve_unanswerable
+        from datamate.solvers.unanswerable_solver import solve_unanswerable
         question = "Lô Oresol gần hết hạn nhất có hạn dùng ngày nào?"
         without = _workspace(_sales(), SimpleNamespace(views=SimpleNamespace(views={}),
                                                        lines=pd.DataFrame({"customer_group": [""]})))
@@ -123,7 +123,7 @@ class SolverTests(unittest.TestCase):
         self.assertIsNone(solve_unanswerable(question, AS_OF, with_lots, self.engine))
 
     def test_unanswerable_finds_customer_groups_joined_from_the_customer_list(self):
-        from demo_lab.p0.unanswerable_solver import solve_unanswerable
+        from datamate.solvers.unanswerable_solver import solve_unanswerable
         sales = _sales().assign(_customer_group="")
         context = SimpleNamespace(views=SimpleNamespace(views={}),
                                   lines=pd.DataFrame({"customer_group": ["Sỉ", "Lẻ", ""]}))
@@ -133,7 +133,7 @@ class SolverTests(unittest.TestCase):
                                             self.engine)[0], "unanswerable")
 
     def test_customer_details_are_not_glue_or_pipes(self):
-        from demo_lab.p0.unanswerable_solver import solve_unanswerable
+        from datamate.solvers.unanswerable_solver import solve_unanswerable
         context = SimpleNamespace(views=SimpleNamespace(views={}), lines=pd.DataFrame({"customer_group": [""]}))
         ws = _workspace(_sales(), context)
         self.assertEqual(solve_unanswerable("Khách nữ mua bao nhiêu tiền tháng 3/2026?", AS_OF, ws,
@@ -142,25 +142,25 @@ class SolverTests(unittest.TestCase):
                                              AS_OF, ws, self.engine))
 
     def test_product_link_needs_the_name_written_together(self):
-        from demo_lab.p0.product_solvers import solve_specific_product
+        from datamate.solvers.product_solvers import solve_specific_product
         sales = _sales().assign(_qty=1.0, _product=["Trà đá"] * 6)
         ws = _workspace(sales)
         self.assertIsNone(solve_specific_product(
             "Tháng 3/2026 khách trả nợ cho các đơn đã mua chịu tổng cộng bao nhiêu tiền?", AS_OF, ws, self.engine))
 
     def test_top_k_products_with_chay_nhat(self):
-        from demo_lab.p0.ranking_solvers import family
+        from datamate.solvers.ranking_solvers import family
         self.assertEqual(family("liet ke 5 mat hang chay nhat thang 10/2025"), "top_products")
         self.assertEqual(family("mặt hàng nào chạy nhất tháng 10/2025"), "best_seller")
 
     def test_unsold_count_with_words_between(self):
-        from demo_lab.p0.ranking_solvers import family
+        from datamate.solvers.ranking_solvers import family
         self.assertEqual(family("Có bao nhiêu mặt hàng vẫn đang bán mà trong giai đoạn từ 12/02/2026 đến hết "
                                 "18/02/2026 không bán ra được cái nào?"), "unsold_items_count")
         self.assertNotEqual(family("Có bao nhiêu mặt hàng bán ra được trong tháng 2/2026?"), "unsold_items_count")
 
     def test_top_revenue_item_of_a_named_group(self):
-        from demo_lab.p0.ranking_solvers import solve_group_top_revenue
+        from datamate.solvers.ranking_solvers import solve_group_top_revenue
         lines = pd.DataFrame({
             "day": ["2026-03-02", "2026-03-05", "2026-03-09", "2026-03-12"],
             "order_valid": [True, True, True, False],
@@ -183,14 +183,14 @@ class SolverTests(unittest.TestCase):
                 self.assertIsNone(solve_group_top_revenue(question, AS_OF, ws, self.engine))
 
     def test_whole_shop_unit_count_with_words_between(self):
-        from demo_lab.p0.unit_solvers import _whole_shop_unit
+        from datamate.solvers.unit_solvers import _whole_shop_unit
         self.assertTrue(_whole_shop_unit("2 tuan qua tiem ban duoc tong cong may ly"))
         self.assertTrue(_whole_shop_unit("tuan nay quan ban duoc bao nhieu dia?"))
         self.assertFalse(_whole_shop_unit("thang 5/2025 mat hang ma heo nuong ban duoc bao nhieu dia"))
         self.assertFalse(_whole_shop_unit("thang nay otrivin xit mui ban duoc bao nhieu chai"))  # names an item
 
     def test_ranking_families_in_other_words(self):
-        from demo_lab.p0.ranking_solvers import family
+        from datamate.solvers.ranking_solvers import family
         cases = {"11/2025 khách đông nhất vào mấy giờ?": "peak_hour", "Trong th11/2025, khung giờ nào đông đơn nhất?": "peak_hour",
                  "Ngay nao trong 4/2025 co nhieu don nhat rua?": "busiest_day",
                  "tháng 5 năm 2025 khách nào ghé mua nhiều ngày nhất?": "loyal_customer",
@@ -207,7 +207,7 @@ class SolverTests(unittest.TestCase):
         self.assertNotEqual(family("mai mua nhieu don nhat"), "most_orders_customer")
 
     def test_months_written_any_way_and_spans(self):
-        from demo_lab.p0.sequence_solvers import asked_months
+        from datamate.solvers.sequence_solvers import asked_months
         keys = lambda q: [m for m, _, _ in asked_months(q, "2026-08-01")]
         self.assertEqual(keys("Doanh thu tháng 4/2026, thang 5/2026, thang 6 nam 2026 lan luot"), ["2026-04", "2026-05", "2026-06"])
         self.assertEqual(keys("Từ tháng 7/2025 đến tháng 9/25, tháng nào ít tiền nhất"), ["2025-07", "2025-08", "2025-09"])
@@ -224,22 +224,22 @@ class SolverTests(unittest.TestCase):
                          ["2025-12", "2026-01", "2026-02"])
 
     def test_a_price_branch_needs_a_price_word(self):
-        from demo_lab.p0.intent import contradiction
+        from datamate.solvers.intent import contradiction
         self.assertEqual(contradiction("Nước giặt xả tháng 9/2025 tiền bán bao nhiêu vậy?", "number",
                                        "planner E2. Product unit price"), "price_unasked")  # "giặt" is not "giá"
         self.assertIsNone(contradiction("Giá bán Bia Tiger lon tháng 5 là bao nhiêu?", "number",
                                         "planner E2. Product unit price"))
 
     def test_change_reads_months_written_bare(self):
-        from demo_lab.p0.percent_solvers import _explicit_months, _q
+        from datamate.solvers.percent_solvers import _explicit_months, _q
         self.assertEqual(_explicit_months(_q("So voi 2/2025, doanh thu thang 2/2026 tang may %")), [(2, 2025), (2, 2026)])
         self.assertEqual(_explicit_months(_q("So với tháng 5/2025, doanh thu 05/2026 tăng mấy %")), [(5, 2025), (5, 2026)])
         self.assertEqual(_explicit_months(_q("ngày 16/03/2025 so với tháng 2/2025")), [(2, 2025)])  # a day, not March
 
     def test_change_against_a_month_after_bare_so(self):
         # "so tháng 4/2025" (no "với") still names the base month, not the month before
-        from demo_lab.engine.plan_context import Period
-        from demo_lab.p0.percent_solvers import _comparison_pair
+        from datamate.engine.plan_context import Period
+        from datamate.solvers.percent_solvers import _comparison_pair
         shown, base = _comparison_pair("Doanh thu tháng 4/2026 tăng bao nhiêu % so tháng 4/2025?",
                                        Period("2026-04-01", "2026-04-30"))
         self.assertEqual((shown.start, base.start), ("2026-04-01", "2025-04-01"))
@@ -247,19 +247,19 @@ class SolverTests(unittest.TestCase):
         self.assertEqual(base.start, "2026-03-01")  # one month only: the month before
 
     def test_same_days_of_last_month(self):
-        from demo_lab.engine.plan_context import Period, compare_period
+        from datamate.engine.plan_context import Period, compare_period
         base = compare_period(Period("2026-08-01", "2026-08-17", "2025-08-01", "2025-08-17"), "same_days_previous_month")
         self.assertEqual((base.start, base.end), ("2026-07-01", "2026-07-17"))
         base = compare_period(Period("2026-03-01", "2026-03-31"), "same_days_previous_month")
         self.assertEqual((base.start, base.end), ("2026-02-01", "2026-02-28"))
 
     def test_whole_shop_unit_with_a_trailing_clause(self):
-        from demo_lab.p0.unit_solvers import _whole_shop_unit
+        from datamate.solvers.unit_solvers import _whole_shop_unit
         self.assertTrue(_whole_shop_unit("14 ngay gan nhat tiem ban ra tong cong may loc, tinh moi mat hang?"))
         self.assertFalse(_whole_shop_unit("thang nay mat hang sua ban ra tong cong may hop"))
 
     def test_repair_models_written_short_are_one_model(self):
-        from demo_lab.engine.repair_shop import _model_of
+        from datamate.engine.repair_shop import _model_of
         self.assertEqual(_model_of("wave alpha 50K2-994.07"), "wave alpha")
         self.assertEqual(_model_of("Wave α 59F3-176.76"), "wave alpha")
         self.assertEqual(_model_of("AB 72B2-643.38"), "air blade")
@@ -267,7 +267,7 @@ class SolverTests(unittest.TestCase):
         self.assertEqual(_model_of("SHmode 59E1-603.87"), "sh mode")
 
     def test_a_topping_in_the_drink_cell_is_its_own_item(self):
-        from demo_lab.engine.plan_context import split_toppings
+        from datamate.engine.plan_context import split_toppings
         lines = pd.DataFrame({"product": ["Cà phê sữa (M) + Trân châu đen (7.000đ)", "Topping Trân châu đen", "Trà sữa (M) + 2 Pudding (20.000đ)"],
                               "qty": [2.0, 1.0, 1.0], "base_qty": [2.0, 1.0, 1.0], "amount": [72000.0, 7000.0, 55000.0],
                               "cost": [None, None, None], "price": [None, None, None]})
@@ -277,7 +277,7 @@ class SolverTests(unittest.TestCase):
                                ("Topping Trân châu đen", 2.0, 14000.0), ("Trà sữa (M)", 1.0, 35000.0)])
 
     def test_owner_purchase_notebook_keeps_its_lines(self):
-        from demo_lab.ingest.canonical_views import FALLBACK_SECTIONS
+        from datamate.ingest.canonical_views import FALLBACK_SECTIONS
         notebook = FALLBACK_SECTIONS["sotay_nhaphang"]
         self.assertEqual(notebook["thanh_tien"], "tiền nhập của cả dòng")
         self.assertEqual(notebook["product"], "tên hàng")
@@ -285,7 +285,7 @@ class SolverTests(unittest.TestCase):
 
 class GrossProfitTests(unittest.TestCase):
     def test_only_the_shops_total_is_answered(self):
-        from demo_lab.p0.profit_solver import solve_gross_profit
+        from datamate.solvers.profit_solver import solve_gross_profit
         # an item, a ranking or a breakdown is another solver's question; ws is never read
         for question in ("Hàng nào có lãi gộp cao nhất tháng 5/2025?",
                          "top 3 sản phẩm lời gộp nhiều nhất tháng này",

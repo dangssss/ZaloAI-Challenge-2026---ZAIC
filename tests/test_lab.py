@@ -5,8 +5,8 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from demo_lab.evaluation.runs import LabConfig, percentile, preflight, prepare_run, split_by_shop
-from demo_lab.evaluation.scoring import compute_pa_metrics, score_answer
+from datamate.evaluation.runs import LabConfig, percentile, preflight, prepare_run, split_by_shop
+from datamate.evaluation.scoring import compute_pa_metrics, score_answer
 
 
 def _write_train_data(root: Path, shops: int = 10) -> None:
@@ -128,7 +128,7 @@ class ScoringTests(unittest.TestCase):
 
 class ModelReportTests(unittest.TestCase):
     def test_llm_summary_counts_valid_specs_retries_and_speed(self):
-        from demo_lab.evaluation.runner import llm_summary
+        from datamate.evaluation.runner import llm_summary
         calls = [{"errors": [], "retried": False, "latency_seconds": 2.0, "output_tokens": 40},
                  {"errors": ["bad column"], "retried": True, "latency_seconds": 6.0, "output_tokens": 80}]
         summary = llm_summary(calls)
@@ -137,7 +137,7 @@ class ModelReportTests(unittest.TestCase):
         self.assertEqual(llm_summary([]), {"calls": 0})
 
     def test_comparison_row_reports_the_llm_branch_precision(self):
-        from demo_lab.evaluation.model_compare import _row
+        from datamate.evaluation.model_compare import _row
         report = {"questions": 10, "metrics": {"PA": 0.4, "Correct": 6, "Incorrect": 2, "Abstain": 2},
                   "status_by_branch": {"llm": {"correct": 3, "incorrect": 1, "abstain": 2}, "p0": {"correct": 3}},
                   "llm": {"valid_spec_rate": 0.9}}

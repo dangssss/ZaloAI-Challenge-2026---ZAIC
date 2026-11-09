@@ -5,8 +5,8 @@ from types import SimpleNamespace
 
 import pandas as pd
 
-from demo_lab.ingest.canonical_views import CanonicalViews
-from demo_lab.p0.view_solvers import answer, family, solve
+from datamate.ingest.canonical_views import CanonicalViews
+from datamate.solvers.view_solvers import answer, family, solve
 
 
 def _views(complete=True, with_purchase=True):

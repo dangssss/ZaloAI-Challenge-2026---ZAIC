@@ -17,12 +17,12 @@ import json
 import re
 from typing import Any, Optional
 
-from demo_lab.engine.query_plan import COMPARE_KINDS, OPERATION_TYPES, OPERATIONS
-from demo_lab.llm.examples import ExampleStore, compact, render
-from demo_lab.llm.query_spec import AGGREGATIONS, FILTER_OPS, METRICS, QuerySpec, parse_spec
-from demo_lab.question.normalizer import fold, fold_tokens
-from demo_lab.llm.rulebook import Rule, relevant_rules
-from demo_lab.ingest.semantic_layer import VIEW_DATE_COLUMNS, VIEW_DOCS, SemanticLayer
+from datamate.engine.query_plan import COMPARE_KINDS, OPERATION_TYPES, OPERATIONS
+from datamate.llm.examples import ExampleStore, compact, render
+from datamate.llm.query_spec import AGGREGATIONS, FILTER_OPS, METRICS, QuerySpec, parse_spec
+from datamate.question.normalizer import fold, fold_tokens
+from datamate.llm.rulebook import Rule, relevant_rules
+from datamate.ingest.semantic_layer import VIEW_DATE_COLUMNS, VIEW_DOCS, SemanticLayer
 
 RAW_TABLES_SHOWN = 3
 RULES_SHOWN = 4
@@ -228,7 +228,7 @@ def extract_json(text: str) -> Optional[dict[str, Any]]:
 
     # Heal truncated JSON when generation is cut off mid-stream
     try:
-        from demo_lab.llm.local_model import heal_truncated_json
+        from datamate.llm.local_model import heal_truncated_json
         healed = heal_truncated_json(text[start:])
         value = json.loads(healed)
         if isinstance(value, dict):

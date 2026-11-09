@@ -6,11 +6,11 @@ from types import SimpleNamespace
 import duckdb
 import pandas as pd
 
-from app.temporal import TemporalEngine
-from demo_lab.engine.query_engine import SqlQuery, _sql_operate, cross_check, to_legacy_plan
-from demo_lab.llm.query_spec import parse_spec
-from demo_lab.ingest.semantic_layer import SemanticLayer
-from demo_lab.ingest.shop_profile import ShopProfile, _column_kind, _profile_table
+from datamate.engine_core.temporal import TemporalEngine
+from datamate.engine.query_engine import SqlQuery, _sql_operate, cross_check, to_legacy_plan
+from datamate.llm.query_spec import parse_spec
+from datamate.ingest.semantic_layer import SemanticLayer
+from datamate.ingest.shop_profile import ShopProfile, _column_kind, _profile_table
 
 AS_OF = "2026-03-31"
 
@@ -114,8 +114,8 @@ class StateSqlTests(unittest.TestCase):
         return SemanticLayer("demo", conn, profile, context, views={}, state_views=("debt_orders", "stock_moves"))
 
     def test_debt_measures(self):
-        from demo_lab.engine.plan_context import Period
-        from demo_lab.engine.state_sql import debt_value
+        from datamate.engine.plan_context import Period
+        from datamate.engine.state_sql import debt_value
         layer = self._layer()
         self.assertEqual(debt_value(layer, "debt_outstanding", None, "2026-03-05"), 100000.0)  # A 60k + B 40k
         self.assertEqual(debt_value(layer, "debt_outstanding", None, "2026-03-10"), 40000.0)
@@ -126,7 +126,7 @@ class StateSqlTests(unittest.TestCase):
         self.assertEqual(debt_value(layer, "debt_repaid", march, AS_OF), 70000.0)
 
     def test_stock_from_lot_moves_skips_cancelled_orders(self):
-        from demo_lab.engine.state_sql import stock_at
+        from datamate.engine.state_sql import stock_at
         layer = self._layer()
         self.assertEqual(stock_at(layer, "tra", "2026-03-04"), 7.0)
         self.assertEqual(stock_at(layer, "tra", "2026-03-01"), 10.0)

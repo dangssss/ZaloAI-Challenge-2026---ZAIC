@@ -16,8 +16,8 @@ from __future__ import annotations
 import re
 from typing import Any, Optional
 
-from demo_lab.engine.plan_context import build_sales_context
-from demo_lab.question.normalizer import fold
+from datamate.engine.plan_context import build_sales_context
+from datamate.question.normalizer import fold
 
 Result = tuple[str, Any, float, Optional[str]]
 CONFIDENCE = 0.95
@@ -47,8 +47,8 @@ def _groups(ws: Any) -> list[str]:
 
 def _sells_on_credit(ws: Any) -> bool:
     """The shop records payments and some order was paid on credit: the debt solvers answer it (§4)."""
-    from demo_lab.engine.debt import CREDIT_CODES
-    from demo_lab.engine.plan_context import product_key
+    from datamate.engine.debt import CREDIT_CODES
+    from datamate.engine.plan_context import product_key
     try:
         context = build_sales_context(ws)
     except Exception:

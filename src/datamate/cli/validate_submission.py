@@ -16,8 +16,8 @@ Validates any submission.jsonl against the official competition rules:
 5. Duplicate ID detection and missing question ID check against ground truth.
 
 Usage:
-    PYTHONPATH=src python -m demo_lab.scripts.validate_submission --submission result/submission.jsonl
-    PYTHONPATH=src python -m demo_lab.scripts.validate_submission --submission result/submission.jsonl --questions train/questions.jsonl
+    PYTHONPATH=src python -m datamate.cli.validate_submission --submission result/submission.jsonl
+    PYTHONPATH=src python -m datamate.cli.validate_submission --submission result/submission.jsonl --questions train/questions.jsonl
 """
 
 from __future__ import annotations

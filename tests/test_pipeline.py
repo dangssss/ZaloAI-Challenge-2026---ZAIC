@@ -4,10 +4,10 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from demo_lab.guard.answer_guard import check
-from demo_lab.llm.query_parser import extract_json, repair_spec
-from demo_lab.guard.router import TrustTable, route, signature
-from demo_lab.llm.rulebook import parse_rulebook, relevant_rules
+from datamate.guard.answer_guard import check
+from datamate.llm.query_parser import extract_json, repair_spec
+from datamate.guard.router import TrustTable, route, signature
+from datamate.llm.rulebook import parse_rulebook, relevant_rules
 
 RULEBOOK = """## 1. Đơn hàng
 | Luật | Mặc định |
@@ -67,7 +67,7 @@ class TieredTests(unittest.TestCase):
         self.assertEqual(route(p0, "staff revenue", trust, None, True, trust_min=0.98).branch, "llm")
 
     def test_llm_gate_holds_back_statuses_right_too_rarely(self):
-        from demo_lab.guard.llm_trust import LLMTrust
+        from datamate.guard.llm_trust import LLMTrust
         def row(status, answer, truth):
             return {"llm": {}, "llm_status": status, "llm_prediction": {"type": "number", "answer": answer},
                     "truth": {"type": "number", "answer": truth}}
@@ -84,7 +84,7 @@ class TieredTests(unittest.TestCase):
 class AdapterTests(unittest.TestCase):
     def test_default_adapter_only_with_the_default_model_and_when_present(self):
         from unittest import mock
-        from demo_lab import pipeline
+        from datamate import pipeline
         with mock.patch.object(pipeline, "DEFAULT_LORA", Path("no/such/adapter")):
             self.assertIsNone(pipeline.adapter(pipeline.DEFAULT_MODEL, pipeline.DEFAULT_LORA))
         with tempfile.TemporaryDirectory() as folder, mock.patch.object(pipeline, "DEFAULT_LORA", Path(folder)):
@@ -99,7 +99,7 @@ class BranchNameTests(unittest.TestCase):
     def _branch(self, x):
         import sys
 
-        from demo_lab.p0.planner import AnsweringLine, answer_lines, planner_sections, section_at
+        from datamate.solvers.planner import AnsweringLine, answer_lines, planner_sections, section_at
         tracer = AnsweringLine(_toy_planner.__code__, *answer_lines(_toy_planner))
         sys.settrace(tracer)
         try:
@@ -109,7 +109,7 @@ class BranchNameTests(unittest.TestCase):
         return answer, section_at(planner_sections(_toy_planner), tracer.line)
 
     def test_sections_are_read_from_the_comments(self):
-        from demo_lab.p0.planner import planner_sections
+        from datamate.solvers.planner import planner_sections
         self.assertEqual([title for _, title in planner_sections(_toy_planner)], ["A1. First branch", "B2. Second branch"])
 
     def test_the_branch_that_set_the_answer_is_named(self):
@@ -179,7 +179,7 @@ class EngineFeedbackTests(unittest.TestCase):
             '"measure": {"metric": "revenue"}, "periods": [{"text": "tháng 3/2026"}]}')
 
     def test_failures_a_rewrite_can_fix_get_a_note(self):
-        from demo_lab.llm.query_parser import engine_feedback
+        from datamate.llm.query_parser import engine_feedback
         for status in ("product_unresolved", "customer_key_unresolved", "product_ambiguous", "period_unresolved",
                        "period_missing", "metric_debt_outstanding_filters_unsupported", "measure_x_unsupported",
                        "group_staff_revenue_unsupported", "no_date_column", "rulebook:product_unresolved"):
@@ -189,7 +189,7 @@ class EngineFeedbackTests(unittest.TestCase):
                 self.assertIn(status.split(":")[-1], note)
 
     def test_failures_about_the_data_are_left_alone(self):
-        from demo_lab.llm.query_parser import engine_feedback
+        from datamate.llm.query_parser import engine_feedback
         for status in ("not_recorded", "outside_data", "no_value", "share_of_zero", "change_from_zero",
                        "lots_unsupported", "debt_payments_not_recorded", "dpc_divergence:pandas=1 sql=2",
                        "unanswerable_spec", "invalid_spec", "llm_error:ValueError", "dpc:value:revenue",
@@ -200,7 +200,7 @@ class EngineFeedbackTests(unittest.TestCase):
     def test_revise_shows_the_model_its_answer_and_the_error(self):
         from types import SimpleNamespace
 
-        from demo_lab.llm.query_parser import QueryParser
+        from datamate.llm.query_parser import QueryParser
 
         class Model:
             def __init__(self):
@@ -230,8 +230,8 @@ class EngineFeedbackTests(unittest.TestCase):
         from types import SimpleNamespace
         from unittest import mock
 
-        from demo_lab.llm import query_parser
-        from demo_lab.llm.query_parser import QueryParser
+        from datamate.llm import query_parser
+        from datamate.llm.query_parser import QueryParser
 
         class Model:
             def __init__(self, replies):
@@ -267,7 +267,7 @@ CANCELLED = {"answer_type": "number", "operation": "value", "source": "order_lin
 
 class ExampleTests(unittest.TestCase):
     def _store(self):
-        from demo_lab.llm.examples import ExampleStore, verified_examples
+        from datamate.llm.examples import ExampleStore, verified_examples
         rows = [_row("a", "Tháng 3/2026 doanh thu bao nhiêu?", REVENUE),
                 _row("b", "Doanh thu tháng 4/2026 là bao nhiêu?", {**REVENUE, "periods": [{"text": "tháng 4/2026"}]}),
                 _row("c", "Tháng 5/2026 doanh thu được bao nhiêu?", REVENUE),
@@ -287,7 +287,7 @@ class ExampleTests(unittest.TestCase):
         self.assertNotIn("filters", store.examples[0]["spec"])
 
     def test_numbers_are_masked(self):
-        from demo_lab.llm.examples import terms
+        from datamate.llm.examples import terms
         self.assertEqual(terms("Tháng 3/2026 doanh thu")[:4], ["thang", "#", "#", "doanh"])
 
     def test_similar_examples_come_from_other_shops_one_per_shape(self):
@@ -300,7 +300,7 @@ class ExampleTests(unittest.TestCase):
     def test_examples_reach_the_prompt(self):
         from types import SimpleNamespace
 
-        from demo_lab.llm.query_parser import user_prompt
+        from datamate.llm.query_parser import user_prompt
         layer = SimpleNamespace(views={}, profile=SimpleNamespace(own_tables=lambda: [], shop_id="a",
                                                                   data_start="2026-01-01", data_end="2026-06-30"))
         prompt = user_prompt(layer, "Tháng 7/2026 doanh thu bao nhiêu?", "2026-07-31", (), self._store())
@@ -315,7 +315,7 @@ def _both(p0, llm, truth, reason="planner E5. Total Revenue"):
 
 class ArbiterTests(unittest.TestCase):
     def test_p0_kept_only_where_it_won_most_disagreements(self):
-        from demo_lab.guard.arbiter import Arbiter
+        from datamate.guard.arbiter import Arbiter
         rows = [_both(1, 2, 1)] * 4 + [_both(1, 2, 2)] + [_both(1, 2, 3)] + [_both(5, 5, 5)] * 10
         rows += [_both(1, 2, 2, "planner E0. Average")] * 6
         arbiter = Arbiter.learn(rows)
@@ -326,13 +326,13 @@ class ArbiterTests(unittest.TestCase):
         self.assertFalse(arbiter.prefers_p0(p0, {"type": "abstain"}, "planner E5. Total Revenue"))
 
     def test_too_few_disagreements_leave_the_llm_answer(self):
-        from demo_lab.guard.arbiter import Arbiter
+        from datamate.guard.arbiter import Arbiter
         arbiter = Arbiter.learn([_both(1, 2, 1)] * 4)
         self.assertFalse(arbiter.prefers_p0({"type": "number", "answer": 7}, {"type": "number", "answer": 8},
                                             "planner E5. Total Revenue"))
 
     def test_5_layer_dual_track_consensus(self):
-        from demo_lab.guard.arbiter import Arbiter
+        from datamate.guard.arbiter import Arbiter
         rows = [_both(1, 2, 1)] * 6
         arbiter = Arbiter.learn(rows)
 
@@ -389,26 +389,26 @@ class SchemaGuardTests(unittest.TestCase):
     @staticmethod
     def _profile(descriptions: dict):
         import pandas as pd
-        from demo_lab.ingest.shop_profile import ShopProfile, _profile_table
+        from datamate.ingest.shop_profile import ShopProfile, _profile_table
         raw = pd.DataFrame({name: ["x"] for name in descriptions})
         info, typed = _profile_table("raw_khach", "khach.xlsx", raw, descriptions, documented=True)
         return ShopProfile("demo", "2026-01-01", "2026-03-31", {info.name: info}, {info.name: typed}, {}, True)
 
     def test_information_the_shop_does_not_record(self):
-        from demo_lab.guard.schema_guard import missing_information
+        from datamate.guard.schema_guard import missing_information
         plain = self._profile({"ten_kh": "tên khách", "sdt": "số điện thoại"})
         self.assertEqual(missing_information("Tháng 3 khách nữ mua bao nhiêu tiền?", plain), "giới tính khách")
         self.assertEqual(missing_information("Có mấy khách ở đường Lê Lợi?", plain), "địa chỉ khách")
         self.assertIsNone(missing_information("Tháng 3 doanh thu bao nhiêu?", plain))
 
     def test_recorded_information_is_left_to_the_solvers(self):
-        from demo_lab.guard.schema_guard import missing_information
+        from datamate.guard.schema_guard import missing_information
         full = self._profile({"ten_kh": "tên khách", "gt": "giới tính", "dc": "địa chỉ"})
         self.assertIsNone(missing_information("Tháng 3 khách nữ mua bao nhiêu tiền?", full))
         self.assertIsNone(missing_information("Có mấy khách ở đường Lê Lợi?", full))
 
     def test_hour_and_return_reason(self):
-        from demo_lab.guard.schema_guard import missing_information
+        from datamate.guard.schema_guard import missing_information
         days = self._profile({"ngay_dat": "ngày bán", "ten_kh": "tên khách"})
         timed = self._profile({"gio_ban": "thời điểm đặt đơn (ngày giờ)", "ten_kh": "tên khách"})
         self.assertEqual(missing_information("Tiệm thường đông khách nhất vào mấy giờ?", days), "giờ bán")
@@ -425,7 +425,7 @@ class FinetuneTests(unittest.TestCase):
                 "llm": {"raw": raw if raw is not None else {"operation": "value"}, "errors": errors or []}}
 
     def test_verified_and_rescue_rows_split_by_the_llm_answer(self):
-        from demo_lab.llm.finetune import rescue_rows, verified_rows
+        from datamate.llm.finetune import rescue_rows, verified_rows
         rows = [self._row("right", 5, ("number", 5)), self._row("wrong", 5, ("number", 6)),
                 self._row("abstained", 7, ("abstain", None)), self._row("zero", 0, ("number", 3)),
                 self._row("dirty", 5, ("number", 5), errors=["bad column"]),
@@ -435,7 +435,7 @@ class FinetuneTests(unittest.TestCase):
         self.assertEqual([r["id"] for r in rescue_rows(rows)], ["wrong", "abstained"])
 
     def test_sampled_spec_must_fit_the_question_words(self):
-        from demo_lab.llm.finetune import fits_question
+        from datamate.llm.finetune import fits_question
         value = {"operation": "value", "measure": {"metric": "revenue"}}
         self.assertFalse(fits_question("Mặt hàng nào bán chạy nhất tháng này?", value))
         self.assertTrue(fits_question("Mặt hàng nào bán chạy nhất tháng này?", {**value, "operation": "argmax"}))
@@ -446,18 +446,18 @@ class FinetuneTests(unittest.TestCase):
         self.assertTrue(fits_question("Doanh thu bán ghi nợ tháng này?", value))
 
     def test_paraphrase_never_touches_words_the_spec_copies(self):
-        from demo_lab.llm.finetune import paraphrase
+        from datamate.llm.finetune import paraphrase
         spec = {"operation": "value", "measure": {"metric": "revenue"}, "periods": [{"text": "tháng trước"}]}
         self.assertEqual(paraphrase("Doanh thu tháng trước bao nhiêu?", spec), "Doanh số tháng trước bao nhiêu?")
         self.assertIsNone(paraphrase("Tháng trước bán bao nhiêu?", spec))
 
     def test_reply_drops_empty_keys_and_reason(self):
-        from demo_lab.llm.finetune import reply
+        from datamate.llm.finetune import reply
         self.assertEqual(reply({"operation": "value", "filters": [], "reason": "x", "measure": {"metric": "revenue"}}),
                          '{"operation": "value", "measure": {"metric": "revenue"}}')
 
     def test_training_set_keeps_every_rescue_and_is_repeatable(self):
-        from demo_lab.llm import finetune
+        from datamate.llm import finetune
         verified = [{"id": f"v{i}"} for i in range(finetune.VERIFIED_KEPT + 50)]
         rescued = [{"id": "r1"}, {"id": "r2"}]
         first = finetune.training_set(verified, rescued)
@@ -478,7 +478,7 @@ class ToppingTests(unittest.TestCase):
                              "_cost": [None] * len(products)})
 
     def test_drink_plus_topping_becomes_two_items_with_the_topping_price(self):
-        from demo_lab.ingest.toppings import split_toppings
+        from datamate.ingest.toppings import split_toppings
         sales = self.sales(["Topping Trân châu đen", "Trà sữa + Topping Trân châu đen", "Hồng trà (thêm trân châu đen x2)"],
                            [7000, 74000, 44000], qty=[1, 2, 1])
         out = split_toppings(sales)
@@ -490,7 +490,7 @@ class ToppingTests(unittest.TestCase):
         self.assertEqual(out["_amount"].sum(), sales["_amount"].sum())
 
     def test_names_that_are_not_drink_and_topping_stay_whole(self):
-        from demo_lab.ingest.toppings import split_toppings
+        from datamate.ingest.toppings import split_toppings
         sales = self.sales(["Combo A + B", "Topping Kem cheese", "Topping Trân châu (đen)", "Trà sữa trân châu"],
                            [50000, 12000, 7000, 35000])
         self.assertIs(split_toppings(sales), sales)
@@ -499,14 +499,14 @@ class ToppingTests(unittest.TestCase):
 class SourceTests(unittest.TestCase):
     def test_no_control_characters_in_lab_sources(self):
         from pathlib import Path
-        for path in Path(__file__).resolve().parents[1].rglob("*.py"):
+        for path in (Path(__file__).resolve().parents[1] / "src" / "datamate").rglob("*.py"):
             text = path.read_text(encoding="utf-8")
             self.assertFalse(any(ord(ch) < 32 and ch not in "\n\r\t" for ch in text), path.name)
 
 
 class SubmissionLineTests(unittest.TestCase):
     def test_every_line_has_an_answer_key(self):
-        from demo_lab.pipeline import submission_line
+        from datamate.pipeline import submission_line
         self.assertEqual(submission_line({"id": "q1", "type": "unanswerable", "reason": "không ghi"}),
                          {"id": "q1", "type": "unanswerable", "answer": None, "reason": "không ghi"})
         self.assertEqual(submission_line({"id": "q2", "type": "abstain"}), {"id": "q2", "type": "abstain", "answer": None})
@@ -519,7 +519,7 @@ if __name__ == "__main__":
 
 class IntentTests(unittest.TestCase):
     def test_total_revenue_is_withheld_for_a_product_group_but_not_a_customer_group(self):
-        from demo_lab.p0.intent import contradiction
+        from datamate.solvers.intent import contradiction
         reason = "planner E5. Total Revenue"
         self.assertEqual(contradiction("Tháng 3/2025 nhóm mắt mũi họng bán được bao nhiêu tiền?", "number", reason),
                          "category_vs_total_revenue")
@@ -527,7 +527,7 @@ class IntentTests(unittest.TestCase):
         self.assertIsNone(contradiction("Tiệm thu được mấy tiền trong tháng 3/2025?", "number", reason))
 
     def test_weekdays_and_named_customers_are_qualifiers(self):
-        from demo_lab.p0.intent import unread
+        from datamate.solvers.intent import unread
         self.assertEqual(unread("Doanh thu các ngày chủ nhật tháng 3/2026?", "planner E5. Total Revenue"), ["chu nhat"])
         self.assertEqual(unread("Tháng 3/2026 khách Trần Văn Bình mua bao nhiêu tiền?", "planner E5. Total Revenue"),
                          ["khach tran van binh"])
@@ -538,7 +538,7 @@ class IntentTests(unittest.TestCase):
 
     def test_an_answer_of_the_wrong_kind_is_withheld(self):
         from types import SimpleNamespace
-        from demo_lab.p0.planner import LabPlanner
+        from datamate.solvers.planner import LabPlanner
         planner = object.__new__(LabPlanner)
         ws = SimpleNamespace(_kind_names={"staff": {"lan"}, "customer": {"binh"}, "product": {"mi hao hao"}, "supplier": set()})
         self.assertTrue(planner._wrong_kind("Ai là nhân viên bán tốt nhất tháng 7?", "Mì Hảo Hảo", ws))
@@ -547,7 +547,7 @@ class IntentTests(unittest.TestCase):
 
     def test_a_named_item_or_person_is_not_the_whole_shop(self):
         from types import SimpleNamespace
-        from demo_lab.p0.planner import LabPlanner
+        from datamate.solvers.planner import LabPlanner
         planner = object.__new__(LabPlanner)
         ws = SimpleNamespace(_kind_names={"staff": {"lan"}, "customer": {"tran minh khoa"},
                                           "product": {"coc sac 20w xiaomi", "mi hao hao", "da"}, "supplier": set()})
@@ -564,8 +564,8 @@ class IntentTests(unittest.TestCase):
     def test_expenses_sum_the_ledger_inside_the_period_and_need_a_ledger(self):
         from types import SimpleNamespace
         import pandas as pd
-        from demo_lab.engine.plan_context import Period, PlanError
-        from demo_lab.engine.plan_executor import expenses, not_answerable
+        from datamate.engine.plan_context import Period, PlanError
+        from datamate.engine.plan_executor import expenses, not_answerable
         ledger = pd.DataFrame({"ngay_chi": ["2025-01-01", "2025-01-05", "2025-02-01"], "so_tien": [100.0, 50.0, 7.0]})
         ws = SimpleNamespace(tables={"sotay_chiphi": ledger})
         self.assertEqual(expenses(ws, Period("2025-01-01", "2025-01-31")), 150.0)
@@ -574,9 +574,9 @@ class IntentTests(unittest.TestCase):
         self.assertIsNotNone(not_answerable(error.exception.reason))
 
     def test_a_date_answer_outside_the_asked_window_is_withheld(self):
-        from app.temporal import TemporalEngine
-        from demo_lab.p0.planner import LabPlanner
-        from demo_lab.paths import TRAIN_DIR
+        from datamate.engine_core.temporal import TemporalEngine
+        from datamate.solvers.planner import LabPlanner
+        from datamate.paths import TRAIN_DIR
         planner = LabPlanner(TemporalEngine(str(TRAIN_DIR / "calendar.csv")))
         question = "doanh thu ngày nào cao nhất tháng 6 2025?"
         self.assertTrue(planner._date_outside(question, "2026-05-25", "2026-06-07"))
@@ -584,9 +584,9 @@ class IntentTests(unittest.TestCase):
         self.assertFalse(planner._date_outside("lô gần hết hạn nhất tháng 6/2025 có hạn dùng ngày nào", "2026-05-25", "2029-04-20"))
 
     def test_a_branch_that_read_another_month_is_withheld(self):
-        from app.temporal import TemporalEngine
-        from demo_lab.p0.planner import LabPlanner
-        from demo_lab.paths import TRAIN_DIR
+        from datamate.engine_core.temporal import TemporalEngine
+        from datamate.solvers.planner import LabPlanner
+        from datamate.paths import TRAIN_DIR
         planner = LabPlanner(TemporalEngine(str(TRAIN_DIR / "calendar.csv")))
         question = "tháng 6/2025 mặt hàng nào cho lời nhiều nhất?"
         self.assertTrue(planner._read_another_month(question, "2026-08-08", "Mặt hàng lãi gộp cao nhất 2026-08"))
@@ -594,9 +594,9 @@ class IntentTests(unittest.TestCase):
         self.assertFalse(planner._read_another_month(question, "2026-08-08", "§3 bán chạy nhất"))
 
     def test_a_named_window_the_planner_read_as_all_data_is_withheld(self):
-        from app.temporal import TemporalEngine
-        from demo_lab.p0.planner import LabPlanner
-        from demo_lab.paths import TRAIN_DIR
+        from datamate.engine_core.temporal import TemporalEngine
+        from datamate.solvers.planner import LabPlanner
+        from datamate.paths import TRAIN_DIR
         planner = LabPlanner(TemporalEngine(str(TRAIN_DIR / "calendar.csv")))
         self.assertTrue(planner._open_period("doanh thu tuan trước cua cua hang la bao nhiêu", "2026-04-30"))
         self.assertFalse(planner._open_period("Doanh thu tuần trước là bao nhiêu?", "2026-04-30"))
@@ -604,7 +604,7 @@ class IntentTests(unittest.TestCase):
 
     def test_a_name_off_by_a_letter_is_still_the_name_p0_read(self):
         from types import SimpleNamespace
-        from demo_lab.pipeline import unmatched_name
+        from datamate.pipeline import unmatched_name
         def trace(value, reason, field="category"):
             return SimpleNamespace(llm_status=f"rulebook:{field}_unresolved", p0_reason=reason,
                                    llm={"raw": {"filters": [{"column": field, "value": value}]}})
@@ -618,7 +618,7 @@ class IntentTests(unittest.TestCase):
         self.assertFalse(unmatched_name(nothing_named))  # a period the parser lost names nothing P0 skipped
 
     def test_counts_with_conditions_the_order_count_does_not_read(self):
-        from demo_lab.p0.intent import contradiction
+        from datamate.solvers.intent import contradiction
         self.assertEqual(contradiction("Có mấy đơn ghi nợ với hạn trả sau hôm nay?", "number",
                                        "planner E0.1c Order / Bill Count"), "count_condition")
         self.assertEqual(contradiction("tháng 5/2025 số đơn có tiền hàng từ 650.000đ trở lên", "number",
@@ -633,7 +633,7 @@ class IntentTests(unittest.TestCase):
                                         "planner E0.1h Orders with Revenue >= Threshold"))
 
     def test_averages_and_per_channel_values_are_not_the_total(self):
-        from demo_lab.p0.intent import contradiction
+        from datamate.solvers.intent import contradiction
         self.assertEqual(contradiction("tuần rồi trung bình một đơn mang về mấy tiền?", "number",
                                        "planner E5. Total Revenue"), "average_vs_total_revenue")
         self.assertEqual(contradiction("tháng 5/2026 đơn trên sàn với đơn qua Zalo OA, từng bên doanh thu bao nhiêu", "number",
@@ -643,7 +643,7 @@ class IntentTests(unittest.TestCase):
         self.assertIsNone(contradiction("doanh thu tháng 5/2026 bao nhiêu?", "number", "planner E5. Total Revenue"))
 
     def test_deliveries_and_counts_are_not_sales_or_rankings(self):
-        from demo_lab.p0.intent import contradiction
+        from datamate.solvers.intent import contradiction
         self.assertEqual(contradiction("Đơn đặt trong tháng 3/2026, đến nay đã giao được mấy thùng Sơn Dulux 5L?", "number",
                                        "§1/§2 số lượng sản phẩm Sơn Dulux 5L"), "delivered_vs_sold")
         self.assertIsNone(contradiction("Tháng 3/2026 bán được bao nhiêu thùng Sơn Dulux 5L?", "number",
@@ -654,7 +654,7 @@ class IntentTests(unittest.TestCase):
 
     def test_an_llm_answer_of_the_wrong_shape_gives_way(self):
         from types import SimpleNamespace
-        from demo_lab.pipeline import p0_fits_the_shape
+        from datamate.pipeline import p0_fits_the_shape
         trace = SimpleNamespace(normalized="khách nào tháng 5/2026 đặt nhiều đơn nhất?")
         self.assertTrue(p0_fits_the_shape(trace, {"type": "string", "answer": "An"}, {"type": "list", "answer": ["An", "Bình"]}))
         trace = SimpleNamespace(normalized="top 3 khách nào mua nhiều đơn nhất tháng 5?")
@@ -663,7 +663,7 @@ class IntentTests(unittest.TestCase):
         self.assertTrue(p0_fits_the_shape(trace, {"type": "date", "answer": "2026-03"}, {"type": "date", "answer": "2026-02-28"}))
 
     def test_p0_answers_that_answer_another_question_are_withheld(self):
-        from demo_lab.p0.intent import contradiction
+        from datamate.solvers.intent import contradiction
         self.assertEqual(contradiction("tính doanh thu các đơn trả bằng chuyển khoản tháng 5/2025", "number",
                                        "planner E# cancelled orders count"), "order_status")
         self.assertIsNone(contradiction("tháng 5/2025 có bao nhiêu đơn bị huỷ", "number", "planner E# cancelled orders count"))
@@ -679,7 +679,7 @@ class IntentTests(unittest.TestCase):
 
 class LotCountSpecTests(unittest.TestCase):
     def test_lots_and_items_can_be_counted_without_having(self):
-        from demo_lab.llm.query_spec import parse_spec
+        from datamate.llm.query_spec import parse_spec
         tables = {"order_lines": ["order_id", "order_date", "product", "amount"]}
         raw = {"answer_type": "number", "operation": "count_groups", "source": "order_lines",
                "measure": {"metric": "expiring_stock_value"}, "group_by": "lot",
@@ -693,7 +693,7 @@ class LotCountSpecTests(unittest.TestCase):
 
 class HeldOutTrustTests(unittest.TestCase):
     def test_a_signature_counts_only_on_shops_it_was_not_learned_from(self):
-        from demo_lab.guard.router import held_out_counts
+        from datamate.guard.router import held_out_counts
         items = [("a", "one shop", True)] * 9                                  # never seen elsewhere
         items += [(shop, "every shop", True) for shop in "abc" for _ in range(5)]
         items += [("a", "half", True)] * 6 + [("b", "half", False)] * 2        # right only where learned
@@ -714,7 +714,7 @@ class HeldOutTrustTests(unittest.TestCase):
         self.assertEqual(trust.prior, 0.0)
 
     def test_llm_trust_is_held_out_by_shop_too(self):
-        from demo_lab.guard.llm_trust import LLMTrust
+        from datamate.guard.llm_trust import LLMTrust
         def row(shop, status, right):
             return {"business_id": shop, "llm": {}, "llm_status": status,
                     "llm_prediction": {"type": "number", "answer": 1}, "truth": {"type": "number", "answer": 1 if right else 2}}
@@ -727,7 +727,7 @@ class HeldOutTrustTests(unittest.TestCase):
 class CrossCheckTests(unittest.TestCase):
     def _pipeline(self, llm_answer):
         from types import SimpleNamespace
-        from demo_lab.pipeline import Pipeline
+        from datamate.pipeline import Pipeline
         pipeline = object.__new__(Pipeline)
         pipeline.policy = "router"
         pipeline._llm = lambda question, normalized, ws, trace: llm_answer
@@ -746,7 +746,7 @@ class CrossCheckTests(unittest.TestCase):
         return self._pipeline(llm_answer)._trusted_p0({"id": "q"}, p0, None, trace)
 
     def test_p0_answers_alone_when_its_solver_read_the_whole_question(self):
-        from demo_lab.p0.intent import unread
+        from datamate.solvers.intent import unread
         self.assertEqual(unread(self.SHIFT, "planner E5. Total Revenue"), ["ca chieu"])
         self.assertEqual(unread(self.SHIFT, "doanh thu ca chiều"), [])
         llm_never_called = None  # _llm would return None and fail if called
@@ -773,7 +773,7 @@ class CrossCheckTests(unittest.TestCase):
                                 p0_reason="§2 nhà cung cấp nhập nhiều", llm_status="dpc:value:purchase", extra={})
         final, branch = self._pipeline(None)._judge({"id": "q"}, p0, {"id": "q", "type": "number", "answer": 0}, trace)
         self.assertEqual((final["answer"], branch), ("Cty Hà Sơn", "p0_fallback"))
-        from demo_lab.pipeline import asks_a_name
+        from datamate.pipeline import asks_a_name
         self.assertFalse(asks_a_name("nhà cung cấp nào nhập bao nhiêu tiền"))
 
     def test_p0_wins_when_the_llm_drops_a_qualifier_p0_read(self):
@@ -795,7 +795,7 @@ class ParallelTests(unittest.TestCase):
         import threading
         import time
         from types import SimpleNamespace
-        from demo_lab.llm.local_model import LocalModel
+        from datamate.llm.local_model import LocalModel
         model = LocalModel("fake", "qwen")
         model.active_backend = backend
         state = {"inside": 0, "most_inside": 0, "waiting": 0, "most_waiting": 0}
@@ -827,7 +827,7 @@ class ParallelTests(unittest.TestCase):
         return SimpleNamespace(parser=SimpleNamespace(model=model), answer=answer), state
 
     def test_vllm_questions_wait_on_the_server_together_but_run_p0_one_at_a_time(self):
-        from demo_lab.pipeline import answer_all
+        from datamate.pipeline import answer_all
         pipeline, state = self._pipeline("vllm_api")
         questions = [{"id": f"q{i}"} for i in range(12)] + [{"id": "bad"}]
         results = list(answer_all(pipeline, questions, workers=6))
@@ -838,7 +838,7 @@ class ParallelTests(unittest.TestCase):
         self.assertIsNone(pipeline.parser.model.outside)
 
     def test_other_backends_answer_one_by_one(self):
-        from demo_lab.pipeline import answer_all
+        from datamate.pipeline import answer_all
         pipeline, state = self._pipeline("hf")
         results = list(answer_all(pipeline, [{"id": f"q{i}"} for i in range(4)], workers=6))
         self.assertEqual(len(results), 4)
@@ -853,13 +853,13 @@ class EmptyListTests(unittest.TestCase):
 
 class TypeCompatibleTests(unittest.TestCase):
     def test_a_list_fits_a_number_question_only_when_several_numbers_are_asked(self):
-        from demo_lab.pipeline import is_type_compatible
+        from datamate.pipeline import is_type_compatible
         self.assertTrue(is_type_compatible("list", "number", "tháng 4 doanh thu tại quầy và online mỗi bên bao nhiêu"))
         self.assertFalse(is_type_compatible("list", "number", "doanh thu tháng 4 so với tháng 3 tăng bao nhiêu vậy"))
         self.assertFalse(is_type_compatible("list", "number", "Tháng 4, cửa hàng bán được bao nhiêu đơn?"))
 
     def test_a_table_needs_a_whole_word(self):
-        from demo_lab.pipeline import is_type_compatible
+        from datamate.pipeline import is_type_compatible
         self.assertFalse(is_type_compatible("table", "number", "trà nóng bán được bao nhiêu ly"))
         self.assertTrue(is_type_compatible("table", "number", "top 3 khách còn nợ nhiều nhất"))
 
@@ -873,7 +873,7 @@ class ConsensusTests(unittest.TestCase):
         from unittest import mock
         trace = SimpleNamespace(normalized=question, llm={"raw": {"operation": "value"}}, llm_status="dpc:value:orders",
                                 p0_reason=reason, extra={})
-        with mock.patch("demo_lab.pipeline.detect_expected_type", return_value=guess):
+        with mock.patch("datamate.pipeline.detect_expected_type", return_value=guess):
             return CrossCheckTests._pipeline(self, None)._judge({"id": "q"}, p0, llm, trace)
 
     def test_the_type_guess_never_vetoes_a_lone_answer(self):

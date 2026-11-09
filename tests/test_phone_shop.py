@@ -4,9 +4,9 @@ import unittest
 
 import pandas as pd
 
-from app.temporal import TemporalEngine
-from demo_lab.engine.phone_shop import phone_answer
-from demo_lab.tests.test_plan_executor import AS_OF, _line, _shop
+from datamate.engine_core.temporal import TemporalEngine
+from datamate.engine.phone_shop import phone_answer
+from tests.test_plan_executor import AS_OF, _line, _shop
 
 
 def _phone(order, day, imei):

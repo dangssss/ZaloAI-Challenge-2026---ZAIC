@@ -15,9 +15,9 @@ from collections import defaultdict
 from pathlib import Path
 from typing import Any, Iterable, Optional
 
-from demo_lab.evaluation.scoring import score_answer
-from demo_lab.guard.router import signature
-from demo_lab.paths import RESOURCES
+from datamate.evaluation.scoring import score_answer
+from datamate.guard.router import signature
+from datamate.paths import RESOURCES
 
 ARBITER_PATH = RESOURCES / "arbiter.json"
 MIN_DISAGREEMENTS = 5

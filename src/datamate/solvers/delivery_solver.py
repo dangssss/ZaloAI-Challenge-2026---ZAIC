@@ -13,8 +13,8 @@ from __future__ import annotations
 import re
 from typing import Any, Optional
 
-from demo_lab.engine.plan_context import resolve_period
-from demo_lab.question.normalizer import fold
+from datamate.engine.plan_context import resolve_period
+from datamate.question.normalizer import fold
 
 Result = tuple[str, Any, float, Optional[str]]
 CONFIDENCE = 0.95

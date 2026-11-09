@@ -1,8 +1,8 @@
 """Hand-written query plans for a random sample of 30 train questions.
 
-Purpose: check that the plan spec (demo_lab/engine/query_plan.py) can express real questions,
+Purpose: check that the plan spec (datamate/engine/query_plan.py) can express real questions,
 and give an LLM parser few-shot examples. Spans are written as they read after
-demo_lab/question/normalizer.py. Train plans are not "verified" until the executor
+datamate/question/normalizer.py. Train plans are not "verified" until the executor
 reproduces the train answer. Sample: random.seed(101) over train.
 """
 

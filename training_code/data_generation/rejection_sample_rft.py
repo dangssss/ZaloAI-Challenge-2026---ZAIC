@@ -30,13 +30,13 @@ for _path in (ROOT / "src", ROOT / "training_code"):
     if str(_path) not in sys.path:
         sys.path.insert(0, str(_path))
 
-from demo_lab.llm.rulebook import load_rules  # noqa: E402
-from demo_lab.llm.examples import ExampleStore  # noqa: E402
-from demo_lab.llm.finetune import CANDIDATES, Rescuer, paraphrase, reply, rescue_rows, training_set, verified_rows  # noqa: E402
-from demo_lab.llm.query_parser import QueryParser  # noqa: E402
-from demo_lab.paths import RUNS_DIR, TRAIN_DIR  # noqa: E402
-from demo_lab.pipeline import build_pipeline, load_model  # noqa: E402
-from demo_lab.runlog import logged_run  # noqa: E402
+from datamate.llm.rulebook import load_rules  # noqa: E402
+from datamate.llm.examples import ExampleStore  # noqa: E402
+from datamate.llm.finetune import CANDIDATES, Rescuer, paraphrase, reply, rescue_rows, training_set, verified_rows  # noqa: E402
+from datamate.llm.query_parser import QueryParser  # noqa: E402
+from datamate.paths import RUNS_DIR, TRAIN_DIR  # noqa: E402
+from datamate.pipeline import build_pipeline, load_model  # noqa: E402
+from datamate.runlog import logged_run  # noqa: E402
 
 
 def read_jsonl(path: Path) -> list[dict]:
@@ -46,7 +46,7 @@ def read_jsonl(path: Path) -> list[dict]:
 def newest_train_run() -> Path:
     runs = sorted(RUNS_DIR.glob("pipeline-train-llm_first-*/trace.jsonl"), key=lambda p: p.stat().st_mtime)
     if not runs:
-        raise SystemExit("no train llm_first run: python src/demo_lab/scripts/run_pipeline.py --split train --policy llm_first")
+        raise SystemExit("no train llm_first run: python src/datamate/cli/run_pipeline.py --split train --policy llm_first")
     return runs[-1].parent
 
 

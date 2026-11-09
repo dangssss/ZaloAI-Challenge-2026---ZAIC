@@ -38,12 +38,12 @@ for _path in (ROOT / "src", ROOT / "training_code"):
 
 import pandas as pd  # noqa: E402
 
-from demo_lab.engine.plan_context import build_sales_context, customer_display, product_key  # noqa: E402
-from demo_lab.evaluation.runs import LabConfig, split_by_shop  # noqa: E402
-from demo_lab.ingest.canonical_views import name_key  # noqa: E402
-from demo_lab.ingest.workspace import get_lab_workspace  # noqa: E402
-from demo_lab.paths import RUNS_DIR, TRAIN_DIR  # noqa: E402
-from demo_lab.runlog import logged_run  # noqa: E402
+from datamate.engine.plan_context import build_sales_context, customer_display, product_key  # noqa: E402
+from datamate.evaluation.runs import LabConfig, split_by_shop  # noqa: E402
+from datamate.ingest.canonical_views import name_key  # noqa: E402
+from datamate.ingest.workspace import get_lab_workspace  # noqa: E402
+from datamate.paths import RUNS_DIR, TRAIN_DIR  # noqa: E402
+from datamate.runlog import logged_run  # noqa: E402
 
 OUT_DIR = RUNS_DIR / "synth"
 SPLIT_RUN = RUNS_DIR / "p0"  # the labeled split every lab run uses (same seed)
@@ -692,7 +692,7 @@ def read_split(split: str) -> tuple[list[dict[str, Any]], list[dict[str, Any]], 
 
 def evaluate_p0(split: str) -> None:
     """P0 alone on a synthetic split, by family; records under OUT_DIR/<split>/p0_records.jsonl."""
-    from demo_lab.evaluation.runs import evaluate_planner
+    from datamate.evaluation.runs import evaluate_planner
     questions, truths, families = read_split(split)
     config = LabConfig(root=ROOT, run_dir=OUT_DIR / split / "p0_run")
     result = evaluate_planner(config, questions, truths, use_view_solvers=True, normalize_questions=True)

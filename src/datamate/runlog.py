@@ -1,6 +1,6 @@
 """The system's run log: every run of a lab script writes its own folder under one logs place.
 
-    demo_lab/logs/                      (or $DATAMATE_LOG_DIR)
+    logs/                      (or $DATAMATE_LOG_DIR)
       runs.jsonl                        one line per run: name, folder, start, seconds, status
       20261103-153012_submit/
         console.log                     everything the run printed (stdout and stderr)
@@ -34,8 +34,8 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any, Callable, Optional
 
-from demo_lab.evaluation.run_monitor import ResourceMonitor, summarize, summary_text
-from demo_lab.paths import LAB_DIR, ROOT
+from datamate.evaluation.run_monitor import ResourceMonitor, summarize, summary_text
+from datamate.paths import PACKAGE_DIR, ROOT
 
 LOG_DIR = Path(os.environ.get("DATAMATE_LOG_DIR") or ROOT / "logs")
 RESOURCE_INTERVAL = 2.0

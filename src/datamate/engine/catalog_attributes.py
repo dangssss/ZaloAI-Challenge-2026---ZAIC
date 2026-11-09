@@ -20,9 +20,9 @@ from typing import Any, Optional
 
 import pandas as pd
 
-from app.ingestion import strip_accents
-from demo_lab.engine.plan_context import build_sales_context, product_key, resolve_period
-from demo_lab.question.normalizer import fold
+from datamate.engine_core.ingestion import strip_accents
+from datamate.engine.plan_context import build_sales_context, product_key, resolve_period
+from datamate.question.normalizer import fold
 
 BRAND = r"^hang$|^hang_sx$|^thuong_hieu$|^nhan_hieu$|^hang_san_xuat$"
 SIZE = r"^so_size$|^size$|^so_size_|^kich_co$|^co$"

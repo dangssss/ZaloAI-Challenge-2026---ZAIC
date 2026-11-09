@@ -4,11 +4,11 @@ Runs in its own environment (.cache/venv-train): Unsloth pins other transformers
 huggingface-hub versions than the pipeline uses, so it is kept out of .venv.
 
     .cache/venv-train/Scripts/python.exe training_code/src/train_unsloth_lora.py --dataset <folder>/data.jsonl
-    python src/demo_lab/scripts/run_pipeline.py --split validation --lora-path models/<folder name>
+    python src/datamate/cli/run_pipeline.py --split validation --lora-path models/<folder name>
 
 The adapter goes to models/ (git-ignored: tens of MB of weights); the
 data stays under .cache/ because it holds train questions. The run log
-(demo_lab/logs/<time>_train_lora/, runlog.py) holds the console, one "train_step" event per
+(logs/<time>_train_lora/, runlog.py) holds the console, one "train_step" event per
 trainer log (loss, learning rate, grad norm, epoch), stage times (model load, train, save),
 CPU / RAM / GPU memory every 2 s, and the summary.
 
@@ -32,7 +32,7 @@ for _path in (ROOT / "src", ROOT / "training_code"):
     if str(_path) not in sys.path:
         sys.path.insert(0, str(_path))
 
-from demo_lab.runlog import current, logged_run  # noqa: E402  stdlib only: safe in the training environment
+from datamate.runlog import current, logged_run  # noqa: E402  stdlib only: safe in the training environment
 
 BASE_MODEL = "Qwen/Qwen3-4B-Instruct-2507"
 CHECKPOINTS = ROOT / "models"
@@ -66,7 +66,7 @@ def main() -> None:
     output = opts.output or CHECKPOINTS / opts.dataset.parent.name
 
     # Unsloth writes generated trainer code to ./unsloth_compiled_cache by default; keep it
-    # under .cache/ so a run from the repository root leaves nothing outside demo_lab.
+    # under .cache/ so a run from the repository root leaves nothing outside datamate.
     os.environ.setdefault("UNSLOTH_COMPILE_LOCATION", str(ROOT / ".cache" / "unsloth_compiled_cache"))
     run = current()
     run.metric(base_model=opts.model_name, bits=opts.bits, epochs=opts.epochs, lr=opts.lr, rank=opts.rank,

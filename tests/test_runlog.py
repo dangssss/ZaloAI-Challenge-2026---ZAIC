@@ -5,7 +5,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from demo_lab.runlog import RunLog, current, logged_run
+from datamate.runlog import RunLog, current, logged_run
 
 
 class RunLogTests(unittest.TestCase):

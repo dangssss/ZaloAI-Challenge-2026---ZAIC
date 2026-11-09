@@ -11,9 +11,9 @@ from __future__ import annotations
 import re
 from typing import Any, Optional
 
-from demo_lab.engine.plan_context import resolve_period
-from demo_lab.question.normalizer import fold
-from demo_lab.p0.rounding import quantity
+from datamate.engine.plan_context import resolve_period
+from datamate.question.normalizer import fold
+from datamate.solvers.rounding import quantity
 
 CONFIDENCE = 0.95
 Result = tuple[str, Any, float, Optional[str]]
@@ -74,7 +74,7 @@ def _whole_shop_unit(q: str) -> bool:
 def _base_unit_items(ws: Any, unit_plain: str) -> list[str]:
     """Sold item names whose base unit (canonical views) is `unit_plain`."""
     try:
-        from demo_lab.ingest.canonical_views import get_canonical_views, name_key
+        from datamate.ingest.canonical_views import get_canonical_views, name_key
         base_units = get_canonical_views(ws).base_units
         names = ws.tables["sales"]["_product"].dropna().astype(str).unique()
     except Exception:
@@ -86,8 +86,8 @@ def _context_unit_total(ws: Any, period: Any, unit_plain: str) -> Optional[float
     """Base quantity of the valid lines of items whose base unit is `unit_plain` (§3), from the
     sales context (README / unit-table conversions applied); None when no item has that base unit."""
     try:
-        from demo_lab.engine.plan_context import build_sales_context
-        from demo_lab.ingest.canonical_views import name_key
+        from datamate.engine.plan_context import build_sales_context
+        from datamate.ingest.canonical_views import name_key
         context = build_sales_context(ws)
     except Exception:
         return None

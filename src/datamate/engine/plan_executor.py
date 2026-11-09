@@ -1,4 +1,4 @@
-"""Execute a query plan (demo_lab/engine/query_plan.py) on one shop and format the answer.
+"""Execute a query plan (datamate/engine/query_plan.py) on one shop and format the answer.
 
 execute_plan(question, plan, ws) -> (prediction, status). The prediction is a
 submission row; status names the measure/operation used or why the plan was
@@ -15,28 +15,28 @@ from typing import Any, Callable, Optional
 
 import pandas as pd
 
-from app.output import OutputFormatter
-from app.temporal import TemporalEngine
-from demo_lab.engine.cash import cash_received
-from demo_lab.engine.catalog_attributes import catalog_answer
-from demo_lab.engine.instalments import instalment_answer
-from demo_lab.engine.order_books import order_book_answer
-from demo_lab.engine.phone_shop import phone_answer
-from demo_lab.engine.repair_shop import repair_answer
-from demo_lab.ingest.shop_readme import load_shop_readme
-from demo_lab.engine.debt import DEBT_MEASURES, aged_debt, debt_by_customer, debt_value
-from demo_lab.ingest.canonical_views import name_key
-from demo_lab.question.entity_linker import link
-from demo_lab.engine.lots import (
+from datamate.engine_core.output import OutputFormatter
+from datamate.engine_core.temporal import TemporalEngine
+from datamate.engine.cash import cash_received
+from datamate.engine.catalog_attributes import catalog_answer
+from datamate.engine.instalments import instalment_answer
+from datamate.engine.order_books import order_book_answer
+from datamate.engine.phone_shop import phone_answer
+from datamate.engine.repair_shop import repair_answer
+from datamate.ingest.shop_readme import load_shop_readme
+from datamate.engine.debt import DEBT_MEASURES, aged_debt, debt_by_customer, debt_value
+from datamate.ingest.canonical_views import name_key
+from datamate.question.entity_linker import link
+from datamate.engine.lots import (
     EXPIRY_FILTERS, LOT_MEASURES, expiring_value, expiry_recorded, in_window, items_by_expiry, lot_stock,
     nearest_expiry, of_product,
 )
-from demo_lab.engine.plan_context import (
+from datamate.engine.plan_context import (
     Period, PlanError, SalesContext, build_sales_context, check_coverage, compare_period,
     customer_display, filter_mask, period_mask, product_key, resolve_day, resolve_name, resolve_period,
 )
-from demo_lab.question.normalizer import fold, fold_tokens, normalize_question
-from demo_lab.engine.query_plan import Filter, QueryPlan, validate_plan
+from datamate.question.normalizer import fold, fold_tokens, normalize_question
+from datamate.engine.query_plan import Filter, QueryPlan, validate_plan
 
 SALES_MEASURES = {"revenue", "order_count", "cancelled_order_count", "cancel_rate", "avg_order_value",
                   "quantity", "order_presence", "customer_count", "gross_profit", "active_day_count"}

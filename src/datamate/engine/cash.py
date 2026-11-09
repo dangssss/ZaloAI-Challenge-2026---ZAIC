@@ -15,8 +15,8 @@ from typing import Optional
 
 import pandas as pd
 
-from demo_lab.engine.plan_context import AFTERNOON_HOURS, MORNING_HOURS, PlanError, Period, SalesContext
-from demo_lab.question.normalizer import fold
+from datamate.engine.plan_context import AFTERNOON_HOURS, MORNING_HOURS, PlanError, Period, SalesContext
+from datamate.question.normalizer import fold
 
 CASH_WORDS = {"tien mat", "cash", "tm"}
 

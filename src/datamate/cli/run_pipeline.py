@@ -1,10 +1,10 @@
 """Run the whole pipeline on a split of train/ and score it (see evaluation/runner.py).
 
-    python src/demo_lab/scripts/run_pipeline.py --split train --limit 300 --policy llm_first
-    python src/demo_lab/scripts/run_pipeline.py --split validation --policy router     # aggregates only
-    python src/demo_lab/scripts/run_pipeline.py --split validation --lora-path models/<name>
-    python src/demo_lab/scripts/run_pipeline.py --split validation --no-lora
-    python src/demo_lab/scripts/run_pipeline.py --split validation --backend vllm_api --vllm-url http://localhost:8000/v1
+    python src/datamate/cli/run_pipeline.py --split train --limit 300 --policy llm_first
+    python src/datamate/cli/run_pipeline.py --split validation --policy router     # aggregates only
+    python src/datamate/cli/run_pipeline.py --split validation --lora-path models/<name>
+    python src/datamate/cli/run_pipeline.py --split validation --no-lora
+    python src/datamate/cli/run_pipeline.py --split validation --backend vllm_api --vllm-url http://localhost:8000/v1
 """
 
 from __future__ import annotations
@@ -18,11 +18,11 @@ ROOT = Path(__file__).resolve().parents[3]
 if str(ROOT / "src") not in sys.path:
     sys.path.insert(0, str(ROOT / "src"))
 
-from demo_lab.evaluation.runner import run_split  # noqa: E402
-from demo_lab.evaluation.runs import SPLITS  # noqa: E402
-from demo_lab.llm.local_model import BACKENDS, DEFAULT_BACKEND, DEFAULT_MODEL, MODELS  # noqa: E402
-from demo_lab.pipeline import DEFAULT_LORA, POLICIES, WORKERS, build_pipeline, load_model  # noqa: E402
-from demo_lab.runlog import current, logged_run  # noqa: E402
+from datamate.evaluation.runner import run_split  # noqa: E402
+from datamate.evaluation.runs import SPLITS  # noqa: E402
+from datamate.llm.local_model import BACKENDS, DEFAULT_BACKEND, DEFAULT_MODEL, MODELS  # noqa: E402
+from datamate.pipeline import DEFAULT_LORA, POLICIES, WORKERS, build_pipeline, load_model  # noqa: E402
+from datamate.runlog import current, logged_run  # noqa: E402
 
 
 @logged_run("run_pipeline")

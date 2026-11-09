@@ -23,10 +23,10 @@ from typing import Any, Optional
 
 import pandas as pd
 
-from app.ingestion import parse_numeric, strip_accents
-from demo_lab.engine.order_books import asked_period
-from demo_lab.engine.plan_context import PlanError, build_sales_context, model_line, product_key, resolve_period
-from demo_lab.question.normalizer import fold
+from datamate.engine_core.ingestion import parse_numeric, strip_accents
+from datamate.engine.order_books import asked_period
+from datamate.engine.plan_context import PlanError, build_sales_context, model_line, product_key, resolve_period
+from datamate.question.normalizer import fold
 
 PHONE_KINDS = ("may moi", "may cu")
 IMEI = re.compile(r"\d{14,16}")

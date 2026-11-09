@@ -27,12 +27,12 @@ from typing import Any, Optional
 
 import pandas as pd
 
-from demo_lab.engine.plan_context import (
+from datamate.engine.plan_context import (
     AFTERNOON_HOURS, MORNING_HOURS, Period, PlanError, SalesContext,
     build_sales_context, check_coverage, compare_period, item_key, product_key, repair_telex, resolve_period,
 )
-from demo_lab.question.entity_linker import link
-from demo_lab.question.normalizer import fold, fold_tokens
+from datamate.question.entity_linker import link
+from datamate.question.normalizer import fold, fold_tokens
 
 CONFIDENCE = 0.95
 Result = tuple[str, Any, float, Optional[str]]

@@ -2,8 +2,8 @@
 
 import unittest
 
-from demo_lab.guard.arbiter import disagree
-from demo_lab.guard.spec_check import hint, misread
+from datamate.guard.arbiter import disagree
+from datamate.guard.spec_check import hint, misread
 
 
 def spec(metric, operation="value", **rest):

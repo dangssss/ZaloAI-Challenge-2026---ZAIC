@@ -1,6 +1,6 @@
 """P0 answers whose kind contradicts what the question asks are withheld.
 
-app.planner picks its branch by keywords, so a few words with two meanings send a
+engine_core.planner picks its branch by keywords, so a few words with two meanings send a
 question to the wrong branch. Three contradictions are checked; each one caught only
 wrong answers on train and withheld no right one:
 
@@ -24,7 +24,7 @@ from __future__ import annotations
 import re
 from typing import Optional
 
-from demo_lab.question.normalizer import fold_tokens
+from datamate.question.normalizer import fold_tokens
 
 STATUS_REASON = re.compile(r"cancel|return|refund|\bhuy\b|tra hang", re.IGNORECASE)
 STATUS_WORDS = re.compile(r"\b(huy|hoan|tra hang|tra lai|doi tra|bom|that bai|khong thanh concg|tra ve)\b")

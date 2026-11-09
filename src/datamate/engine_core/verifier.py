@@ -15,7 +15,7 @@ Includes:
 import math
 from typing import Any, Tuple, Optional, Dict
 import pandas as pd
-from app.ingestion import BusinessWorkspace
+from datamate.engine_core.ingestion import BusinessWorkspace
 
 class DPCVerifier:
     """

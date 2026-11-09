@@ -13,7 +13,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Optional
 
-from app.ingestion import strip_accents
+from datamate.engine_core.ingestion import strip_accents
 
 
 @dataclass(frozen=True)
@@ -26,7 +26,7 @@ class ColumnSection:
 
     @property
     def table_keys(self) -> list[str]:
-        """Names under which app.ingestion registers this file or sheet."""
+        """Names under which engine_core.ingestion registers this file or sheet."""
         stem = strip_accents(Path(self.file_name).stem)
         if self.sheet is None:
             return [stem]

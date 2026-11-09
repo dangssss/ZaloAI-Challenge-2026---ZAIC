@@ -4,7 +4,7 @@ import time
 import unittest
 from types import SimpleNamespace
 
-from demo_lab.evaluation.run_monitor import ResourceMonitor, summarize, summary_text, timed
+from datamate.evaluation.run_monitor import ResourceMonitor, summarize, summary_text, timed
 
 
 class RunMonitorTests(unittest.TestCase):

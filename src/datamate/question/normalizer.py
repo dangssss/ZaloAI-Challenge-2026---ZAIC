@@ -9,7 +9,7 @@ tokens to plain Vietnamese and leaves everything else untouched:
 * words of the shop's own data (product, group, customer, staff names) are
   passed in as `protected` and never changed;
 * a generic correction is applied only when the result is a known word of
-  well-typed questions (demo_lab/resources/question_vocab.json).
+  well-typed questions (datamate/resources/question_vocab.json).
 
 The output keeps the original text with replaced words, so P0 code that reads
 accented text still works, plus an accent-folded form for matching.
@@ -24,7 +24,7 @@ from dataclasses import dataclass, field
 from functools import lru_cache
 from typing import Iterable, Optional
 
-from demo_lab.paths import RESOURCES
+from datamate.paths import RESOURCES
 
 VOCAB_PATH = RESOURCES / "question_vocab.json"
 # "có nhiêu mặt hàng", "nhiêu z": "nhiêu" alone asks how many (not "nhiều", many)
@@ -62,7 +62,7 @@ MONTH_RULES: tuple[tuple[re.Pattern[str], str], ...] = (
     (re.compile(r"(?<![\w/])[Tt]h\s?(\d{1,2})(?=\b)"), r"tháng \1"),          # th3/2026, Th 7
     (re.compile(r"(?<![\w/])[Tt](\d{1,2})(?=/\d)"), r"tháng \1"),              # T5/2025 (not "T5" = thứ Năm)
     (re.compile(r"(?<![\w/])[Tt]h(?=\s+(?:này|nay|ni|trước|trc|truoc|sau|rồi|roi)\b)"), "tháng"),
-    # unmarked "thang này", "tuan truoc", "nam ngoai": app.temporal reads the marked words only
+    # unmarked "thang này", "tuan truoc", "nam ngoai": engine_core.temporal reads the marked words only
     (re.compile(r"(?<![\w/])[Tt]hang(?=\s+(?:này|nay|ni|trước|trc|truoc|sau|rồi|roi|\d))"), "tháng"),
     (re.compile(r"(?<![\w/])[Tt]uan(?=\s+(?:này|nay|ni|trước|trc|truoc|sau|rồi|roi)\b)"), "tuần"),
     (re.compile(r"(?<![\w/])[Nn]am(?=\s+(?:này|nay|ni|trước|trc|truoc|ngoái|ngoai|rồi|roi|\d{4}))"), "năm"),
@@ -474,7 +474,7 @@ def shop_vocabulary(ws: object) -> set[str]:
         return cached
     if getattr(ws, "_canonical_views", None) is None and hasattr(ws, "biz_id"):
         try:
-            from demo_lab.ingest.canonical_views import get_canonical_views
+            from datamate.ingest.canonical_views import get_canonical_views
             get_canonical_views(ws)
         except Exception:
             pass

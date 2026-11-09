@@ -23,9 +23,9 @@ from typing import Any, Optional
 
 import pandas as pd
 
-from app.ingestion import strip_accents
-from demo_lab.engine.plan_context import Period, PlanError, resolve_period
-from demo_lab.question.normalizer import fold
+from datamate.engine_core.ingestion import strip_accents
+from datamate.engine.plan_context import Period, PlanError, resolve_period
+from datamate.question.normalizer import fold
 
 PLATE = re.compile(r"\d{2}[a-z]{1,2}\d?-\d{3}\.?\d{2}")
 WEEKDAYS = {"hai": 0, "2": 0, "ba": 1, "3": 1, "tu": 2, "4": 2, "nam": 3, "5": 3, "sau": 4, "6": 4, "bay": 5, "7": 5}

@@ -18,9 +18,9 @@ import re
 from decimal import ROUND_HALF_UP, Decimal
 from typing import Any, Optional
 
-from demo_lab.ingest.canonical_views import CanonicalViews, get_canonical_views, name_key
-from app.ingestion import strip_accents
-from demo_lab.p0.rounding import quantity
+from datamate.ingest.canonical_views import CanonicalViews, get_canonical_views, name_key
+from datamate.engine_core.ingestion import strip_accents
+from datamate.solvers.rounding import quantity
 
 CONFIDENCE = 0.95
 Result = tuple[str, Any, float, Optional[str]]
@@ -55,8 +55,8 @@ def family(question: str) -> Optional[str]:
 
 def _cash_by_shift(question: str, start: str, end: str, ws: Any) -> Optional[Result]:
     """Cash taken in one shift: by the payment's own time, debt repayments included (engine/cash.py)."""
-    from demo_lab.engine.cash import cash_received
-    from demo_lab.engine.plan_context import Period, PlanError, build_sales_context
+    from datamate.engine.cash import cash_received
+    from datamate.engine.plan_context import Period, PlanError, build_sales_context
 
     shift = re.search(r"\bca (sang|chieu|toi)\b", _q(question).lower()).group(1)
     try:
@@ -182,15 +182,15 @@ def solve(question: str, as_of_date: str, ws: Any, temporal_engine: Any) -> Opti
         if kind == "cash_by_shift":
             return _cash_by_shift(question, start, end, ws)
         if kind == "stock_value_on_day":
-            from demo_lab.engine.plan_executor import execute_plan
+            from datamate.engine.plan_executor import execute_plan
             raw_plan = {"answer_type": "number", "measure": "stock_value", "operation": "value", "as_of": {"text": end}}
             pred, _ = execute_plan({"id": "p0", "as_of_date": as_of_date}, raw_plan, ws, temporal_engine)
             if pred.get("type") == "number":
                 return "number", pred.get("answer"), CONFIDENCE, f"View: giá trị tồn kho theo giá vốn hết ngày {end}"
             return None
         if kind == "unit_quantity_all":
-            from demo_lab.engine.plan_context import build_sales_context
-            from demo_lab.question.normalizer import fold
+            from datamate.engine.plan_context import build_sales_context
+            from datamate.question.normalizer import fold
             context = build_sales_context(ws)
             lines = context.lines
             units = ["noi", "ly", "lon", "cuc", "goi", "chai", "bich", "hop", "cai", "chiec", "bat", "chen", "to", "dia", "suat", "phan"]

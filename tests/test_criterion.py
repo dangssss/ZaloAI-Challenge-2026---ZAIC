@@ -2,7 +2,7 @@
 
 import unittest
 
-from demo_lab.guard.criterion import criterion, unmeasured
+from datamate.guard.criterion import criterion, unmeasured
 
 
 class CriterionTests(unittest.TestCase):
@@ -43,7 +43,7 @@ class WithheldTests(unittest.TestCase):
 
     def _check(self, final, p0_type="string", llm_type="string", question="Khách hiền lành nhất tháng 5 là ai?"):
         from types import SimpleNamespace
-        from demo_lab.pipeline import Pipeline
+        from datamate.pipeline import Pipeline
         trace = SimpleNamespace(normalized=question, p0={"type": p0_type}, llm={"raw": {"answer_type": llm_type}},
                                 final_branch="llm", extra={})
         return Pipeline._criterion(object.__new__(Pipeline), {"id": "q"}, final, trace), trace.final_branch

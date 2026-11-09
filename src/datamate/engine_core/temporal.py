@@ -4,7 +4,7 @@ from datetime import datetime, date, timedelta
 from typing import Optional, Dict, Any, Tuple
 from dataclasses import dataclass
 import pandas as pd
-from app.config import DATA_TRAIN_DIR
+from datamate.engine_core.config import DATA_TRAIN_DIR
 
 @dataclass
 class TimeScope:

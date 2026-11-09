@@ -12,9 +12,9 @@ from __future__ import annotations
 import re
 from typing import Any, Optional
 
-from demo_lab.engine.plan_context import resolve_period
-from demo_lab.question.normalizer import fold
-from demo_lab.p0.rounding import half_up
+from datamate.engine.plan_context import resolve_period
+from datamate.question.normalizer import fold
+from datamate.solvers.rounding import half_up
 
 CONFIDENCE = 0.95
 Result = tuple[str, Any, float, Optional[str]]
@@ -63,7 +63,7 @@ def solve_customer_threshold(question: str, as_of_date: str, ws: Any, engine: An
         
         # One customer is one customer key (the shop's customer code where it has one): a name
         # written with the phone after it, or with a dash, is the same customer (§9).
-        from demo_lab.engine.plan_context import build_sales_context
+        from datamate.engine.plan_context import build_sales_context
         lines = build_sales_context(ws).lines
         rows = lines[lines["order_valid"] & lines["customer_key"].notna()
                      & (lines["day"] >= period.start) & (lines["day"] <= period.end)]
@@ -129,8 +129,8 @@ def solve_customer_debt_changes(question: str, as_of_date: str, ws: Any, engine:
         return None
 
     try:
-        from demo_lab.engine.plan_context import build_sales_context, Period
-        from demo_lab.engine.debt import debt_value
+        from datamate.engine.plan_context import build_sales_context, Period
+        from datamate.engine.debt import debt_value
 
         context = build_sales_context(ws)
         lines = context.lines
@@ -182,7 +182,7 @@ def solve_product_threshold(question: str, as_of_date: str, ws: Any, engine: Any
         period = resolve_period(engine, question, as_of_date)
         # Items of valid orders (§1), every spelling of an item one item (§8), no service fee (§3).
         # The sales context holds these on every shop; a raw "_category" column is not on all of them.
-        from demo_lab.engine.plan_context import build_sales_context
+        from datamate.engine.plan_context import build_sales_context
         lines = build_sales_context(ws).lines
         goods = lines[lines["order_valid"] & ~lines["is_service_fee"] & (lines["product"].astype(str).str.strip() != "")
                       & (lines["day"] >= period.start) & (lines["day"] <= period.end)]

@@ -19,12 +19,12 @@ from typing import Any, Optional
 
 import pandas as pd
 
-from app.ingestion import strip_accents
-from demo_lab.ingest.ledgers import ledgers
-from demo_lab.ingest.canonical_views import CanonicalViews, get_canonical_views, name_key
-from demo_lab.question.entity_linker import link
-from demo_lab.question.normalizer import fold, fold_tokens, telex_decode
-from demo_lab.question.synonyms import variants
+from datamate.engine_core.ingestion import strip_accents
+from datamate.ingest.ledgers import ledgers
+from datamate.ingest.canonical_views import CanonicalViews, get_canonical_views, name_key
+from datamate.question.entity_linker import link
+from datamate.question.normalizer import fold, fold_tokens, telex_decode
+from datamate.question.synonyms import variants
 
 UNRESOLVED_START = "1970-01-01"
 WALK_IN_NAMES = {"", "khach le", "khach vang lai", "vang lai", "nan", "none", "khach", "le", "kl", "kh le"}
@@ -126,7 +126,7 @@ def _order_hours(ws: Any, sales: pd.DataFrame, views: CanonicalViews) -> pd.Seri
     readme = views.readme
     if readme is None:
         return hours
-    from app.ingestion import strip_accents
+    from datamate.engine_core.ingestion import strip_accents
     for section in readme.sections:
         for raw, description in section.columns.items():
             column = strip_accents(raw)

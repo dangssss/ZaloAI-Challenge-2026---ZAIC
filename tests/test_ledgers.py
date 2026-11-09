@@ -5,8 +5,8 @@ from types import SimpleNamespace
 
 import pandas as pd
 
-from demo_lab.engine.instalments import _due_dates, instalment_answer
-from demo_lab.ingest.ledgers import _day_of_month, ledgers, note_debt
+from datamate.engine.instalments import _due_dates, instalment_answer
+from datamate.ingest.ledgers import _day_of_month, ledgers, note_debt
 
 
 def _sales() -> pd.DataFrame:

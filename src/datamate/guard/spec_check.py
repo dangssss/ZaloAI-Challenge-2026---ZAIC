@@ -15,7 +15,7 @@ from __future__ import annotations
 import re
 from typing import Any, Optional
 
-from demo_lab.question.normalizer import UNIT_WORDS, fold, fold_tokens
+from datamate.question.normalizer import UNIT_WORDS, fold, fold_tokens
 
 MONEY_METRICS = {
     "revenue", "gross_profit", "net_profit", "avg_order_value", "unit_price_on_day", "purchase_amount",

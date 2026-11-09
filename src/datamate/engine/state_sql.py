@@ -15,8 +15,8 @@ from __future__ import annotations
 
 from typing import Any, Optional
 
-from demo_lab.engine.debt import HALF_DONG
-from demo_lab.engine.plan_context import Period, PlanError
+from datamate.engine.debt import HALF_DONG
+from datamate.engine.plan_context import Period, PlanError
 
 DEBT_SQL_METRICS = {"debt_outstanding", "debtor_count", "debt_added", "debt_repaid"}
 

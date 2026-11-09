@@ -17,13 +17,13 @@ from typing import Any, Optional, Tuple
 
 import pandas as pd
 
-from demo_lab.engine.debt import aged_debt, debt_by_customer, debt_value
-from demo_lab.engine.plan_context import (
+from datamate.engine.debt import aged_debt, debt_by_customer, debt_value
+from datamate.engine.plan_context import (
     Period, PlanError, build_sales_context, check_coverage, customer_display,
     customer_name_key, product_key
 )
-from demo_lab.p0.rounding import half_up
-from demo_lab.question.normalizer import fold
+from datamate.solvers.rounding import half_up
+from datamate.question.normalizer import fold
 
 Result = Tuple[str, Any, float, str]
 CONFIDENCE = 0.95

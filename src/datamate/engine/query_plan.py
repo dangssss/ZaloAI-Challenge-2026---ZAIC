@@ -5,9 +5,9 @@ answer from the canonical views. The parser never writes dates, numbers it
 computed, or product names it invented:
 
 * periods are copied as text spans from the question ("tháng 3/2026",
-  "tuần trước") and resolved by app.temporal.TemporalEngine;
+  "tuần trước") and resolved by engine_core.temporal.TemporalEngine;
 * names (products, groups, customers, staff ...) are copied as text spans and
-  grounded by demo_lab.question.entity_linker against the shop's own data;
+  grounded by datamate.question.entity_linker against the shop's own data;
 * measures and operations are chosen from the closed lists below, each tied to
   a rulebook definition, so one implementation serves every phrasing.
 

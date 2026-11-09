@@ -11,10 +11,10 @@ from __future__ import annotations
 import re
 from typing import Any, Optional
 
-from demo_lab.engine.debt import debt_by_customer
-from demo_lab.engine.plan_context import build_sales_context, customer_display
-from demo_lab.question.normalizer import fold
-from demo_lab.p0.rounding import half_up
+from datamate.engine.debt import debt_by_customer
+from datamate.engine.plan_context import build_sales_context, customer_display
+from datamate.question.normalizer import fold
+from datamate.solvers.rounding import half_up
 
 Result = tuple[str, Any, float, Optional[str]]
 CONFIDENCE = 0.95

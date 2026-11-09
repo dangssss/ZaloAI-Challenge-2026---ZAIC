@@ -1,4 +1,4 @@
-"""Build src/demo_lab/resources/question_vocab.json: accent-folded words of well-typed text.
+"""Build src/datamate/resources/question_vocab.json: accent-folded words of well-typed text.
 
 Sources: the rulebook, every train question, and every word typed with
 Vietnamese marks in train questions (question text only, never answers). A word must count at least three; telex leftovers ("hangf") of a
@@ -22,8 +22,8 @@ for _path in (ROOT / "src", ROOT / "training_code"):
     if str(_path) not in sys.path:
         sys.path.insert(0, str(_path))
 
-from demo_lab.question.normalizer import TOKEN_MAP, _split_glued, fold, fold_tokens, telex_decode  # noqa: E402
-from demo_lab.runlog import logged_run  # noqa: E402
+from datamate.question.normalizer import TOKEN_MAP, _split_glued, fold, fold_tokens, telex_decode  # noqa: E402
+from datamate.runlog import logged_run  # noqa: E402
 
 
 @logged_run("build_question_vocab")
@@ -53,7 +53,7 @@ def main() -> None:
     # Rare glued words ("nhiềuđơn" typed with marks) are two words, not one.
     for token in [t for t, n in vocab.items() if n < 10 and _split_glued(t, vocab)]:
         del vocab[token]
-    out = ROOT / "src/demo_lab/resources/question_vocab.json"
+    out = ROOT / "src/datamate/resources/question_vocab.json"
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(json.dumps(dict(sorted(vocab.items())), ensure_ascii=False, indent=0) + "\n", encoding="utf-8")
     print(f"wrote {len(vocab)} words to {out.relative_to(ROOT)}")

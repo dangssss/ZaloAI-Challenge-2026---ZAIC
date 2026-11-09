@@ -1,8 +1,8 @@
 """Ask the pipeline one question and see every stage of its answer.
 
-    python src/demo_lab/scripts/ask.py --shop biz_124 --as-of 2026-05-25 "Tháng 3/2026 doanh thu bao nhiêu?"
-    python src/demo_lab/scripts/ask.py --shop biz_124 --as-of 2026-05-25 --p0-only "..."   # no GPU needed
-    python src/demo_lab/scripts/ask.py --set-dir <folder> --shop <id> --as-of <date> "..."  # any question-set folder
+    python src/datamate/cli/ask.py --shop biz_124 --as-of 2026-05-25 "Tháng 3/2026 doanh thu bao nhiêu?"
+    python src/datamate/cli/ask.py --shop biz_124 --as-of 2026-05-25 --p0-only "..."   # no GPU needed
+    python src/datamate/cli/ask.py --set-dir <folder> --shop <id> --as-of <date> "..."  # any question-set folder
 
 The set folder holds rulebook.md, calendar.csv and data/<shop>/ (train/ by default).
 """
@@ -18,10 +18,10 @@ ROOT = Path(__file__).resolve().parents[3]
 if str(ROOT / "src") not in sys.path:
     sys.path.insert(0, str(ROOT / "src"))
 
-from demo_lab.llm.local_model import DEFAULT_MODEL, MODELS  # noqa: E402
-from demo_lab.paths import TRAIN_DIR  # noqa: E402
-from demo_lab.pipeline import build_pipeline, load_model, stages  # noqa: E402
-from demo_lab.runlog import logged_run  # noqa: E402
+from datamate.llm.local_model import DEFAULT_MODEL, MODELS  # noqa: E402
+from datamate.paths import TRAIN_DIR  # noqa: E402
+from datamate.pipeline import build_pipeline, load_model, stages  # noqa: E402
+from datamate.runlog import logged_run  # noqa: E402
 
 
 @logged_run("ask")

@@ -5,7 +5,7 @@ from pathlib import Path
 from typing import Dict, List, Optional, Tuple, Any
 import pandas as pd
 import duckdb
-from app.config import DATA_TRAIN_DIR, DATA_TEST_DIR
+from datamate.engine_core.config import DATA_TRAIN_DIR, DATA_TEST_DIR
 
 def normalize_text(s: Any) -> str:
     if s is None or pd.isna(s):

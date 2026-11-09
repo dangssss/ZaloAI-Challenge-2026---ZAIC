@@ -1,13 +1,13 @@
-"""Workspace loading for the lab: app.ingestion with a few fixes, without editing app/.
+"""Workspace loading for the lab: engine_core.ingestion with a few fixes, without editing engine_core/.
 
 Toppings written in the drink's cell are split into their own sales lines
 (ingest/toppings.py), for P0 and the rulebook engine alike.
 
 A header the README describes as the order id or the order state, under a name
-app.ingestion does not know ("Bill", "Tiến độ"), takes the name it joins on, so an
+engine_core.ingestion does not know ("Bill", "Tiến độ"), takes the name it joins on, so an
 order list still meets its lines (KEY_NAMES).
 
-app.ingestion drops every row where some text cell *starts with* "Tổng", "Cộng"
+engine_core.ingestion drops every row where some text cell *starts with* "Tổng", "Cộng"
 or "Total", to remove report subtotal rows. A customer called "Tong Ngoc Chi"
 (Tống, typed without marks) is dropped too, and with the header row the whole
 order disappears from sales (biz_106 loses 61 orders this way). The lab keeps
@@ -24,12 +24,12 @@ from typing import Any
 
 import pandas as pd
 
-from app.config import DATA_TEST_DIR, DATA_TRAIN_DIR
-from app.ingestion import BusinessWorkspace, strip_accents
-from demo_lab.ingest.attributes import fill
-from demo_lab.ingest.orders import repair
-from demo_lab.ingest.shop_readme import load_shop_readme
-from demo_lab.ingest.toppings import split_toppings
+from datamate.engine_core.config import DATA_TEST_DIR, DATA_TRAIN_DIR
+from datamate.engine_core.ingestion import BusinessWorkspace, strip_accents
+from datamate.ingest.attributes import fill
+from datamate.ingest.orders import repair
+from datamate.ingest.shop_readme import load_shop_readme
+from datamate.ingest.toppings import split_toppings
 
 _STARTS_LIKE_SUMMARY = re.compile(r"^\s*(?:t[oổ]ng|c[oộ]ng|total|grand\s*total)\b", re.IGNORECASE)
 # A real subtotal label: "Tổng", "Tổng cộng", "Cộng:", "TỔNG NGÀY 01/02", "Tổng tháng 3", "Total" ...
@@ -61,7 +61,7 @@ def _data_rows(df: pd.DataFrame) -> pd.Series:
     return filled.sum(axis=1) >= _MIN_FILLED_SHARE * len(columns)
 
 
-# app.ingestion turns a column into numbers when its name holds a money word ("tien",
+# engine_core.ingestion turns a column into numbers when its name holds a money word ("tien",
 # "tong", "gia_tri" ...) and its first ten values, without digits and the letters d, v,
 # n, k, have at most 3 characters: "Tiến độ" (an order status) holding "Xong" becomes 0.
 _MONEY_NAME = re.compile(r"don_gia|gia_ban|gia_von|gia_tri|tien|doanh_thu|chi_phi|cong_no|so_no|so_luong|chiet_khau|tong|amount")
@@ -70,7 +70,7 @@ _TEXT_SAMPLE = 200
 
 
 def _text_under_money_name(column: Any, values: pd.Series) -> bool:
-    """A column app.ingestion would read as money whose values are mostly words."""
+    """A column engine_core.ingestion would read as money whose values are mostly words."""
     if not _MONEY_NAME.search(strip_accents(column)):
         return False
     sample = values.dropna().astype(str).str.strip()
@@ -91,7 +91,7 @@ def _unprotect(frame: pd.DataFrame) -> None:
                 frame[column] = series.map(lambda v: v.replace(_MARKER, "") if isinstance(v, str) else v)
 
 
-# app.ingestion joins an order list to its lines, and reads the order state, only under
+# engine_core.ingestion joins an order list to its lines, and reads the order state, only under
 # fixed column names. A header the README describes as the order id or the order state
 # ("Bill": mã đơn, "Tiến độ": trạng thái đơn) is given the name loading knows, when the
 # table has no column loading would take for that role.
@@ -121,7 +121,7 @@ class LabWorkspace(BusinessWorkspace):
     def _described_headers(self) -> dict[str, set[str]]:
         """Folded headers the shop README describes as the order id / the order state."""
         if not hasattr(self, "_key_headers"):
-            from demo_lab.ingest.orders import DESCRIBED
+            from datamate.ingest.orders import DESCRIBED
             found: dict[str, set[str]] = {role: set() for role in KEY_NAMES}
             readme = load_shop_readme(self.dir_path) if getattr(self, "dir_path", None) else None
             for section in getattr(readme, "sections", None) or []:
@@ -156,7 +156,7 @@ class LabWorkspace(BusinessWorkspace):
                 continue
             protected = df[column].where(~rows, df[column].map(_protect))
             if _text_under_money_name(column, df[column]):
-                # four marks: app.ingestion reads a cell as money when 3 letters or fewer are left
+                # four marks: engine_core.ingestion reads a cell as money when 3 letters or fewer are left
                 # after its money words, so a short label ("ok") needs them to stay text
                 protected = protected.map(lambda v: _MARKER * 4 + v if isinstance(v, str) and not v.startswith(_MARKER) else v)
             # Replace the whole column only when a cell changed: pandas' "str" dtype
@@ -191,7 +191,7 @@ class LabWorkspace(BusinessWorkspace):
 
 
 def get_lab_workspace(biz_id: str, is_test: bool = False) -> LabWorkspace:
-    """Cached LabWorkspace, same layout as app.ingestion.get_workspace."""
+    """Cached LabWorkspace, same layout as engine_core.ingestion.get_workspace."""
     return load_lab_workspace(biz_id, (DATA_TEST_DIR if is_test else DATA_TRAIN_DIR) / "data")
 
 

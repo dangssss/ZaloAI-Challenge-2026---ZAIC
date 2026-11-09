@@ -20,9 +20,9 @@ from typing import Any, Optional
 
 import pandas as pd
 
-from app.ingestion import strip_accents
-from demo_lab.engine.plan_context import Period, build_sales_context, product_key, resolve_period
-from demo_lab.question.normalizer import fold
+from datamate.engine_core.ingestion import strip_accents
+from datamate.engine.plan_context import Period, build_sales_context, product_key, resolve_period
+from datamate.question.normalizer import fold
 
 # "tới hôm nay", "tính đến hnay" ...: the cut-off is the day asked, not the period of the question
 TODAY = re.compile(r"(?:(?:tính\s+)?(?:tới|đến|toi|den|hết|het)\s+)?(?:hôm\s+nay|hom\s+nay|hnay)", re.IGNORECASE)

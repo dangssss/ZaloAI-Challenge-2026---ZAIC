@@ -9,7 +9,7 @@ from __future__ import annotations
 import re
 from typing import Any, Optional
 
-from demo_lab.question.normalizer import fold
+from datamate.question.normalizer import fold
 
 CONFIDENCE = 0.95
 Result = tuple[str, Any, float, Optional[str]]

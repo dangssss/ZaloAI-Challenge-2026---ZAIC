@@ -2,8 +2,8 @@
 
 import unittest
 
-from demo_lab.question.entity_linker import link
-from demo_lab.question.normalizer import fold, normalize_question, telex_decode
+from datamate.question.entity_linker import link
+from datamate.question.normalizer import fold, normalize_question, telex_decode
 
 VOCAB = {"hang": 900, "nhap": 120, "tien": 800, "doanh": 700, "thu": 900, "nhieu": 400, "don": 1000,
          "ngay": 900, "nao": 300, "cuoi": 50, "may": 300, "duoc": 700, "tong": 400, "binh": 300,
@@ -106,7 +106,7 @@ class LinkerTests(unittest.TestCase):
 
 class MoneyShorthandTests(unittest.TestCase):
     def test_scales_become_dong(self):
-        from demo_lab.question.normalizer import money_shorthand
+        from datamate.question.normalizer import money_shorthand
         cases = {"đơn từ 3tr7 trở lên": "đơn từ 3.700.000 đồng trở lên", "từ 100k trở lên": "từ 100.000 đồng trở lên",
                  "1tr250": "1.250.000 đồng", "50k5 mỗi ly": "50.500 đồng mỗi ly", "1,8 triệu": "1.800.000 đồng",
                  "trên 1.5tr": "trên 1.500.000 đồng", "200 nghìn": "200.000 đồng", "10k/ly": "10.000 đồng/ly"}
@@ -115,7 +115,7 @@ class MoneyShorthandTests(unittest.TestCase):
                 self.assertEqual(money_shorthand(text), expected)
 
     def test_units_and_names_untouched(self):
-        from demo_lab.question.normalizer import money_shorthand
+        from datamate.question.normalizer import money_shorthand
         for text in ["5kg gạo", "Coca 330ml", "Sữa Friso Gold số 4 850g", "tháng 3/2026", "bán 2 củ sạc",
                      "giá 1.200đ lên 1.300đ", "th3 tr", "Tháng 4/2026 tỉ lệ huỷ", "Enterogermina 2 tỷ/5ml",
                      "tháng 3/2026 tr", "3 tỷ", "2 k"]:
@@ -125,7 +125,7 @@ class MoneyShorthandTests(unittest.TestCase):
 
 class TimeAndOrderWordTests(unittest.TestCase):
     def test_unmarked_time_words_and_order(self):
-        from demo_lab.question.normalizer import normalize_question
+        from datamate.question.normalizer import normalize_question
         self.assertTrue(normalize_question("Thang ni tiem ban may ly tra sua?").text.startswith("tháng này"))
         self.assertTrue(normalize_question("tuan truoc ban bao nhieu").text.startswith("tuần truoc"))
         self.assertIn("mấy đơn", normalize_question("Quý 2 năm 2026 shop lên được mấy o đờ vậy?").text)
@@ -139,7 +139,7 @@ class TimeAndOrderWordTests(unittest.TestCase):
         self.assertIn("bấy nhiêu", normalize_question("bấy nhiêu thôi").text)
 
     def test_month_words_and_up_to_now(self):
-        from demo_lab.question.normalizer import normalize_question
+        from datamate.question.normalizer import normalize_question
         self.assertTrue(normalize_question("Tháng ba quán có bao nhiêu đơn bị huỷ?").text.startswith("Tháng 3 quán"))
         self.assertIn("tháng 12", normalize_question("doanh thu tháng mười hai năm 2025").text)
         self.assertTrue(normalize_question("Đầu năm tới chừ có mấy khách mua?").text.startswith("từ đầu năm đến hôm nay"))
@@ -147,7 +147,7 @@ class TimeAndOrderWordTests(unittest.TestCase):
         self.assertNotIn("từ từ", normalize_question("Từ đầu năm tới hôm nay có mấy đơn huỷ").text.lower())
 
     def test_spoken_words_for_money_days_and_change(self):
-        from demo_lab.question.normalizer import normalize_question as n
+        from datamate.question.normalizer import normalize_question as n
         self.assertIn("bao nhiêu ngày", n("th 3/26 có bao nhiêu bữa tiệm bán được từ 12 củ trở lên?").text)
         self.assertIn("12.000.000 đồng trở lên", n("th 3/26 có bao nhiêu bữa tiệm bán được từ 12 củ trở lên?").text)
         self.assertEqual(n("bán 2 củ sạc").text, "bán 2 củ sạc")  # a charger, not money
@@ -158,7 +158,7 @@ class TimeAndOrderWordTests(unittest.TestCase):
         self.assertTrue(n("Dau nam toi chu ban dc may don ha?").text.startswith("tu dau nam den hom nay"))
 
     def test_number_words_after_top_and_southern_speech(self):
-        from demo_lab.question.normalizer import normalize_question
+        from datamate.question.normalizer import normalize_question
         self.assertTrue(normalize_question("Top năm món bán chạy nhất tuần này").text.startswith("Top 5 món"))
         self.assertIn("top năm 2025", normalize_question("món nào top năm 2025").text)  # a year, not five
         self.assertIn("ngày nào", normalize_question("Tháng 7/2025 bữa nào quán đông khách nhứt?").text)
