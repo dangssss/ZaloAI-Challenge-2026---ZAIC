@@ -205,7 +205,8 @@ class MicroCanonicalizer:
             return question
         url = os.environ.get("DATAMATE_CANON_URL")
         if url:
-            return self._served(url, question, max_new_tokens)
+            ahead = _REWRITES.get(question)  # prefetch() asked it already, beside many others
+            return ahead if ahead is not None else self._served(url, question, max_new_tokens)
         if not self._load():
             return question
 
@@ -237,6 +238,14 @@ class MicroCanonicalizer:
     @staticmethod
     def _served(url: str, question: str, max_new_tokens: int) -> str:
         """The rewrite adapter served by vLLM beside the parser's (vllm_wsl.sh: "canon" on Qwen3-4B)."""
+        try:
+            return MicroCanonicalizer._request(url, question, max_new_tokens)
+        except Exception as error:  # noqa: BLE001  no server: the question stands as asked
+            logger.warning("Canonicalization failed: %s", error)
+            return question
+
+    @staticmethod
+    def _request(url: str, question: str, max_new_tokens: int) -> str:
         import urllib.request
         body = json.dumps({"model": os.environ.get("DATAMATE_CANON_MODEL", "canon"),
                            "messages": [{"role": "system", "content": SYSTEM_PROMPT},
@@ -244,12 +253,52 @@ class MicroCanonicalizer:
                            "temperature": 0, "max_tokens": max_new_tokens}).encode("utf-8")
         request = urllib.request.Request(f"{url.rstrip('/')}/chat/completions", data=body,
                                          headers={"Content-Type": "application/json"})
+        with urllib.request.urlopen(request, timeout=60) as response:
+            return _first_line(json.loads(response.read())["choices"][0]["message"]["content"], question)
+
+
+_REWRITES: dict[str, str] = {}
+
+
+def prefetch(questions: Iterable[str], workers: Optional[int] = None) -> int:
+    """Rewrite the doubtful questions up front, many at once, with the served adapter.
+
+    P0 answers one question at a time (pipeline.answer_all), so a rewrite asked from inside it
+    holds every other worker up, and vLLM gets one request where it could batch a dozen.
+    Doubtful is judged here without the shop's names, which only ever makes fewer questions
+    doubtful: a question P0 still wants rewritten later (it abstained) is asked then. A failed
+    request is not kept, so the question is asked again when P0 reaches it. Returns how many
+    questions were rewritten.
+    """
+    url = os.environ.get("DATAMATE_CANON_URL")
+    if not url:
+        return 0
+    from concurrent.futures import ThreadPoolExecutor
+    from demo_lab.question.normalizer import normalize_question
+
+    todo = []
+    for question in dict.fromkeys(questions):
+        if not question or len(question.strip()) < 4 or question in _REWRITES:
+            continue
         try:
-            with urllib.request.urlopen(request, timeout=60) as response:
-                return _first_line(json.loads(response.read())["choices"][0]["message"]["content"], question)
-        except Exception as error:  # noqa: BLE001  no server: the question stands as asked
-            logger.warning("Canonicalization failed: %s", error)
-            return question
+            if doubtful(question, normalize_question(question)):
+                todo.append(question)
+        except Exception:  # noqa: BLE001  judged again inside P0
+            continue
+
+    def ask(question: str) -> Optional[str]:
+        try:
+            return MicroCanonicalizer._request(url, question, 64)
+        except Exception as error:  # noqa: BLE001
+            logger.warning("Canonicalization prefetch failed: %s", error)
+            return None
+
+    workers = workers or int(os.environ.get("DATAMATE_CANON_WORKERS", "16"))
+    with ThreadPoolExecutor(max(1, workers)) as pool:
+        for question, rewritten in zip(todo, pool.map(ask, todo)):
+            if rewritten is not None:
+                _REWRITES[question] = rewritten
+    return sum(question in _REWRITES for question in todo)
 
 
 def _first_line(raw_text: str, question: str) -> str:

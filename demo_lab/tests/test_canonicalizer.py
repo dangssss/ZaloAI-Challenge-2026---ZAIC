@@ -79,6 +79,30 @@ class TestCanonicalizer(unittest.TestCase):
         self.assertFalse(faithful("tat ca ban duoc bn noi z?", "tất cả bán được bao nhiêu nhỉ?", names))
         self.assertTrue(faithful("Doanh thu cua Banh Chocopie", "Doanh thu của Bánh Chocoie"))  # no names given
 
+    def test_prefetch_asks_doubtful_questions_once(self):
+        import os
+        from unittest import mock
+        from demo_lab.llm import canonicalizer as cz
+        asked = []
+
+        def served(url, question, max_new_tokens):
+            asked.append(question)
+            if "fail" in question:
+                raise OSError("timeout")
+            return question.upper()
+
+        doubtful_q, clean_q, failing_q = "Thang bay co may dh huy?", "Doanh thu tháng 7 là bao nhiêu?", "thang nay fail bao nhieu don"
+        with mock.patch.dict(os.environ, {"DATAMATE_CANON_URL": "http://test/v1"}), \
+                mock.patch.object(cz.MicroCanonicalizer, "_request", staticmethod(served)), \
+                mock.patch.object(cz, "_REWRITES", {}):
+            self.assertEqual(cz.prefetch([doubtful_q, clean_q, doubtful_q, failing_q], workers=4), 1)
+            self.assertCountEqual(asked, [doubtful_q, failing_q])  # the clean one is not asked
+            canon = cz.MicroCanonicalizer()
+            self.assertEqual(canon.canonicalize(doubtful_q), doubtful_q.upper())  # from the cache
+            self.assertEqual(asked.count(doubtful_q), 1)
+            self.assertEqual(canon.canonicalize(failing_q), failing_q)  # asked again, fails, stands
+            self.assertEqual(asked.count(failing_q), 2)
+
 
 if __name__ == "__main__":
     unittest.main()

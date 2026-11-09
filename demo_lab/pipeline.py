@@ -26,6 +26,7 @@ passes the verifier.
 from __future__ import annotations
 
 import json
+import os
 import re
 import threading
 import time
@@ -186,7 +187,7 @@ class Pipeline:
         """A spec that ran but contradicts the question's words (guard/spec_check.py): one rewrite, else abstain.
 
         The LLM gate judges by engine status, which a spec answering another question shares
-        with right ones (public: "nhóm cà phê bán bao nhiêu ly" answered with the revenue).
+        with right ones ("nhóm X bán mấy ly" answered with the revenue).
         """
         if prediction.get("type") in ("abstain", "unanswerable") or status.startswith("rule:"):
             return prediction, status
@@ -264,8 +265,7 @@ class Pipeline:
                 and defined_term(trace.normalized, trace.p0_reason) \
                 and not [w for w in unread(trace.normalized, trace.p0_reason) if not ASKED_WHO.search(w)]:
             # "khách sộp nhất", "mặt hàng ưa chuộng nhất": P0 answered by the rulebook's definition of
-            # the very word asked, which no spec of the parser can say (public: right every time it
-            # was overruled).
+            # the very word asked, which no spec of the parser can say.
             final, trace.final_branch = p0, "p0_defined_term"
         elif not llm_available or (self.policy == "p0_first" and p0.get("type") != "abstain"):
             final, trace.final_branch = p0, "p0"
@@ -713,6 +713,20 @@ _QUEUE = threading.local()  # seconds the question on this thread waited for the
 WORKERS = 8  # questions in flight on a vLLM server: 8 at once took ~0.6 s each, one at a time ~4.7 s
 
 
+def _prefetch_rewrites(pipeline: Pipeline, questions: list[dict[str, Any]]) -> None:
+    """With the served micro-LLM, rewrite the doubtful questions before answering, many at once.
+
+    P0 runs one question at a time; a rewrite asked from inside it (~1-3 s) would hold up every
+    other worker. Answers do not change: P0 reads the same rewrite, from the cache.
+    """
+    if not getattr(getattr(pipeline, "p0", None), "use_micro_canonicalizer", False) or not os.environ.get("DATAMATE_CANON_URL"):
+        return
+    from demo_lab.llm.canonicalizer import prefetch
+    started = time.perf_counter()
+    count = prefetch(question["question"] for question in questions)
+    print(f"micro-LLM rewrites ahead: {count} questions in {time.perf_counter() - started:.0f}s", flush=True)
+
+
 def answer_all(pipeline: Pipeline, questions: list[dict[str, Any]], workers: int = 1):
     """(final, trace), or the exception it raised, for each question in order.
 
@@ -721,6 +735,7 @@ def answer_all(pipeline: Pipeline, questions: list[dict[str, Any]], workers: int
     between threads), the others wait on the server. Any other backend answers one by one.
     """
     model = pipeline.parser.model if pipeline.parser else None
+    _prefetch_rewrites(pipeline, questions)
 
     def attempt(question: dict[str, Any]):
         try:
@@ -783,7 +798,7 @@ def write_submission(pipeline: Pipeline, questions: list[dict[str, Any]], out: P
 
 def submission_line(final: dict[str, Any]) -> dict[str, Any]:
     """One line of submission.jsonl: id, type and answer always present, as in the train answers
-    ("answer": null for unanswerable and abstain; the portal scored this form 0.992 on public)."""
+    ("answer": null for unanswerable and abstain)."""
     line = {"id": final.get("id"), "type": final.get("type"), "answer": final.get("answer")}
     return {**line, **{k: v for k, v in final.items() if k not in line}}
 
