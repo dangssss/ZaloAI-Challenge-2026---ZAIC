@@ -111,3 +111,9 @@ docker run --rm --gpus '"device=0,1"' --network none --shm-size=16g \
   -v /path/to/output:/result \
   zaic2026_datamate_<team_name>:final /code/predict.sh
 ```
+
+Model calls besides the parser, each switched on by its server URL (predict.sh sets them all):
+`DATAMATE_CANON_URL` rewrites noisy questions (adapter `canon`), `DATAMATE_COLUMN_LLM_URL`
+reads column roles (adapter `columns`), `DATAMATE_JUDGE_URL` asks the base model whether a
+ranking's criterion that no measure word names is recorded in the shop's columns
+(`guard/criterion_judge.py`; "không" makes the question unanswerable, rulebook §7).

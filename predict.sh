@@ -29,6 +29,7 @@ export PYTHONPATH="$CODE/src" PYTHONIOENCODING=utf-8
 export HF_HUB_OFFLINE=1 TRANSFORMERS_OFFLINE=1 VLLM_USE_FLASHINFER_SAMPLER=0
 export DATAMATE_LOG_DIR="${DATAMATE_LOG_DIR:-/tmp/datamate_runs}"  # run metrics, off /code
 export DATAMATE_COLUMN_LLM_URL="$URL" DATAMATE_CANON_URL="$URL" DATAMATE_CANON_MODE=prefer
+export DATAMATE_JUDGE_URL="$URL"  # the base model, no adapter: is a ranking's criterion recorded (guard/criterion_judge.py)
 mkdir -p "$RESULT/logs" "$DATAMATE_LOG_DIR"
 started=$(date +%s)
 

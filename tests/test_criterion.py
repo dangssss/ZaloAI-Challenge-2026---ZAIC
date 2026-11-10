@@ -41,16 +41,41 @@ class CriterionTests(unittest.TestCase):
 class WithheldTests(unittest.TestCase):
     """Pipeline._criterion: no value for an unmeasured ranking; unanswerable with a second voice."""
 
-    def _check(self, final, p0_type="string", llm_type="string", question="Khách hiền lành nhất tháng 5 là ai?"):
+    def _check(self, final, p0_type="string", llm_type="string", question="Khách hiền lành nhất tháng 5 là ai?",
+               judged=None):
         from types import SimpleNamespace
+        from unittest import mock
         from datamate.pipeline import Pipeline
         trace = SimpleNamespace(normalized=question, p0={"type": p0_type}, llm={"raw": {"answer_type": llm_type}},
                                 final_branch="llm", extra={})
-        return Pipeline._criterion(object.__new__(Pipeline), {"id": "q"}, final, trace), trace.final_branch
+        with mock.patch("datamate.pipeline.recorded", return_value=judged) as judge:
+            final = Pipeline._criterion(object.__new__(Pipeline), {"id": "q", "question": question}, final, trace,
+                                        ws=object())
+        self.calls = judge.call_count
+        return final, trace.final_branch
 
     def test_a_value_ranked_by_a_trait_is_withheld(self):
         final, branch = self._check({"id": "q", "type": "string", "answer": "Lan"})
         self.assertEqual((final["type"], branch), ("abstain", "criterion_withheld"))
+
+    def test_the_judge_finding_nothing_recorded_makes_it_unanswerable(self):
+        for start in ({"id": "q", "type": "string", "answer": "Lan"}, {"id": "q", "type": "abstain"}):
+            final, branch = self._check(start, judged=False)
+            self.assertEqual((final["type"], branch), ("unanswerable", "criterion_judged"))
+            self.assertIn("reason", final)
+
+    def test_the_judge_finding_a_column_keeps_it_withheld(self):
+        final, branch = self._check({"id": "q", "type": "string", "answer": "Lan"}, judged=True)
+        self.assertEqual((final["type"], branch), ("abstain", "criterion_withheld"))
+        final, branch = self._check({"id": "q", "type": "abstain"}, judged=True)
+        self.assertEqual((final["type"], branch), ("abstain", "llm"))
+
+    def test_the_judge_is_asked_only_for_a_flagged_ranking(self):
+        self._check({"id": "q", "type": "string", "answer": "Lan"}, question="Khách nào mua nhiều tiền nhất tháng 5?",
+                    judged=False)
+        self.assertEqual(self.calls, 0)
+        self._check({"id": "q", "type": "abstain"}, p0_type="unanswerable", judged=False)
+        self.assertEqual(self.calls, 0)  # P0 already said so
 
     def test_a_second_voice_makes_it_unanswerable(self):
         for p0_type, llm_type in (("unanswerable", "string"), ("abstain", "unanswerable")):

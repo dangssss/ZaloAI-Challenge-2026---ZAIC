@@ -41,6 +41,7 @@ from datamate.engine_core.output import OutputFormatter
 from datamate.engine_core.temporal import TemporalEngine
 from datamate.guard.answer_guard import check
 from datamate.guard.criterion import unmeasured
+from datamate.guard.criterion_judge import recorded
 from datamate.engine_core.planner import detect_expected_type
 from datamate.guard.arbiter import Arbiter, disagree
 from datamate.solvers.intent import ASKS_AMOUNT, ASKS_ENTITY, QUALIFIERS, unread
@@ -301,16 +302,18 @@ class Pipeline:
         else:
             final, trace.final_branch = self._dual_consensus_judge(question, p0, self._llm(question, trace.normalized, ws, trace), ws, trace)
         if trace.final_branch != "guard":
-            final = self._criterion(question, final, trace)
+            final = self._criterion(question, final, trace, ws)
         trace.seconds = round(time.perf_counter() - started, 3)
         return final, trace
 
-    def _criterion(self, question: dict[str, Any], final: dict[str, Any], trace: Trace) -> dict[str, Any]:
+    def _criterion(self, question: dict[str, Any], final: dict[str, Any], trace: Trace, ws: Any = None) -> dict[str, Any]:
         """A ranking by a criterion nothing measures (guard/criterion.py) gets no value.
 
         Whatever measure P0 or the parser ranked by, it is not the one asked. Alone the check
-        withholds the answer; with P0 or the parser also saying the data cannot answer, the
-        answer is unanswerable (§7).
+        withholds the answer; with a second voice the answer is unanswerable (§7): P0 or the
+        parser saying the data cannot answer, or the base model finding no column of the shop
+        that records the criterion (guard/criterion_judge.py). A judge saying the shop does
+        record it, or no judge, leaves the answer withheld.
         """
         trait = unmeasured(trace.normalized)
         if trait is None or final.get("type") == "unanswerable":
@@ -321,6 +324,11 @@ class Pipeline:
         if said:
             trace.final_branch = "criterion_unanswerable"
             return OutputFormatter.format(question["id"], "unanswerable", None, f"§7 tiêu chí không đo được: {trait}")
+        judged = recorded(question["question"], ws) if ws is not None else None
+        trace.extra["criterion_judge"] = judged
+        if judged is False:
+            trace.final_branch = "criterion_judged"
+            return OutputFormatter.format(question["id"], "unanswerable", None, f"§7 dữ liệu không ghi tiêu chí: {trait}")
         if final.get("type") != "abstain":
             trace.final_branch = "criterion_withheld"
             return OutputFormatter.format(question["id"], "abstain", None)
