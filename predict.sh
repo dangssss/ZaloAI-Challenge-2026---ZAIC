@@ -1,5 +1,5 @@
 #!/bin/bash
-# Contest entry point (Docker guide §5): bash /code/predict.sh, no arguments.
+# Contest entry point (Docker Submission Guide §5): bash /code/predict.sh, no arguments.
 #
 # Reads /data (questions.jsonl, rulebook.md, calendar.csv, data/<business_id>/), writes
 # /result/submission.jsonl (each answer as soon as it is known) and one record per question
@@ -7,7 +7,7 @@
 # with the pipeline trace and the vLLM server log beside it.
 #
 # Every setting is fixed here: model, adapters, greedy decoding (temperature 0), seed,
-# 8 questions in flight. Fully offline: the base model and the three adapters are in /code/models.
+# 8 questions in flight. Fully offline: the base model and the adapters are in /code/models.
 # DATAMATE_DATA / DATAMATE_RESULT / DATAMATE_PYTHON exist only to run this outside the image.
 set -uo pipefail
 
@@ -19,8 +19,8 @@ PORT=8000
 URL="http://127.0.0.1:$PORT/v1"
 
 MODELS="$CODE/models"
-BASE="$MODELS/Qwen3-4B-Instruct-2507"            # Qwen/Qwen3-4B-Instruct-2507, as downloaded
-[ -d "$BASE" ] || BASE="Qwen/Qwen3-4B-Instruct-2507"  # outside the image: the local Hugging Face cache
+BASE="$MODELS/Qwen3-4B-Instruct-2507"            # Qwen/Qwen3-4B-Instruct-2507, as packaged
+[ -d "$BASE" ] || BASE="Qwen/Qwen3-4B-Instruct-2507"  # outside the image: local Hugging Face cache
 DATAMATE_ADAPTER="$MODELS/finetune-20261106T062901Z"  # question -> query spec (llm/query_parser.py)
 COLUMN_ADAPTER="$MODELS/columns-latest"               # column roles of a shop's files (llm/column_roles.py)
 CANON_ADAPTER="$MODELS/canon-latest"                  # rewrites a noisy question (llm/canonicalizer.py)
@@ -32,10 +32,20 @@ export DATAMATE_COLUMN_LLM_URL="$URL" DATAMATE_CANON_URL="$URL" DATAMATE_CANON_M
 mkdir -p "$RESULT/logs" "$DATAMATE_LOG_DIR"
 started=$(date +%s)
 
+# Dynamically detect available LoRA modules
+LORA_ARGS=()
+LORA_MODULES=()
+[ -d "$DATAMATE_ADAPTER" ] && LORA_MODULES+=("datamate=$DATAMATE_ADAPTER")
+[ -d "$COLUMN_ADAPTER" ] && LORA_MODULES+=("columns=$COLUMN_ADAPTER")
+[ -d "$CANON_ADAPTER" ] && LORA_MODULES+=("canon=$CANON_ADAPTER")
+
+if [ ${#LORA_MODULES[@]} -gt 0 ]; then
+    LORA_ARGS=(--enable-lora --max-lora-rank 16 --max-loras ${#LORA_MODULES[@]} --lora-modules "${LORA_MODULES[@]}")
+fi
+
 "$PYTHON" -m vllm.entrypoints.openai.api_server --model "$BASE" --served-model-name Qwen/Qwen3-4B-Instruct-2507 \
     --host 127.0.0.1 --port "$PORT" --dtype bfloat16 --seed 0 --max-model-len 8512 --gpu-memory-utilization 0.85 \
-    --enable-lora --max-lora-rank 16 --max-loras 3 \
-    --lora-modules "datamate=$DATAMATE_ADAPTER" "columns=$COLUMN_ADAPTER" "canon=$CANON_ADAPTER" \
+    "${LORA_ARGS[@]}" \
     > "$RESULT/logs/vllm.log" 2>&1 &
 SERVER=$!
 trap 'kill "$SERVER" 2>/dev/null; wait "$SERVER" 2>/dev/null' EXIT
@@ -51,11 +61,14 @@ done
 echo "vLLM ready=$ready after $(( $(date +%s) - started ))s"
 
 if [ "$ready" = 1 ]; then
+    SUBMIT_LORA_ARGS=()
+    [ -d "$DATAMATE_ADAPTER" ] && SUBMIT_LORA_ARGS=(--lora-path "$DATAMATE_ADAPTER")
     "$PYTHON" "$CODE/src/datamate/cli/submit.py" --set-dir "$DATA" --out "$RESULT/submission.jsonl" \
         --log-dir "$RESULT/logs" --policy router --backend vllm_api --vllm-url "$URL" \
-        --lora-path "$DATAMATE_ADAPTER" --workers 8 --micro-llm
+        "${SUBMIT_LORA_ARGS[@]}" --workers 8 --micro-llm
 else
     # No server: the rules answer what they can, every other question is an abstain.
+    echo "[WARN] vLLM server not responding, falling back to deterministic P0 solvers (Zero-Penalty mode)"
     "$PYTHON" "$CODE/src/datamate/cli/submit.py" --set-dir "$DATA" --out "$RESULT/submission.jsonl" \
         --log-dir "$RESULT/logs" --policy p0_only
 fi

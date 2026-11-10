@@ -1,0 +1,64 @@
+{
+  "version": "1.0.0",
+  "contest": "Zalo AI Challenge 2026 - DataMate Track",
+  "base_models": [
+    {
+      "name": "Qwen/Qwen3-4B-Instruct-2507",
+      "public_url": "https://huggingface.co/Qwen/Qwen3-4B-Instruct-2507",
+      "license": "Apache-2.0",
+      "release_date": "2026-07-25",
+      "parameter_count": "4.0B",
+      "eligible": true,
+      "notes": "Original weights predate 26 October 2026 cutoff; permissible open-source license."
+    }
+  ],
+  "adapters": [
+    {
+      "name": "datamate (finetune-20261106T062901Z)",
+      "base_model": "Qwen/Qwen3-4B-Instruct-2507",
+      "type": "LoRA (r=16, alpha=32)",
+      "target": "QuerySpec generation from business questions",
+      "trained_with": "TRL / Unsloth on train split RFT data"
+    },
+    {
+      "name": "columns (columns-latest)",
+      "base_model": "Qwen/Qwen3-4B-Instruct-2507",
+      "type": "LoRA (r=16, alpha=32)",
+      "target": "Schema column role assignment for unseen shop files"
+    },
+    {
+      "name": "canon (canon-latest)",
+      "base_model": "Qwen/Qwen3-4B-Instruct-2507",
+      "type": "LoRA (r=16, alpha=32)",
+      "target": "Query canonicalization for noisy/teencode questions"
+    }
+  ],
+  "datasets": {
+    "train_questions": {
+      "path": "train/questions.jsonl",
+      "source": "Zalo AI Challenge 2026 official training split",
+      "size_bytes": 504081,
+      "sha256": "b258ebd978a6d51b3b0b431b26926f958e56522beeb7da2984fea8333e21cec1",
+      "sample_count": 3000
+    },
+    "train_answers": {
+      "path": "train/answers.jsonl",
+      "source": "Zalo AI Challenge 2026 official training split answers",
+      "size_bytes": 244269,
+      "sha256": "0b5fe9d13edf5fae306bda9cafaf699c06b639846c8e1d9e41c39a86d1160b3d",
+      "sample_count": 3000
+    },
+    "shared_calendar": {
+      "path": "train/calendar.csv",
+      "source": "Official solar-lunar calendar mapping",
+      "size_bytes": 44048,
+      "sha256": "c2579905e8b4eb152a4833b05f1f72de3e3d2c517b5d610d7664aeeb2d6a75b3"
+    },
+    "shared_rulebook": {
+      "path": "train/rulebook.md",
+      "source": "Official SME business accounting rulebook §1-§9",
+      "size_bytes": 18515,
+      "sha256": "740267bccba29df70f745bc39968bbec5b3e62dada2c858c45314f3ec723d113"
+    }
+  }
+}

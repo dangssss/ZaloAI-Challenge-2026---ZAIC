@@ -1,0 +1,45 @@
+# Version control
+.git
+.gitignore
+.gitattributes
+.github
+
+# Python environment & bytecode
+.venv
+.venv*
+venv/
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.pytest_cache/
+.mypy_cache/
+
+# IDE & Editor files
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# Development & exploratory artifacts (kept in dev/, excluded from submission image)
+dev/
+backups/
+scratch/
+.cache/
+
+# Local run logs and test outputs (Section 9: exclude build caches & local runs)
+logs/*
+!logs/.gitkeep
+result/*
+!result/.gitkeep
+
+# System & temporary generated files
+.user_uploaded/
+.system_generated/
+*.tmp
+
+# Compressed archives
+*.tar
+*.tar.gz
+*.md5
