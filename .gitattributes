@@ -1,2 +1,4 @@
 # Shell scripts run in WSL and in the Linux image: always LF.
 *.sh text eol=lf
+Dockerfile text eol=lf
+.dockerignore text eol=lf

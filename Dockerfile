@@ -23,6 +23,9 @@ RUN pip install --no-cache-dir -r /code/requirements.txt
 # Two-GPU NCCL initialization workaround (Section 4 & 8)
 RUN pip install --no-cache-dir --no-deps nvidia-nccl-cu12==2.27.7
 
+# Ensure destination directories exist
+RUN mkdir -p /code/models /code/training_code /code/src /result/logs
+
 # Copy model weights (cached across code edits)
 COPY models/ /code/models/
 
@@ -33,8 +36,9 @@ COPY training_code/ /code/training_code/
 COPY predict.sh README.md /code/
 COPY src/ /code/src/
 
-# Ensure entry point script is executable
-RUN chmod +x /code/predict.sh
+# Ensure shell scripts are executable with Unix permissions
+RUN chmod +x /code/predict.sh && \
+    find /code -type f -name "*.sh" -exec chmod +x {} +
 
 # Default container command
 CMD ["bash", "/code/predict.sh"]

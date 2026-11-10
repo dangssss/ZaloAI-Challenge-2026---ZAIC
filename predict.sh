@@ -33,20 +33,21 @@ mkdir -p "$RESULT/logs" "$DATAMATE_LOG_DIR"
 started=$(date +%s)
 
 # Dynamically detect available LoRA modules
-LORA_ARGS=()
 LORA_MODULES=()
 [ -d "$DATAMATE_ADAPTER" ] && LORA_MODULES+=("datamate=$DATAMATE_ADAPTER")
 [ -d "$COLUMN_ADAPTER" ] && LORA_MODULES+=("columns=$COLUMN_ADAPTER")
 [ -d "$CANON_ADAPTER" ] && LORA_MODULES+=("canon=$CANON_ADAPTER")
 
 if [ ${#LORA_MODULES[@]} -gt 0 ]; then
-    LORA_ARGS=(--enable-lora --max-lora-rank 16 --max-loras ${#LORA_MODULES[@]} --lora-modules "${LORA_MODULES[@]}")
+    "$PYTHON" -m vllm.entrypoints.openai.api_server --model "$BASE" --served-model-name Qwen/Qwen3-4B-Instruct-2507 \
+        --host 127.0.0.1 --port "$PORT" --dtype bfloat16 --seed 0 --max-model-len 8512 --gpu-memory-utilization 0.85 \
+        --enable-lora --max-lora-rank 16 --max-loras ${#LORA_MODULES[@]} --lora-modules "${LORA_MODULES[@]}" \
+        > "$RESULT/logs/vllm.log" 2>&1 &
+else
+    "$PYTHON" -m vllm.entrypoints.openai.api_server --model "$BASE" --served-model-name Qwen/Qwen3-4B-Instruct-2507 \
+        --host 127.0.0.1 --port "$PORT" --dtype bfloat16 --seed 0 --max-model-len 8512 --gpu-memory-utilization 0.85 \
+        > "$RESULT/logs/vllm.log" 2>&1 &
 fi
-
-"$PYTHON" -m vllm.entrypoints.openai.api_server --model "$BASE" --served-model-name Qwen/Qwen3-4B-Instruct-2507 \
-    --host 127.0.0.1 --port "$PORT" --dtype bfloat16 --seed 0 --max-model-len 8512 --gpu-memory-utilization 0.85 \
-    "${LORA_ARGS[@]}" \
-    > "$RESULT/logs/vllm.log" 2>&1 &
 SERVER=$!
 trap 'kill "$SERVER" 2>/dev/null; wait "$SERVER" 2>/dev/null' EXIT
 
@@ -61,11 +62,15 @@ done
 echo "vLLM ready=$ready after $(( $(date +%s) - started ))s"
 
 if [ "$ready" = 1 ]; then
-    SUBMIT_LORA_ARGS=()
-    [ -d "$DATAMATE_ADAPTER" ] && SUBMIT_LORA_ARGS=(--lora-path "$DATAMATE_ADAPTER")
-    "$PYTHON" "$CODE/src/datamate/cli/submit.py" --set-dir "$DATA" --out "$RESULT/submission.jsonl" \
-        --log-dir "$RESULT/logs" --policy router --backend vllm_api --vllm-url "$URL" \
-        "${SUBMIT_LORA_ARGS[@]}" --workers 8 --micro-llm
+    if [ -d "$DATAMATE_ADAPTER" ]; then
+        "$PYTHON" "$CODE/src/datamate/cli/submit.py" --set-dir "$DATA" --out "$RESULT/submission.jsonl" \
+            --log-dir "$RESULT/logs" --policy router --backend vllm_api --vllm-url "$URL" \
+            --lora-path "$DATAMATE_ADAPTER" --workers 8 --micro-llm
+    else
+        "$PYTHON" "$CODE/src/datamate/cli/submit.py" --set-dir "$DATA" --out "$RESULT/submission.jsonl" \
+            --log-dir "$RESULT/logs" --policy router --backend vllm_api --vllm-url "$URL" \
+            --workers 8 --micro-llm
+    fi
 else
     # No server: the rules answer what they can, every other question is an abstain.
     echo "[WARN] vLLM server not responding, falling back to deterministic P0 solvers (Zero-Penalty mode)"
