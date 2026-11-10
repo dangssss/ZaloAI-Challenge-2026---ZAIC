@@ -38,7 +38,7 @@ from typing import Any, Optional
 
 from datamate.engine_core.decision import DecisionController
 from datamate.engine_core.output import OutputFormatter
-from datamate.engine_core.temporal import TemporalEngine
+from datamate.engine_core.temporal import TemporalEngine, set_default_calendar
 from datamate.guard.answer_guard import check
 from datamate.guard.criterion import unmeasured
 from datamate.guard.criterion_judge import recorded
@@ -136,6 +136,7 @@ class Pipeline:
         if policy not in POLICIES:
             raise ValueError(f"policy must be one of {POLICIES}")
         self.engine = TemporalEngine(calendar_path)
+        set_default_calendar(calendar_path)  # solvers that build their own engine read this set's calendar
         self.p0 = LabPlanner(self.engine, use_view_solvers=True, normalize_questions=True,
                              use_micro_canonicalizer=use_micro_canonicalizer)
         self.decision = DecisionController()

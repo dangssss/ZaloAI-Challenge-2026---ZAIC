@@ -16,7 +16,9 @@ from datamate.question.normalizer import fold, normalize_question, strip_convers
 
 logger = logging.getLogger(__name__)
 
-DEFAULT_TRAIN_QUESTIONS = Path("train/questions.jsonl")
+# The train questions as packaged (training_code/data_generation/build_templates.py): the
+# image has no train/ folder, and a path relative to the working folder found none there.
+DEFAULT_TRAIN_QUESTIONS = Path(__file__).resolve().parents[1] / "resources" / "template_questions.json"
 
 # Words a template may add or drop without asking another question: question words, the
 # shop, connectors, and the ways of saying "up or down" and "last year".
@@ -76,23 +78,23 @@ class TemplateRouter:
             logger.warning("TemplateRouter: questions file %s not found", self.questions_path)
             return False
         try:
-            with open(self.questions_path, "r", encoding="utf-8") as f:
-                for line in f:
-                    line = line.strip()
-                    if not line:
-                        continue
-                    item = json.loads(line)
-                    q_text = item.get("question", "")
-                    q_norm = normalize_question(q_text).text
-                    q_fold = fold(q_norm)
-                    tokens = set(re.findall(r"\w+", q_fold))
-                    self._templates.append({
-                        "id": item.get("id"),
-                        "business_id": item.get("business_id"),
-                        "raw": q_text,
-                        "normalized": q_norm,
-                        "tokens": tokens,
-                    })
+            text = Path(self.questions_path).read_text(encoding="utf-8")
+            if Path(self.questions_path).suffix == ".json":  # a list of question texts
+                items = [{"question": question} for question in json.loads(text)]
+            else:  # questions.jsonl rows
+                items = [json.loads(line) for line in text.splitlines() if line.strip()]
+            for item in items:
+                q_text = item.get("question", "")
+                q_norm = normalize_question(q_text).text
+                q_fold = fold(q_norm)
+                tokens = set(re.findall(r"\w+", q_fold))
+                self._templates.append({
+                    "id": item.get("id"),
+                    "business_id": item.get("business_id"),
+                    "raw": q_text,
+                    "normalized": q_norm,
+                    "tokens": tokens,
+                })
             self._loaded = True
             logger.info("TemplateRouter loaded %d templates", len(self._templates))
             return True

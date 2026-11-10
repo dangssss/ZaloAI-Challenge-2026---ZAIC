@@ -20,6 +20,19 @@ class TestTemplateRouter(unittest.TestCase):
         self.assertGreater(score, 0.2)
         self.assertIn("Trà vải (M)", cand["raw"])
 
+    def test_packaged_templates_load_from_any_working_folder(self):
+        import os
+        import tempfile
+        here = os.getcwd()
+        with tempfile.TemporaryDirectory() as folder:
+            os.chdir(folder)  # the image runs from /code, which has no train/ folder
+            try:
+                router = TemplateRouter()
+                self.assertTrue(router.load())
+                self.assertGreater(len(router._templates), 1000)
+            finally:
+                os.chdir(here)
+
     def test_empty_query(self):
         router = get_template_router()
         self.assertEqual(router.route(""), [])

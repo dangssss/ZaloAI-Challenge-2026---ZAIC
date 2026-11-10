@@ -7,6 +7,11 @@ import pandas as pd
 import duckdb
 from datamate.engine_core.config import DATA_TRAIN_DIR, DATA_TEST_DIR
 
+# A sales table joined from order headers and lines (SQLite, CSV or Excel POS exports) comes
+# out of DuckDB's join in an order that depends on the machine and its threads. Answers that
+# read the first rows, a sample or a per-order "first" value must not: one order everywhere.
+SALES_IN_ORDER = "SELECT * FROM sales ORDER BY _order_date, _order_id, COLUMNS(*)"
+
 def normalize_text(s: Any) -> str:
     if s is None or pd.isna(s):
         return ""
@@ -703,7 +708,7 @@ class BusinessWorkspace:
         {join_product} {join_customer}
         """
         self.duckdb_conn.execute(sql)
-        self.tables["sales"] = self.duckdb_conn.execute("SELECT * FROM sales").df()
+        self.tables["sales"] = self.duckdb_conn.execute(SALES_IN_ORDER).df()
 
     def _unify_excel_pos(self, hd_table: str, ct_tables: List[str]) -> bool:
         def pick(table, candidates, required=False):
@@ -854,7 +859,7 @@ class BusinessWorkspace:
         {join_product} {join_customer} {join_thuoc}
         """
         self.duckdb_conn.execute(sql)
-        self.tables["sales"] = self.duckdb_conn.execute("SELECT * FROM sales").df()
+        self.tables["sales"] = self.duckdb_conn.execute(SALES_IN_ORDER).df()
         return True
 
     def _process_and_register(self, tbl_name: str, df: pd.DataFrame, sales_dfs: List[pd.DataFrame]):
@@ -1386,7 +1391,7 @@ class BusinessWorkspace:
             """
             try:
                 self.duckdb_conn.execute(sql_unify)
-                self.tables["sales"] = self.duckdb_conn.execute("SELECT * FROM sales").df()
+                self.tables["sales"] = self.duckdb_conn.execute(SALES_IN_ORDER).df()
                 legacy_sales = self.tables["sales"].copy()
                 # Keep the contest-tested legacy sales view for revenue/product
                 # semantics, while retaining a richer canonical view for debt

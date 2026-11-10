@@ -39,6 +39,19 @@ result/*
 .system_generated/
 *.tmp
 
+# Inference weights: only the base model and the three adapters predict.sh serves
+models/*
+!models/Qwen3-4B-Instruct-2507
+!models/finetune-20261106T062901Z
+!models/columns-latest
+!models/canon-latest
+
+# Test sets and the original train split stay out of the build context
+# (training_code/collect_artifacts.sh copies train/ into training_code/data/)
+public_test/
+private_test/
+train/
+
 # Compressed archives
 *.tar
 *.tar.gz

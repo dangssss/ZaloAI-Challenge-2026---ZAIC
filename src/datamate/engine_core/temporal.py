@@ -19,13 +19,34 @@ class TimeScope:
     raw_expression: str = ""
     time_grain: str = "day"
 
+# The question set's calendar.csv (§2). The pipeline sets it from its set folder (/data in the
+# image), so a solver that builds TemporalEngine() without a path reads the same calendar; the
+# train copy is only the fallback outside a pipeline.
+_DEFAULT_CALENDAR: Optional[str] = None
+_LOADED: Dict[str, Tuple[pd.DataFrame, Dict[str, Any]]] = {}
+
+
+def set_default_calendar(calendar_path: str) -> None:
+    global _DEFAULT_CALENDAR
+    _DEFAULT_CALENDAR = str(calendar_path)
+
+
+def _load_calendar(calendar_path: str) -> Tuple[pd.DataFrame, Dict[str, Any]]:
+    """The calendar frame and date -> row, read once per file."""
+    if calendar_path not in _LOADED:
+        frame = pd.read_csv(calendar_path)
+        frame["date"] = frame["date"].astype(str)
+        _LOADED[calendar_path] = (frame, frame.set_index("date").to_dict(orient="index"))
+    return _LOADED[calendar_path]
+
+
 class TemporalEngine:
     def __init__(self, calendar_path: Optional[str] = None):
         if calendar_path is None:
-            calendar_path = str(DATA_TRAIN_DIR / "calendar.csv")
-        self.cal_df = pd.read_csv(calendar_path)
-        self.cal_df["date"] = self.cal_df["date"].astype(str)
-        self.date_to_info = self.cal_df.set_index("date").to_dict(orient="index")
+            calendar_path = _DEFAULT_CALENDAR or str(DATA_TRAIN_DIR / "calendar.csv")
+        frame, info = _load_calendar(str(calendar_path))
+        self.cal_df = frame.copy()
+        self.date_to_info = info
 
     def get_tet_range(self, year: int) -> Tuple[str, str]:
         start_row = self.cal_df[(self.cal_df["lunar_year"] == year - 1) & 
