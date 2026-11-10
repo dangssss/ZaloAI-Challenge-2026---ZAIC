@@ -41,6 +41,17 @@ All inference models combined strictly satisfy the **$\le 15\text{B}$ parameter 
 | **Served Adapters** | 1) `datamate` (QuerySpec parsing), 2) `columns` (column role classification), 3) `canon` (query normalization) |
 | **Total Inference Parameters** | **~4.05B parameters** (well within $\le 15\text{B}$ limit) |
 
+### Getting the weights
+
+The weights are not in this repository. The three adapters are on Hugging Face at
+[phDang225/ZAIC2026-DataMate-LoRA](https://huggingface.co/phDang225/ZAIC2026-DataMate-LoRA),
+under the folder names `predict.sh` reads. From the repository root:
+
+```bash
+hf download phDang225/ZAIC2026-DataMate-LoRA --local-dir models
+hf download Qwen/Qwen3-4B-Instruct-2507 --local-dir models/Qwen3-4B-Instruct-2507
+```
+
 ---
 
 ## 3. Data & Training Pipeline
