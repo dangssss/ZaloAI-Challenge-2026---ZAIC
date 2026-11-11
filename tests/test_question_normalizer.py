@@ -18,6 +18,10 @@ class NormalizerTests(unittest.TestCase):
     def test_month_shorthand(self):
         self.assertEqual(n("Tiền hàng nhập th này hết bnhiu?").text, "Tiền hàng nhập tháng này hết bao nhiêu?")
         self.assertTrue(n("th3/2026 shop").text.startswith("tháng 3/2026"))
+        self.assertTrue(n("thang5/2026 shop").text.startswith("tháng 5/2026"))
+        self.assertTrue(n("tháng5/2026 shop").text.startswith("tháng 5/2026"))
+        self.assertTrue(n("thg5/2026 shop").text.startswith("tháng 5/2026"))
+        self.assertTrue(n("dthuthang5 la bn").text.startswith("doanh thu tháng 5"))
         self.assertTrue(n("T5/2025 trung bình").text.startswith("tháng 5/2025"))
         self.assertEqual(n("doanh thu T5 tuần này").text, "doanh thu T5 tuần này")  # T5 alone may be thứ Năm
 
@@ -25,6 +29,13 @@ class NormalizerTests(unittest.TestCase):
         result = n("tíh đến hết ngày 3/4/2026, kòn mấy khách nợ bnhiu đh z")
         self.assertEqual(result.text, "tính đến hết ngày 3/4/2026, còn mấy khách nợ bao nhiêu đơn hàng vậy")
         self.assertEqual(n("6/2025 món mô lời nhiều nhất rứa?").text, "6/2025 món nào lời nhiều nhất vậy?")
+        # Retail & financial abbreviations: bquan (bình quân, not quán), ln, gvon, tonkho, conno
+        self.assertIn("bình quân", n("gia nhap bquan 1 hop banh croissant la bn").text)
+        self.assertNotIn("quán", n("gia nhap bquan 1 hop banh croissant la bn").text)
+        self.assertIn("lợi nhuận", n("ln th5 la bn").text)
+        self.assertIn("giá vốn", n("gvon th5 la bn").text)
+        self.assertIn("tồn kho", n("tonkho th5 la bn").text)
+        self.assertIn("còn nợ", n("conno th5 la bn").text)
 
     def test_telex_typo_and_glued_words(self):
         self.assertEqual(telex_decode("dduowcj"), "duoc")

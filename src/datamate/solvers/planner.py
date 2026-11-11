@@ -208,7 +208,18 @@ class LabPlanner:
             unread = answer_type in (None, "abstain")
             if not unread and (read is None or not doubtful(asked, read, protected)):
                 return question, result
-            rewritten = get_canonicalizer().canonicalize(asked)
+
+            # Extract shop entity names to mask before canonicalizing
+            names = getattr(ws, "_kind_names", None)
+            if names is None:
+                try:
+                    names = kind_names(ws)
+                    ws._kind_names = names
+                except Exception:
+                    names = {}
+            shop_entities = set().union(*names.values()) if names else set()
+
+            rewritten = get_canonicalizer().canonicalize(asked, entities=shop_entities)
             if not rewritten or rewritten.strip() == asked.strip() or not faithful(asked, rewritten, protected):
                 return question, result
             mended = normalize_question(rewritten, protected=protected).text if self.normalize_questions else rewritten

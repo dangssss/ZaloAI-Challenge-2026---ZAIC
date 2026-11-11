@@ -103,6 +103,26 @@ class TestCanonicalizer(unittest.TestCase):
             self.assertEqual(canon.canonicalize(failing_q), failing_q)  # asked again, fails, stands
             self.assertEqual(asked.count(failing_q), 2)
 
+    def test_entity_masking_and_unmasking(self):
+        from datamate.llm.canonicalizer import mask_entities, unmask_entities
+        q = "th7/2025 otrivin 0,1% xit mui chai 10ml ban ra dc bn chai vay shop"
+        entities = ["Otrivin 0,1% xịt mũi chai 10ml", "Cà phê sữa (M)"]
+        masked, mask_map = mask_entities(q, entities)
+        self.assertIn("__ENTITY_0__", masked)
+        self.assertNotIn("otrivin", masked)
+        self.assertEqual(mask_map["__ENTITY_0__"], "Otrivin 0,1% xịt mũi chai 10ml")
+
+        rewritten = "Trong tháng 7/2025, __ENTITY_0__ bán ra được bao nhiêu chai?"
+        unmasked = unmask_entities(rewritten, mask_map)
+        self.assertEqual(unmasked, "Trong tháng 7/2025, Otrivin 0,1% xịt mũi chai 10ml bán ra được bao nhiêu chai?")
+
+    def test_faithful_clause_reordering(self):
+        from datamate.llm.canonicalizer import faithful
+        # Temporal clause moved from sentence start to sentence middle
+        u = "th5 dthu mon tra vai m dc bnhiu z"
+        a = "Doanh thu mặt hàng Trà vải (M) trong tháng 5 là bao nhiêu?"
+        self.assertTrue(faithful(u, a))
+
 
 if __name__ == "__main__":
     unittest.main()

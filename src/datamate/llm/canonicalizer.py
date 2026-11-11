@@ -58,19 +58,74 @@ def _edits(a: str, b: str) -> int:
 
 
 # Folded particles a rewrite may add or drop: politeness, chat vocatives, "có ... là", "bao" of
-# "bao nhiêu". Never a word that changes the question (không, tăng, giảm, từ, đến, trong).
+# "bao nhiêu", and non-restrictive item / temporal connectors (trong, mặt hàng, món, sản phẩm).
 PARTICLES = frozenset("""
     a ah ak nha nhe nhen nhi ha hen oi ne vay the day do roi
     cho hoi xiu minh em e anh chi ad shop tiem quan
-    co la thi bao duoc giup xem biet voi
+    co la thi bao duoc giup xem biet voi trong mat mon sp san pham
 """.split())
 # Number words: "tháng ba" and "tháng bảy" are one letter apart and two months apart.
 NUMBER_WORDS = frozenset("mot hai ba bon tu nam sau bay tam chin muoi lam mươi".split())
 
 
+def mask_entities(question: str, entities: Iterable[str]) -> tuple[str, dict[str, str]]:
+    """Replace matched shop entity mentions with immutable placeholders before canonicalization.
+
+    Prevents small LLMs from corrupting, translating, or hallucinating specialized product
+    or customer names (e.g. rewriting 'otrivin 0,1%' into 'Vinamilk').
+    """
+    if not entities or not question:
+        return question, {}
+    from datamate.question.normalizer import fold, fold_tokens
+
+    candidates = []
+    seen = set()
+    for e in entities:
+        e_str = str(e).strip()
+        f = fold(e_str)
+        if len(f) >= 3 and f not in seen:
+            seen.add(f)
+            tokens = fold_tokens(e_str)
+            if len(tokens) >= 2 or (len(tokens) == 1 and len(tokens[0]) >= 4):
+                candidates.append((e_str, f, tokens))
+    candidates.sort(key=lambda x: (-len(x[2]), -len(x[1])))
+
+    words = list(re.finditer(r"[a-zA-Z0-9]+", question))
+    if not words:
+        return question, {}
+    word_tokens = [fold(m.group(0)) for m in words]
+
+    masked = question
+    mask_map: dict[str, str] = {}
+    mask_idx = 0
+
+    for canon_name, folded_name, ent_tokens in candidates:
+        k = len(ent_tokens)
+        if k < 1 or k > len(word_tokens):
+            continue
+        for i in range(len(word_tokens) - k + 1):
+            if word_tokens[i:i + k] == ent_tokens:
+                start_char = words[i].start()
+                end_char = words[i + k - 1].end()
+                placeholder = f"__ENTITY_{mask_idx}__"
+                mask_map[placeholder] = canon_name
+                masked = question[:start_char] + placeholder + question[end_char:]
+                return masked, mask_map
+    return masked, mask_map
+
+
+def unmask_entities(text: str, mask_map: dict[str, str]) -> str:
+    """Restore canonical entity names from placeholders."""
+    for placeholder, canon_name in mask_map.items():
+        text = text.replace(placeholder, canon_name)
+    return text
+
+
 def _words(text: str) -> list[str]:
     """Accent-folded words with chat short forms spelled out ("bnhiu" -> "bao nhieu", "dh" -> "don hang")."""
     from datamate.question.normalizer import TOKEN_MAP, fold  # ORIGINAL_MAP keys are marked: "rứa" and "rua" fold alike
+    # Pre-normalize glued months like th7 -> tháng 7, thang5 -> tháng 5
+    text = re.sub(r"(?<![\w/])(?:th|thang|tháng)(\d{1,2})(?=[/.-]\d|\b)", r"tháng \1", text, flags=re.I)
     out: list[str] = []
     words = re.findall(r"[^\W_]+|%", text.lower())
     for i, word in enumerate(words):
@@ -104,10 +159,27 @@ def faithful(question: str, rewritten: str, protected: Iterable[str] = ()) -> bo
     """
     from difflib import SequenceMatcher
     asked, said, keep = _words(question), _words(rewritten), frozenset(protected)
+    linear = True
     for op, i1, i2, j1, j2 in SequenceMatcher(None, asked, said, autojunk=False).get_opcodes():
         if op != "equal" and not _paired(asked[i1:i2], said[j1:j2], keep):
-            return False
-    return True
+            linear = False
+            break
+    if linear:
+        return True
+
+    # Slot-agnostic fallback when small LLMs permute sentence clauses (e.g. moving time adverbial)
+    critical_polarity = frozenset({"khong", "ko", "tang", "giam", "chua"})
+    diff = set(asked) ^ set(said)
+    if diff & critical_polarity:
+        return False
+    try:
+        from datamate.router.template_router import same_slots
+        if same_slots(question, rewritten):
+            if not keep or not (diff & keep):
+                return True
+    except Exception:
+        pass
+    return False
 
 
 def _paired(left: list[str], right: list[str], keep: frozenset[str] = frozenset()) -> bool:
@@ -201,17 +273,19 @@ class MicroCanonicalizer:
             self._available = False
             return False
 
-    def canonicalize(self, question: str, max_new_tokens: int = 64) -> str:
+    def canonicalize(self, question: str, max_new_tokens: int = 64, entities: Optional[Iterable[str]] = None) -> str:
         """Rewrite noisy/colloquial text into canonical question text."""
         if not question or len(question.strip()) < 4:
             return question
+        masked_q, mask_map = mask_entities(question, entities) if entities else (question, {})
         url = os.environ.get("DATAMATE_CANON_URL")
         if url:
-            ahead = _REWRITES.get(question)  # prefetch() asked it already, beside many others
+            ahead = _REWRITES.get(masked_q)  # prefetch() asked it already, beside many others
             if ahead is None:
-                return self._served(url, question, max_new_tokens)
-            model_call("canon", _RAW.get(question))  # the question's log shows the reply it used
-            return ahead
+                res = self._served(url, masked_q, max_new_tokens)
+                return unmask_entities(res, mask_map) if mask_map else res
+            model_call("canon", _RAW.get(masked_q))  # the question's log shows the reply it used
+            return unmask_entities(ahead, mask_map) if mask_map else ahead
         if not self._load():
             return question
 
@@ -222,7 +296,7 @@ class MicroCanonicalizer:
             for u, a in FEW_SHOTS:
                 messages.append({"role": "user", "content": u})
                 messages.append({"role": "assistant", "content": a})
-        messages.append({"role": "user", "content": question})
+        messages.append({"role": "user", "content": masked_q})
 
         try:
             prompt = self._tokenizer.apply_chat_template(messages, tokenize=False, add_generation_prompt=True)
@@ -237,7 +311,8 @@ class MicroCanonicalizer:
             generated = outputs[0][inputs["input_ids"].shape[1]:]
             raw = self._tokenizer.decode(generated, skip_special_tokens=True)
             model_call("canon", raw)
-            return _first_line(raw, question)
+            res = _first_line(raw, masked_q)
+            return unmask_entities(res, mask_map) if mask_map else res
         except Exception as error:
             logger.warning("Canonicalization failed: %s", error)
             return question

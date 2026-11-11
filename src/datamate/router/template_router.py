@@ -25,6 +25,7 @@ DEFAULT_TRAIN_QUESTIONS = Path(__file__).resolve().parents[1] / "resources" / "t
 FILLER = frozenset("""
     bao nhieu may la thi co khong ko hong ha vay nhe nhi oi ta a roi do the
     cua hang quan tiem shop minh toi cho biet xem giup
+    mat mon sp san pham
     voi vs so trong tu den duoc dc da dang het tinh mot
     tang giam len xuong hay hon kem thay doi lien ngoai
 """.split())

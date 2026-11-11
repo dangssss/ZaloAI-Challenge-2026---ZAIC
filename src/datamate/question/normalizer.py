@@ -47,6 +47,17 @@ TOKEN_MAP: dict[str, str] = {
     "thg": "tháng", "nguog": "ngưỡng", "thags": "tháng", "nayf": "này", "leen": "lên", "thangs": "tháng", "xuaats": "xuất", "its": "ít", "nhìu": "nhiều",
     "gaanf": "gần", "hangf": "hàng", "tuafn": "tuần", "khoog": "không", "cuwar": "của",
     # domain abbreviations
+    "bquan": "bình quân", "bq": "bình quân",
+    "ln": "lợi nhuận", "loinhuan": "lợi nhuận",
+    "gvon": "giá vốn", "giavon": "giá vốn",
+    "tonkho": "tồn kho", "tkho": "tồn kho", "xkho": "xuất kho", "nkho": "nhập kho",
+    "conno": "còn nợ", "muano": "mua nợ",
+    "banra": "bán ra", "homnay": "hôm nay", "homqua": "hôm qua",
+    "ckhoan": "chuyển khoản", "doanhthu": "doanh thu",
+    "gianhap": "giá nhập", "giaban": "giá bán",
+    "nhaphang": "nhập hàng", "xuathang": "xuất hàng", "banhang": "bán hàng",
+    "trahang": "trả hàng", "huydon": "huỷ đơn", "donhuy": "đơn huỷ",
+    "khachhang": "khách hàng", "nhanvien": "nhân viên", "donhang": "đơn hàng", "soluong": "số lượng",
     "sp": "sản phẩm", "ncc": "nhà cung cấp", "nv": "nhân viên", "kh": "khách hàng",
     "dh": "đơn hàng", "hsd": "hạn sử dụng", "sl": "số lượng", "slg": "số lượng", "cos": "có", "ddown": "đơn", "ddon": "đơn", "ddh": "đơn hàng", "đdown": "đơn",
     "dthuu": "doanh thu", "dso": "doanh thu", "aov": "giá trị trung bình một đơn",
@@ -59,6 +70,10 @@ ORIGINAL_MAP: dict[str, str] = {
     "đượt": "được", "lựơt": "lượt", "kó": "có", "nhìu": "nhiều", "bìn": "bình", "tền": "tiền",
 }
 MONTH_RULES: tuple[tuple[re.Pattern[str], str], ...] = (
+    # Glued compound: dthuthang5 -> doanh thu tháng 5
+    (re.compile(r"\b(?:dthu|doanhthu)\s*(?:thang|tháng|th)\s*(\d{1,2})\b", re.IGNORECASE), r"doanh thu tháng \1"),
+    # Glued month: thang5/2026, tháng5/2026, thg5/2026, th5/2026
+    (re.compile(r"(?<![\w/])(?:[Tt]háng|[Tt]hang|[Tt]hg)\s*(\d{1,2})(?=[/.-]\d|\b)"), r"tháng \1"),
     (re.compile(r"(?<![\w/])[Tt]h\s?(\d{1,2})(?=\b)"), r"tháng \1"),          # th3/2026, Th 7
     (re.compile(r"(?<![\w/])[Tt](\d{1,2})(?=/\d)"), r"tháng \1"),              # T5/2025 (not "T5" = thứ Năm)
     (re.compile(r"(?<![\w/])[Tt]h(?=\s+(?:này|nay|ni|trước|trc|truoc|sau|rồi|roi)\b)"), "tháng"),
