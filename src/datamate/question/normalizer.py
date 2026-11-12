@@ -397,8 +397,12 @@ class NormalizedQuestion:
     unknown: list[str] = field(default_factory=list)                   # words left unrecognised
 
 
-def normalize_question(question: str, protected: Iterable[str] = (), vocab: Optional[dict[str, int]] = None) -> NormalizedQuestion:
-    """Rewrite abbreviations and typos; `protected` holds folded words of the shop's data."""
+def normalize_question(question: str, protected: Iterable[str] = (), vocab: Optional[dict[str, int]] = None,
+                       context: bool = True) -> NormalizedQuestion:
+    """Rewrite abbreviations and typos; `protected` holds folded words of the shop's data.
+
+    `context`: also mend unread words by their neighbours (question/context_speller.py); only
+    when the shop's words are given, so a name or a fee line ("Phí ship") is never mended."""
     vocab = load_vocab() if vocab is None else vocab
     keep = set(protected)
     changes: list[tuple[str, str, str]] = []
@@ -476,6 +480,17 @@ def normalize_question(question: str, protected: Iterable[str] = (), vocab: Opti
     out.append(text[position:])
     # "baoo nhiêu": the lone "nhiêu" became "bao nhiêu" before "baoo" was read as "bao"
     normalized = re.sub(r"(?<!\w)bao\s+(bao nhiêu)(?!\w)", r"\1", "".join(out), flags=re.IGNORECASE)
+    from datamate.question import context_speller  # weigh unread and mended words by their neighbours
+    if context and keep and context_speller.enabled():
+        slips = [(before, after) for before, after, rule in changes if rule in ("typo", "telex")]
+        solid = set(vocab) | UNIT_WORDS  # real words, rare as they may be: never swapped
+        mended_text, mended, still = context_speller.correct(normalized, unknown, slips, keep, solid)
+        if mended:  # the word rules read the mended words too ("bao nhiu" -> "bao nhiêu")
+            again = normalize_question(mended_text, protected, vocab, context=False)
+            changes.extend(mended + again.changes)
+            normalized = again.text
+            unknown = [w for w in again.unknown if fold(w) in {fold(u) for u in still}] + \
+                      [w for w in again.unknown if fold(w) not in {fold(u) for u in unknown}]
     return NormalizedQuestion(question, normalized, " ".join(fold_tokens(normalized)), changes, unknown)
 
 

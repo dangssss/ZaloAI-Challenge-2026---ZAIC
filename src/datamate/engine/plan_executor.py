@@ -35,7 +35,7 @@ from datamate.engine.plan_context import (
     Period, PlanError, SalesContext, build_sales_context, check_coverage, compare_period,
     customer_display, filter_mask, period_mask, product_key, resolve_day, resolve_name, resolve_period,
 )
-from datamate.question.normalizer import fold, fold_tokens, normalize_question
+from datamate.question.normalizer import fold, fold_tokens, normalize_question, shop_vocabulary
 from datamate.engine.query_plan import Filter, QueryPlan, validate_plan
 
 SALES_MEASURES = {"revenue", "order_count", "cancelled_order_count", "cancel_rate", "avg_order_value",
@@ -761,7 +761,7 @@ def word_rule_answer(question: dict[str, Any], ws: Any,
     """
     qid = question["id"]
     # The rules read the normalised question ("nhìu ... nhứt" -> "nhiều ... nhất").
-    text = normalize_question(question.get("question", "")).text
+    text = normalize_question(question.get("question", ""), protected=shop_vocabulary(ws)).text
     folded, as_of, engine = fold(text), question["as_of_date"], engine or TemporalEngine()
     if "góp" in text.lower() or " gop" in folded:
         # Instalment periods, overdue instalments (§6 phones).
@@ -798,7 +798,7 @@ def execute_plan(question: dict[str, Any], raw_plan: Optional[dict[str, Any]], w
     ruled = word_rule_answer(question, ws, engine)
     if ruled is not None:
         return ruled
-    question = {**question, "question": normalize_question(question.get("question", "")).text}
+    question = {**question, "question": normalize_question(question.get("question", ""), protected=shop_vocabulary(ws)).text}
     buckets = age_buckets(question.get("question", ""))
     if buckets and any(measure in str(raw_plan) for measure in DEBT_MEASURES):
         # "nợ chia theo tuổi nợ 0–7, 8–15, trên 15 ngày": one amount per age group (§4), however

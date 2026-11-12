@@ -189,7 +189,10 @@ class TimeAndOrderWordTests(unittest.TestCase):
     def test_marked_word_with_a_letter_too_many(self):
         self.assertEqual(n("Số đơnn thángg 4 năm 2026 là bao nhiêuu?").text, "Số đơn tháng 4 năm 2026 là bao nhiêu?")
         self.assertEqual(n("mặt hàngg nào").text, "mặt hàng nào")
-        self.assertIn("thángzx", n("thángzx này").unknown)  # no doubled letter to drop: left, and said so
+        # no doubled letter to drop: the word rules leave it, and say so ...
+        self.assertIn("thángzx", normalize_question("thángzx này", context=False).unknown)
+        # ... then its neighbours read it as "tháng" (two keys too many)
+        self.assertEqual(n("thángzx này", protected={"x"}).text, "tháng này")
         self.assertEqual(n("Phởo ngon", protected={"phoo"}).text, "Phởo ngon")  # a shop's own name is kept
 
     def test_two_digit_year_after_a_month(self):

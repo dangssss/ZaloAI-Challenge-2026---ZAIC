@@ -1,0 +1,86 @@
+"""The context speller mends unread words by their neighbours and leaves clean questions alone."""
+
+import os
+import unittest
+
+from datamate.question import context_speller
+from datamate.question.normalizer import normalize_question
+
+
+SHOP = frozenset({"tra", "vai", "ca", "phe", "sua", "vitamin", "c", "phi", "ship"})  # words of a shop's data
+
+
+def mended(question: str, protected=SHOP) -> str:
+    return normalize_question(question, protected=protected).text
+
+
+@unittest.skipUnless(context_speller.BIGRAMS_PATH.is_file(), "question_bigrams.json not built")
+class TestContextSpeller(unittest.TestCase):
+    def test_a_slip_read_by_its_neighbours(self):
+        self.assertIn("tháng 9 năm 2025", mended("tổng doanh thu táhng 9 năm 2025 là bao nhiêu"))
+        self.assertIn("tổng doanh thu", mended("tổny doanh thu tháng 9 năm 2025 là bao nhiêu"))
+        self.assertIn("hom qua", mended("coi gium doanh thu hom ua"))
+
+    def test_the_rules_mend_is_weighed_again(self):
+        # one edit from both "trong" and "trung": "bình" decides
+        self.assertIn("trung bình", mended("cho hỏi trkng bình mỗi đơn tháng 3/2026 mang về bao nhiêu doanh thu?"))
+
+    def test_a_word_of_the_question_vocabulary_is_never_swapped(self):
+        # "hạt" is a real word: left, though "hoạt chất" fits better (a wrong swap costs more)
+        self.assertIn("hạt chất", mended("Doanh thu thuốc hạt chất Vitamin C tháng này là bao nhiêu?"))
+        self.assertIn("bịch", mended("Bỉm size XL tháng 3/2026 cộng tất cả hãng bán ra bao nhiêu bịch?"))
+
+    def test_a_mend_no_neighbour_vouches_for_is_left(self):
+        self.assertIn("Phí ship", mended("Phí ship thu được tháng 3/2026 cộng lại bao nhiêu?", protected={"x"}))
+
+    def test_marks_no_question_uses(self):
+        self.assertIn("tháng 3/2025", mended("Cho hỏi thạng 3/2025 cửa hàng lãi gộp bao nhiêu tiền?"))
+        self.assertIn("quý 1 năm 2025", mended("coi giùm trong quỷ 1 năm 2025, doanh thu được bao nhiêu tiền"))
+        self.assertIn("quý 1", mended("Số đơn huỷ quý 1 năm 2025 là bao nhiêu?"))
+
+    def test_words_typed_as_one(self):
+        self.assertIn("bán tại quầy", mended("doanh thu các đơn bántại quầy tháng 1/2026 là bao nhiêu?"))
+
+    def test_a_real_word_typed_with_marks_is_left(self):
+        # trait words are rare in shop questions, yet real: never "mended" into a common word
+        for trait in ("tận tình", "vui vẻ", "nhiệt tình", "xinh gái", "hào phóng", "dễ thương"):
+            question = f"Khách nào {trait} nhất tháng 3/2026?"
+            self.assertIn(trait, mended(question), question)
+
+    def test_too_short_to_tell_stays_unknown(self):
+        read = normalize_question("So don hny la bao nhieu?", protected=SHOP)
+        self.assertIn("hny", read.text)
+        self.assertIn("hny", read.unknown)
+
+    def test_clean_questions_are_left_alone(self):
+        for question in ("Doanh thu tháng 5/2026 của Trà vải (M) là bao nhiêu?",
+                         "Tháng này cửa hàng bán được bao nhiêu ly cà phê sữa?",
+                         "Top 3 khách hàng mua nhiều tiền nhất tháng 3/2026 là ai?",
+                         "Tỉ lệ đơn huỷ tháng 6/2025 là bao nhiêu %?"):
+            self.assertEqual(mended(question), normalize_question(question, SHOP, context=False).text, question)
+
+    def test_shop_words_are_never_changed(self):
+        self.assertIn("xant", mended("lo dau gio xant con bao nhieu chai", protected={"xant"}))
+        self.assertIn("Phí ship", mended("Phí ship thu được tháng 3/2026 cộng lại bao nhiêu?"))
+
+    def test_without_the_shop_nothing_is_mended(self):
+        self.assertIn("táhng", normalize_question("tổng doanh thu táhng 9 năm 2025 là bao nhiêu").text)
+
+    def test_switched_off(self):
+        os.environ["DATAMATE_CONTEXT_SPELL"] = "0"
+        try:
+            self.assertIn("táhng", mended("tổng doanh thu táhng 9 năm 2025 là bao nhiêu"))
+        finally:
+            del os.environ["DATAMATE_CONTEXT_SPELL"]
+
+
+class TestDistance(unittest.TestCase):
+    def test_damerau(self):
+        self.assertEqual(context_speller._distance("tahng", "thang"), 1)
+        self.assertEqual(context_speller._distance("trkng", "trung"), 1)
+        self.assertEqual(context_speller._distance("ua", "qua"), 1)
+        self.assertEqual(context_speller._distance("hny", "nay"), 2)
+
+
+if __name__ == "__main__":
+    unittest.main()
