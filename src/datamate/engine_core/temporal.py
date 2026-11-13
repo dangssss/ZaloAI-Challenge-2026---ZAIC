@@ -434,10 +434,13 @@ def _span(scope: TimeScope) -> int:
 def period_slips(folded: str) -> str:
     """A period phrase with one word slipped, mended: "hom na", "hoay nay", "tuan troc", "hny".
 
-    One word of the phrase is as written, the other within a typing slip of its word
-    (one edit, two for a word of four letters or more). The pair as written is never asked
-    in the train questions, and the slipped word is rare there, so "hôm nào", "tháng tới",
-    "tháng năm" stay as they are. Used only when no period was read at all.
+    One word of the phrase is as written, the other within a typing slip of its word (one
+    edit, two when both words have five letters or more), and nearer to it than to the same
+    place in any other phrase: "thág này" is "tháng này", not "tuần này". The pair as written
+    is never asked in the train questions, and the slipped word is rare there, so "hôm nào",
+    "tháng tới", "tháng năm" stay as they are. A shorthand ("hnay") is mended only from a
+    letter dropped, added or swapped ("hny", "qhua"), not changed: "hoạy chất" is no day.
+    Used only when no period was read at all.
     """
     from datamate.question.context_speller import WORD, _distance, load_model
     model = load_model()
@@ -445,20 +448,39 @@ def period_slips(folded: str) -> str:
         return folded
     tokens = WORD.findall(folded)
     rare = lambda w: model.unigrams.get(w, 0) < SLIP_RARE
-    near = lambda w, target: w != target and _distance(w, target) <= (2 if len(w) >= 4 else 1)
+
+    def slip(w: str, target: str) -> int:
+        """Edits from target to w when w can be a slip of it, else 0."""
+        if w == target:
+            return 0
+        d = _distance(w, target)
+        return d if d <= (2 if min(len(w), len(target)) >= 5 else 1) else 0
+
+    def nearest(w: str, targets) -> Optional[str]:
+        """The one target w is a slip of, nearest; none when two are as near."""
+        scored = sorted((d, t) for t in set(targets) if (d := slip(w, t)))
+        if not scored or (len(scored) > 1 and scored[0][0] == scored[1][0]):
+            return None
+        return scored[0][1]
+
+    shorthand = lambda w, t: _distance(w, t) == 1 and (len(w) != len(t) or sorted(w) == sorted(t))
     out = list(tokens)
     for i, token in enumerate(tokens):
-        if rare(token) and token not in PERIOD_WORDS and any(near(token, w) for w in PERIOD_WORDS):
-            out[i] = next(w for w in PERIOD_WORDS if near(token, w))
+        if rare(token) and token not in PERIOD_WORDS:
+            hits = [w for w in PERIOD_WORDS if shorthand(token, w)]
+            if len(hits) == 1:
+                out[i] = hits[0]
     for i in range(len(tokens) - 1):
         a, b = tokens[i], tokens[i + 1]
         if (a, b) in PERIOD_PHRASES or model.bigrams.get(f"{a} {b}", 0):
             continue
-        for x, y in PERIOD_PHRASES:
-            if a == x and rare(b) and near(b, y):
+        if rare(b) and any(a == x for x, _ in PERIOD_PHRASES):
+            y = nearest(b, [y for _, y in PERIOD_PHRASES])
+            if y and (a, y) in PERIOD_PHRASES:
                 out[i + 1] = y
-                break
-            if b == y and rare(a) and near(a, x):
+                continue
+        if rare(a) and any(b == y for _, y in PERIOD_PHRASES):
+            x = nearest(a, [x for x, _ in PERIOD_PHRASES])
+            if x and (x, b) in PERIOD_PHRASES:
                 out[i] = x
-                break
     return " ".join(out)
