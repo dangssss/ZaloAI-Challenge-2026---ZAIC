@@ -32,6 +32,8 @@ class TestPeriodSlips(unittest.TestCase):
     def test_the_nearest_phrase_and_only_a_shorthand_with_a_letter_dropped_or_swapped(self):
         self.assertEqual(self.window("trong tổngdoanh thu thág này, phần của khách"), ("2026-08-01", AS_OF))
         self.assertEqual(period_slips("qhua dthu duoc bao nhieu"), "hqua dthu duoc bao nhieu")
+        self.assertEqual(period_slips("doanh thu hoay nay"), "doanh thu hom nay")
+        self.assertEqual(period_slips("cho tui biet dthu buon qua"), "cho tui biet dthu bua qua")
         for folded in ("thuoc co hoay chat nhom phosphat", "so 30 ngay ke tu ngay doi gia voi 30 ggay truoc do",
                        "khach nhom thna theit la may"):
             self.assertEqual(period_slips(folded), folded)

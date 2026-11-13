@@ -435,8 +435,9 @@ def period_slips(folded: str) -> str:
     """A period phrase with one word slipped, mended: "hom na", "hoay nay", "tuan troc", "hny".
 
     One word of the phrase is as written, the other within a typing slip of its word (one
-    edit, two when both words have five letters or more), and nearer to it than to the same
-    place in any other phrase: "thág này" is "tháng này", not "tuần này". The pair as written
+    edit, two for a word of four letters or more), and nearer to it than to any other word
+    that makes a phrase with the word as written: "thág này" is "tháng này", not "tuần này";
+    "buon qua" is "bữa qua" ("tuần qua" is no phrase). The pair as written
     is never asked in the train questions, and the slipped word is rare there, so "hôm nào",
     "tháng tới", "tháng năm" stay as they are. A shorthand ("hnay") is mended only from a
     letter dropped, added or swapped ("hny", "qhua"), not changed: "hoạy chất" is no day.
@@ -454,7 +455,7 @@ def period_slips(folded: str) -> str:
         if w == target:
             return 0
         d = _distance(w, target)
-        return d if d <= (2 if min(len(w), len(target)) >= 5 else 1) else 0
+        return d if d <= (2 if len(w) >= 4 else 1) else 0
 
     def nearest(w: str, targets) -> Optional[str]:
         """The one target w is a slip of, nearest; none when two are as near."""
@@ -474,13 +475,11 @@ def period_slips(folded: str) -> str:
         a, b = tokens[i], tokens[i + 1]
         if (a, b) in PERIOD_PHRASES or model.bigrams.get(f"{a} {b}", 0):
             continue
-        if rare(b) and any(a == x for x, _ in PERIOD_PHRASES):
-            y = nearest(b, [y for _, y in PERIOD_PHRASES])
-            if y and (a, y) in PERIOD_PHRASES:
-                out[i + 1] = y
-                continue
-        if rare(a) and any(b == y for _, y in PERIOD_PHRASES):
-            x = nearest(a, [x for x, _ in PERIOD_PHRASES])
-            if x and (x, b) in PERIOD_PHRASES:
-                out[i] = x
+        y = nearest(b, [y for x, y in PERIOD_PHRASES if x == a]) if rare(b) else None
+        if y:
+            out[i + 1] = y
+            continue
+        x = nearest(a, [x for x, y in PERIOD_PHRASES if y == b]) if rare(a) else None
+        if x:
+            out[i] = x
     return " ".join(out)
