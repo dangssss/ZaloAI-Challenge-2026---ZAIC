@@ -39,7 +39,19 @@ All inference models combined strictly satisfy the **$\le 15\text{B}$ parameter 
 | **Quantization / Precision** | bfloat16 |
 | **Fine-Tuning Method** | LoRA ($r=16, \alpha=32$, target: all linear projections) |
 | **Served Adapters** | 1) `datamate` (QuerySpec parsing), 2) `columns` (column role classification), 3) `canon` (query normalization) |
-| **Total Inference Parameters** | **~4.05B parameters** (well within $\le 15\text{B}$ limit) |
+| **Total Inference Parameters** | **~4.17B parameters**: the LLM with its adapters (~4.05B) and the intent encoder below (0.118B), well within the $\le 15\text{B}$ limit |
+
+### Intent encoder
+
+| Property | Value |
+| :--- | :--- |
+| **Model Name** | `intfloat/multilingual-e5-small` |
+| **Public Source** | https://huggingface.co/intfloat/multilingual-e5-small |
+| **Release Date** | June 30, 2023 (Predates 26 October 2026 cutoff) |
+| **License** | MIT |
+| **Parameter Count** | 118 million parameters, run on the CPU |
+| **Fine-Tuning** | Full fine-tuning, JEPA-style: a predictor maps the embedding of a noisy question to an EMA target embedding of its clean wording, plus a supervised contrastive term over P0's kinds of answer (`training_code/src/train_jepa_intent.py`, data from `training_code/data_generation/jepa_data.py`, train-split shops only) |
+| **Use** | `src/datamate/guard/intent_view.py`: when P0 alone answers, the nearest train questions in the encoder's space must include the kind of answer P0 gave, or the answer is withheld (`models/intent-encoder-latest`, `DATAMATE_INTENT_VIEW=0` turns it off) |
 
 ### Getting the weights
 
@@ -50,6 +62,14 @@ under the folder names `predict.sh` reads. From the repository root:
 ```bash
 hf download phDang225/ZAIC2026-DataMate-LoRA --local-dir models
 hf download Qwen/Qwen3-4B-Instruct-2507 --local-dir models/Qwen3-4B-Instruct-2507
+```
+
+The intent encoder is trained here from `intfloat/multilingual-e5-small` (about two minutes on one GPU):
+
+```bash
+hf download intfloat/multilingual-e5-small --local-dir models/multilingual-e5-small
+python training_code/data_generation/jepa_data.py --traces <P0 trace.jsonl of the train split> ...
+python training_code/src/train_jepa_intent.py --data .cache/datamate_lab/jepa --base models/multilingual-e5-small --output models/intent-encoder-latest
 ```
 
 ---

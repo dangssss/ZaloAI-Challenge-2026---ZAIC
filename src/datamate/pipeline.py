@@ -42,6 +42,11 @@ from datamate.engine_core.temporal import TemporalEngine, set_default_calendar
 from datamate.guard.answer_guard import check
 from datamate.guard.criterion import unmeasured
 from datamate.guard.criterion_judge import recorded
+from datamate.guard.intent_view import get_intent_view
+
+# Branches where P0's answer stands alone; the intent view may withhold it (Pipeline._intent).
+INTENT_GATED = frozenset({"p0", "p0_defined_term", "p0_reads_more", "p0_fallback"})
+INTENT_LOCK = threading.Lock()  # one encoder, used by the pipeline's worker threads in turn
 from datamate.engine_core.planner import detect_expected_type
 from datamate.guard.arbiter import Arbiter, disagree
 from datamate.solvers.intent import ASKS_AMOUNT, ASKS_ENTITY, QUALIFIERS, unread
@@ -304,8 +309,29 @@ class Pipeline:
             final, trace.final_branch = self._dual_consensus_judge(question, p0, self._llm(question, trace.normalized, ws, trace), ws, trace)
         if trace.final_branch != "guard":
             final = self._criterion(question, final, trace, ws)
+        final = self._intent(question, final, trace)
         trace.seconds = round(time.perf_counter() - started, 3)
         return final, trace
+
+    def _intent(self, question: dict[str, Any], final: dict[str, Any], trace: Trace) -> dict[str, Any]:
+        """P0 alone answered: the intent view (guard/intent_view.py) reads the question again.
+
+        A noise-invariant encoder finds the nearest train questions; when the kind of answer P0
+        gave is the kind of none of them (and they agree among themselves), P0 answered another
+        question than the one asked, and the answer is withheld. Answers the parser agreed with
+        already have a second voice and are left alone."""
+        if trace.final_branch not in INTENT_GATED or final.get("type") in (None, "abstain", "unanswerable"):
+            return final
+        view = get_intent_view()
+        if view is None:
+            return final
+        with INTENT_LOCK:
+            why = view.disagrees(question["question"], trace.p0_reason or "", question.get("business_id"))
+        if not why:
+            return final
+        trace.extra["intent_view"] = why
+        trace.final_branch = "intent_view"
+        return OutputFormatter.format(question["id"], "abstain", None, why)
 
     def _criterion(self, question: dict[str, Any], final: dict[str, Any], trace: Trace, ws: Any = None) -> dict[str, Any]:
         """A ranking by a criterion nothing measures (guard/criterion.py) gets no value.
