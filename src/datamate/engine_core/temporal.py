@@ -60,6 +60,31 @@ class TemporalEngine:
         return str(start_date), str(end_date)
 
     def resolve(self, text: str, as_of_date_str: str) -> TimeScope:
+        """The period a question names.
+
+        A reading that found no period, or only a year, is read again from the question
+        without marks ("thảng 7 năm 2025", "quỷ 1": a slip in a mark hides the keyword), and
+        then with a slipped period phrase mended ("hom na" -> "hom nay", period_slips). The
+        narrower period wins: it is the one that read more of the question.
+        """
+        scope = self._read(text, as_of_date_str)
+        if not _coarse(scope):
+            return scope
+        from datamate.question.normalizer import fold
+        folded = fold(text)
+        tries = [folded] if folded != text.lower() else []
+        if _unread(scope):
+            mended = period_slips(folded)
+            if mended != folded:
+                tries.append(mended)
+        for other_text in tries:
+            other = self._read(other_text, as_of_date_str)
+            if not _unread(other) and _span(other) < _span(scope):
+                other.raw_expression = text
+                scope = other
+        return scope
+
+    def _read(self, text: str, as_of_date_str: str) -> TimeScope:
         as_of = datetime.strptime(as_of_date_str, "%Y-%m-%d").date()
         t = text.lower()
         # Telex typo normalization
@@ -320,11 +345,11 @@ class TemporalEngine:
                     scope.prev_end_date = f"{py:04d}-{pm:02d}-{p_max_d:02d}"
                 return scope
 
-        # 14.1 Month with text "năm": e.g. "tháng 11 năm 2025"
-        m_my_text = re.search(r'(?:tháng|thang|th|t)\s*(\d{1,2})\s*(?:năm|nam)\s*(\d{2,4})\b', t)
+        # 14.1 Month with text "năm": e.g. "tháng 11 năm 2025", or a four-digit year with no "năm" ("tháng 5 2025")
+        m_my_text = re.search(r'(?:tháng|thang|th|t)\s*(\d{1,2})\s*(?:(?:năm|nam)\s*(\d{2,4})|,?\s+(\d{4}))\b', t)
         if m_my_text:
             mth = int(m_my_text.group(1))
-            yr = int(m_my_text.group(2))
+            yr = int(m_my_text.group(2) or m_my_text.group(3))
             if yr < 100: yr += 2000
             if 1 <= mth <= 12 and 2020 <= yr <= 2030:
                 max_d = calendar.monthrange(yr, mth)[1]
@@ -380,3 +405,60 @@ class TemporalEngine:
         scope.end_date = as_of_date_str
         scope.is_cumulative = True
         return scope
+
+
+FALLBACK_START = "1970-01-01"
+# Period phrases the reader knows, written without marks, and the one-word shorthands.
+PERIOD_PHRASES = (("hom", "nay"), ("hom", "qua"), ("bua", "nay"), ("bua", "qua"), ("tuan", "nay"),
+                  ("tuan", "truoc"), ("tuan", "roi"), ("thang", "nay"), ("thang", "truoc"), ("thang", "roi"))
+PERIOD_WORDS = ("hnay", "hqua")
+SLIP_RARE = 30  # a word asked this often is a word of its own, not a slip ("nào", "tới", "nha")
+
+
+def _unread(scope: TimeScope) -> bool:
+    """The reader's last resort: no period found (a real "tính đến" is grain "cumulative")."""
+    return scope.start_date == FALLBACK_START and scope.time_grain == "day"
+
+
+def _coarse(scope: TimeScope) -> bool:
+    return _unread(scope) or scope.time_grain == "year"
+
+
+def _span(scope: TimeScope) -> int:
+    try:
+        return (date.fromisoformat(str(scope.end_date)) - date.fromisoformat(str(scope.start_date))).days
+    except ValueError:
+        return 1 << 30
+
+
+def period_slips(folded: str) -> str:
+    """A period phrase with one word slipped, mended: "hom na", "hoay nay", "tuan troc", "hny".
+
+    One word of the phrase is as written, the other within a typing slip of its word
+    (one edit, two for a word of four letters or more). The pair as written is never asked
+    in the train questions, and the slipped word is rare there, so "hôm nào", "tháng tới",
+    "tháng năm" stay as they are. Used only when no period was read at all.
+    """
+    from datamate.question.context_speller import WORD, _distance, load_model
+    model = load_model()
+    if model is None:
+        return folded
+    tokens = WORD.findall(folded)
+    rare = lambda w: model.unigrams.get(w, 0) < SLIP_RARE
+    near = lambda w, target: w != target and _distance(w, target) <= (2 if len(w) >= 4 else 1)
+    out = list(tokens)
+    for i, token in enumerate(tokens):
+        if rare(token) and token not in PERIOD_WORDS and any(near(token, w) for w in PERIOD_WORDS):
+            out[i] = next(w for w in PERIOD_WORDS if near(token, w))
+    for i in range(len(tokens) - 1):
+        a, b = tokens[i], tokens[i + 1]
+        if (a, b) in PERIOD_PHRASES or model.bigrams.get(f"{a} {b}", 0):
+            continue
+        for x, y in PERIOD_PHRASES:
+            if a == x and rare(b) and near(b, y):
+                out[i + 1] = y
+                break
+            if b == y and rare(a) and near(a, x):
+                out[i] = x
+                break
+    return " ".join(out)

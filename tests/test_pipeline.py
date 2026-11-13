@@ -598,7 +598,9 @@ class IntentTests(unittest.TestCase):
         from datamate.solvers.planner import LabPlanner
         from datamate.paths import TRAIN_DIR
         planner = LabPlanner(TemporalEngine(str(TRAIN_DIR / "calendar.csv")))
-        self.assertTrue(planner._open_period("doanh thu tuan trước cua cua hang la bao nhiêu", "2026-04-30"))
+        self.assertTrue(planner._open_period("doanh thu tuan trc cua cua hang la bao nhiêu", "2026-04-30"))
+        # a phrase the engine now reads without marks is no longer open
+        self.assertFalse(planner._open_period("doanh thu tuan trước cua cua hang la bao nhiêu", "2026-04-30"))
         self.assertFalse(planner._open_period("Doanh thu tuần trước là bao nhiêu?", "2026-04-30"))
         self.assertFalse(planner._open_period("Đến hết ngày 15/04/2026 có bao nhiêu khách còn nợ?", "2026-04-30"))
 

@@ -1,0 +1,44 @@
+"""The temporal engine reads a period through slips in its keywords, and only then."""
+
+import unittest
+
+from datamate.engine_core.temporal import TemporalEngine, period_slips
+from datamate.paths import TRAIN_DIR
+
+AS_OF = "2026-08-14"  # a Friday
+
+
+class TestPeriodSlips(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.engine = TemporalEngine(str(TRAIN_DIR / "calendar.csv"))
+
+    def window(self, question):
+        scope = self.engine.resolve(question, AS_OF)
+        return scope.start_date, scope.end_date
+
+    def test_a_month_and_a_four_digit_year_without_nam(self):
+        self.assertEqual(self.window("tháng 5 2025 bán được bao nhiêu"), ("2025-05-01", "2025-05-31"))
+
+    def test_a_slipped_mark_on_the_month_or_quarter_word(self):
+        self.assertEqual(self.window("trong thảng 7 năm 2025 cửa hàng bán"), ("2025-07-01", "2025-07-31"))
+        self.assertEqual(self.window("trong quỷ 1 năm 2025, doanh thu"), ("2025-01-01", "2025-03-31"))
+
+    def test_a_slipped_word_of_a_period_phrase(self):
+        self.assertEqual(self.window("hom na cua hàng ban được bao nhiêu tiền"), (AS_OF, AS_OF))
+        self.assertEqual(self.window("So don hny la bao nhieu?"), (AS_OF, AS_OF))
+        self.assertEqual(self.window("tuần trớc có bao nhiêu đơn"), ("2026-08-03", "2026-08-09"))
+
+    def test_words_of_their_own_are_not_slips(self):
+        for folded in ("thang nao doanh thu cao nhat", "hom nao ban nhieu nhat", "thang toi du kien",
+                       "thang nam 2025", "khach nao mua nhieu nhat tuan nha"):
+            self.assertEqual(period_slips(folded), folded)
+        self.assertEqual(self.window("tháng nào doanh thu cao nhất")[0], "1970-01-01")
+        self.assertEqual(self.window("hôm nào bán nhiều nhất")[0], "1970-01-01")
+        self.assertEqual(self.window("tháng tới dự kiến")[0], "1970-01-01")
+        self.assertEqual(self.window("doanh thu năm 2025"), ("2025-01-01", "2025-12-31"))
+        self.assertEqual(self.window("tháng nào doanh thu cao nhất năm 2025"), ("2025-01-01", "2025-12-31"))
+
+
+if __name__ == "__main__":
+    unittest.main()
