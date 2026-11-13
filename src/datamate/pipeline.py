@@ -78,6 +78,9 @@ EVEN_ODDS = 0.5  # an answer is worth submitting only when right more often than
 # internal_test 0.9221 -> 0.9076: solvers written from train questions match a keyword and
 # drop the rest of a new shop's question. Checking every trusted answer doubled the LLM calls.
 CROSS_CHECK = True
+# A P0 answer the intent view doubts is asked of the parser before it is withheld: the same
+# value from the parser's own reading of the question keeps it. DATAMATE_INTENT_LLM=0: withheld.
+INTENT_LLM = os.environ.get("DATAMATE_INTENT_LLM", "1") != "0"
 
 
 @dataclass
@@ -309,17 +312,22 @@ class Pipeline:
             final, trace.final_branch = self._dual_consensus_judge(question, p0, self._llm(question, trace.normalized, ws, trace), ws, trace)
         if trace.final_branch != "guard":
             final = self._criterion(question, final, trace, ws)
-        final = self._intent(question, final, trace)
+        final = self._intent(question, final, trace, ws)
         trace.seconds = round(time.perf_counter() - started, 3)
         return final, trace
 
-    def _intent(self, question: dict[str, Any], final: dict[str, Any], trace: Trace) -> dict[str, Any]:
+    def _intent(self, question: dict[str, Any], final: dict[str, Any], trace: Trace, ws: Any = None) -> dict[str, Any]:
         """P0 alone answered: the intent view (guard/intent_view.py) reads the question again.
 
         A noise-invariant encoder finds the nearest train questions; when the kind of answer P0
         gave is the kind of none of them (and they agree among themselves), P0 answered another
         question than the one asked, and the answer is withheld. Answers the parser agreed with
-        already have a second voice and are left alone."""
+        already have a second voice and are left alone.
+
+        The neighbours can pull a question toward a frequent kind near it ("số lượng đơn hàng"
+        toward "... ca chiều"): before withholding, the parser reads the question itself
+        (INTENT_LLM). Its value equal to P0's keeps P0's answer; anything else withholds. A
+        parser already asked for this question (trace.llm) is not asked again."""
         if trace.final_branch not in INTENT_GATED or final.get("type") in (None, "abstain", "unanswerable"):
             return final
         view = get_intent_view()
@@ -330,6 +338,13 @@ class Pipeline:
         if not why:
             return final
         trace.extra["intent_view"] = why
+        if INTENT_LLM and ws is not None and trace.llm is None and self.parser is not None \
+                and self.policy in ("router", "tiered"):
+            llm = self._llm(question, trace.normalized, ws, trace)
+            trace.extra["intent_llm"] = llm
+            if llm.get("type") not in (None, "abstain") and not disagree(final, llm):
+                trace.final_branch = "intent_llm_agreed"
+                return final
         trace.final_branch = "intent_view"
         return OutputFormatter.format(question["id"], "abstain", None, why)
 
@@ -707,7 +722,9 @@ def trace_row(question: dict[str, Any], final: dict[str, Any], trace: Trace) -> 
             "normalized": trace.normalized, "time": trace.time.__dict__ if trace.time else None,
             "route": trace.route.__dict__ if trace.route else None, "p0": trace.p0, "p0_reason": trace.p0_reason,
             "llm": trace.llm, "llm_status": trace.llm_status, "guard": trace.guard,
-            "final_branch": trace.final_branch, "final": final, "seconds": trace.seconds, "steps": trace.steps}
+            "final_branch": trace.final_branch, "final": final, "seconds": trace.seconds, "steps": trace.steps,
+            **({"intent": trace.extra.get("intent_view"), "intent_llm": trace.extra.get("intent_llm")}
+               if "intent_view" in trace.extra else {})}
 
 
 def load_trust(path: Optional[Path] = None) -> TrustTable:

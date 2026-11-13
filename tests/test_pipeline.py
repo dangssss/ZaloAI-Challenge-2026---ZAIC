@@ -889,3 +889,36 @@ class ConsensusTests(unittest.TestCase):
         self.assertEqual((final["answer"], branch), (12, "llm_over_p0_unanswerable"))
         final, branch = self._judge(unanswerable, {"id": "q", "type": "abstain", "answer": None})
         self.assertEqual((final["type"], branch), ("unanswerable", "p0_unanswerable"))
+
+
+class IntentLLMTests(unittest.TestCase):
+    """A P0 answer the intent view doubts is kept only when the parser reads the same value."""
+
+    def _run(self, llm_answer, asked_before=None):
+        from types import SimpleNamespace
+        from unittest import mock
+        from datamate import pipeline as pl
+        pipeline = object.__new__(pl.Pipeline)
+        pipeline.policy, pipeline.parser = "router", object()
+        calls = []
+        pipeline._llm = lambda question, normalized, ws, trace: calls.append(1) or llm_answer
+        trace = pl.Trace(normalized="so don hang quy 1", p0_reason="§1/§2 số lượng đơn hàng",
+                         final_branch="p0", llm=asked_before)
+        doubt = SimpleNamespace(disagrees=lambda q, reason, shop=None: "intent_view: asked like 'x'")
+        p0 = {"id": "q", "type": "number", "answer": 120}
+        with mock.patch.object(pl, "get_intent_view", return_value=doubt):
+            final = pipeline._intent({"id": "q", "question": "so don hang quy 1"}, p0, trace, ws=object())
+        return final, trace.final_branch, len(calls)
+
+    def test_the_same_value_from_the_parser_keeps_p0(self):
+        final, branch, calls = self._run({"id": "q", "type": "number", "answer": 120})
+        self.assertEqual((final["answer"], branch, calls), (120, "intent_llm_agreed", 1))
+
+    def test_another_value_or_none_withholds(self):
+        for llm in ({"id": "q", "type": "number", "answer": 37}, {"id": "q", "type": "abstain"}):
+            final, branch, _ = self._run(llm)
+            self.assertEqual((final["type"], branch), ("abstain", "intent_view"))
+
+    def test_a_parser_already_asked_is_not_asked_again(self):
+        final, branch, calls = self._run({"id": "q", "type": "number", "answer": 120}, asked_before={"raw": {}})
+        self.assertEqual((final["type"], branch, calls), ("abstain", "intent_view", 0))
