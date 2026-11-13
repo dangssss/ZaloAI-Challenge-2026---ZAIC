@@ -8,6 +8,7 @@ independent way, so the score says how the system meets noise nobody listed:
               swapped with the next, Telex keys left in when the input method is off
               ("được" -> "dduwowcj"), another tone mark ("bán" -> "bản"), two words run
               together; then sometimes every mark dropped or the whole question lowercased
+    names     one rare word (a product, customer or staff name) typed wrong (--families names)
     llm_chat  the base model (no adapter) rewrites the question the way an owner texts it;
               a rewrite that changes a number or a name is retried, then dropped
 
@@ -253,20 +254,47 @@ def sources(split: str, sample: Optional[int]) -> tuple[list[dict], list[dict], 
     return questions, answers, train_questions
 
 
-def write_set(split: str, out_dir: Path, url: Optional[str], sample: Optional[int], workers: int = 8) -> Counter:
+def name_slip(text: str, rng: random.Random, common: frozenset[str]) -> tuple[str, list[str]]:
+    """A slip in a name: one rare word (a product, customer or staff name) typed wrong.
+
+    One keystroke slip, two in a word of seven letters or more half of the time; the rest of
+    the question is left as written. The `keys` family never touches such words."""
+    spots = [m for m in WORD.finditer(text) if len(m.group(0)) >= 4 and m.group(0).lower() not in common
+             and not text[m.end():m.end() + 1].isdigit() and not text[max(m.start() - 1, 0):m.start()].isdigit()]
+    if not spots:
+        return text, []
+    spot = rng.choice(spots)
+    word, done = spot.group(0), []
+    for _ in range(2 if len(word) >= 7 and rng.random() < 0.5 else 1):
+        name = rng.choice(("neighbour", "drop", "extra", "swap"))
+        slipped = SLIPS[name](word, rng)
+        if slipped != word:
+            word, done = slipped, done + [name]
+    return text[:spot.start()] + word + text[spot.end():], done
+
+
+def write_set(split: str, out_dir: Path, url: Optional[str], sample: Optional[int], workers: int = 8,
+              families: tuple[str, ...] = ("keys", "llm_chat")) -> Counter:
     questions, answers, train_questions = sources(split, sample)
     common = common_words(train_questions)
     chats: list[Optional[str]] = [None] * len(questions)
-    if url:
+    if url and "llm_chat" in families:
         with ThreadPoolExecutor(workers) as pool:
             chats = list(pool.map(lambda q: llm_chat(url, q), questions))
     out_dir.mkdir(parents=True, exist_ok=True)
     counts: Counter = Counter()
     rows: dict[str, list] = {"questions": [], "answers": [], "families": []}
     for question, answer, rewrite in zip(questions, answers, chats):
-        rng = random.Random(f"{SEED}:{question['id']}:keys")
-        variants = [("keys", *keys(question["question"], rng, common))]
-        if rewrite:
+        variants = []
+        if "keys" in families:
+            rng = random.Random(f"{SEED}:{question['id']}:keys")
+            variants.append(("keys", *keys(question["question"], rng, common)))
+        if "names" in families:
+            rng = random.Random(f"{SEED}:{question['id']}:names")
+            variants.append(("names", *name_slip(question["question"], rng, common)))
+        if "llm_chat" not in families:
+            pass
+        elif rewrite:
             variants.append(("llm_chat", rewrite, ["llm"]))
         else:
             counts["llm_chat_dropped" if url else "llm_chat_skipped"] += 1
@@ -290,8 +318,10 @@ def main(argv: Optional[list[str]] = None) -> None:
     args.add_argument("--sample", type=int, default=None, help="this many source questions, seeded")
     args.add_argument("--llm-url", default=None, help="a vLLM server serving the base model; without it, keys only")
     args.add_argument("--out", type=Path, default=None, help=f"default: {OUT_DIR}/<split>")
+    args.add_argument("--families", nargs="+", default=["keys", "llm_chat"], choices=["keys", "llm_chat", "names"])
     options = args.parse_args(argv)
-    counts = write_set(options.split, options.out or OUT_DIR / options.split, options.llm_url, options.sample)
+    counts = write_set(options.split, options.out or OUT_DIR / options.split, options.llm_url, options.sample,
+                       families=tuple(options.families))
     print(json.dumps(dict(counts), ensure_ascii=False), "->", options.out or OUT_DIR / options.split)
 
 

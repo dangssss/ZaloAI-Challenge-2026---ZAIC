@@ -484,7 +484,8 @@ def normalize_question(question: str, protected: Iterable[str] = (), vocab: Opti
     if context and keep and context_speller.enabled():
         slips = [(before, after) for before, after, rule in changes if rule in ("typo", "telex")]
         solid = set(vocab) | UNIT_WORDS  # real words, rare as they may be: never swapped
-        mended_text, mended, still = context_speller.correct(normalized, unknown, slips, keep, solid)
+        mended_text, mended, still = context_speller.correct(normalized, unknown, slips, keep, solid,
+                                                             name_pairs=_name_pairs(protected))
         if mended:  # the word rules read the mended words too ("bao nhiu" -> "bao nhiêu")
             again = normalize_question(mended_text, protected, vocab, context=False)
             changes.extend(mended + again.changes)
@@ -494,10 +495,26 @@ def normalize_question(question: str, protected: Iterable[str] = (), vocab: Opti
     return NormalizedQuestion(question, normalized, " ".join(fold_tokens(normalized)), changes, unknown)
 
 
+def _name_pairs(protected: Iterable[str]) -> frozenset[str]:
+    """Word pairs of the shop's names, for mending a slip in a name; DATAMATE_NAME_SPELL=0: none."""
+    import os
+    if os.environ.get("DATAMATE_NAME_SPELL", "1") == "0":
+        return frozenset()
+    return getattr(protected, "pairs", frozenset())
+
+
+class ShopWords(set):
+    """Folded words of a shop's names, with `pairs`: the word pairs inside one name ("bia tiger").
+
+    The pairs let a slip in a name be read by the name's other words (question/context_speller.py)."""
+    pairs: frozenset[str] = frozenset()
+
+
 def shop_vocabulary(ws: object) -> set[str]:
     """Folded words of names in a workspace: products, groups, customers, staff, suppliers.
 
     Cached on the workspace; builds the canonical views so catalog names are included.
+    A ShopWords: its `pairs` are the word pairs inside each name.
     """
     cached = getattr(ws, "_shop_vocabulary", None)
     if cached is not None:
@@ -508,21 +525,29 @@ def shop_vocabulary(ws: object) -> set[str]:
             get_canonical_views(ws)
         except Exception:
             pass
-    words: set[str] = set()
+    words = ShopWords()
+    pairs: set[str] = set()
+
+    def add(value: str) -> None:
+        tokens = ["<n>" if any(ch.isdigit() for ch in t) else t for t in fold_tokens(value)]
+        words.update(fold_tokens(value))
+        pairs.update(f"{a} {b}" for a, b in zip(tokens, tokens[1:]))
+
     tables = getattr(ws, "tables", {}) or {}
     sales = tables.get("sales")
     if sales is not None:
         for column in ("_product", "_category", "_customer", "_seller", "_channel", "_payment_method", "_unit"):
             if column in sales:
                 for value in sales[column].dropna().astype(str).unique():
-                    words.update(fold_tokens(value))
+                    add(value)
     views = getattr(ws, "_canonical_views", None)
     if views is not None:
         for frame in views.views.values():
             for column in ("product", "category", "supplier", "unit", "base_unit", "large_unit"):
                 if column in frame:
                     for value in frame[column].dropna().astype(str).unique():
-                        words.update(fold_tokens(value))
+                        add(value)
+    words.pairs = frozenset(pairs)
     try:
         ws._shop_vocabulary = words
     except AttributeError:

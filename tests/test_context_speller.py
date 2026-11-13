@@ -47,6 +47,23 @@ class TestContextSpeller(unittest.TestCase):
             question = f"Khách nào {trait} nhất tháng 3/2026?"
             self.assertIn(trait, mended(question), question)
 
+    def test_a_slip_in_a_name_read_by_the_names_other_words(self):
+        from datamate.question.normalizer import ShopWords, fold_tokens
+        shop = ShopWords()
+        pairs = set()
+        for name in ("Bia Tiger 330ml", "Bia Heineken 330ml", "Smecta hộp 30 gói", "Phosphalugel hộp 26 gói",
+                     "Dây điện Cadivi CV 1.5 cuộn 100m", "Ba chỉ chiên cháy cạnh", "Phí ship"):
+            tokens = ["<n>" if any(c.isdigit() for c in t) else t for t in fold_tokens(name)]
+            shop.update(fold_tokens(name))
+            pairs.update(f"{a} {b}" for a, b in zip(tokens, tokens[1:]))
+        shop.pairs = frozenset(pairs)
+        self.assertIn("Bia Tiger 330ml", mended("Tiền bán Bia Tgier 330ml tháng 3/2025 là bao nhiêu?", shop))
+        self.assertIn("Smecta hộp", mended("Giá nhập bình quân một hộp Smecat hộp 30 gói tháng 5/2025?", shop))
+        self.assertIn("Cadivi CV", mended("tháng 3/2025 bán Dây điện Caidvi CV 1.5 cuộn 100m được bao nhiêu tiền?", shop))
+        self.assertIn("chiên chay cạnh", mended("tháng 1/2025 bán ra bao nhiêu đĩa Ba chỉ chiên cxháy cạnh?", shop))
+        for clean in ("Tiền bán Bia Tiger 330ml tháng 3/2025 là bao nhiêu?", "Phí ship thu được tháng 3/2026 cộng lại bao nhiêu?"):
+            self.assertEqual(mended(clean, shop), normalize_question(clean, shop, context=False).text)
+
     def test_too_short_to_tell_stays_unknown(self):
         read = normalize_question("So don hny la bao nhieu?", protected=SHOP)
         self.assertIn("hny", read.text)

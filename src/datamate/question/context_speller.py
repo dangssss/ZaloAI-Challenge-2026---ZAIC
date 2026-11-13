@@ -25,6 +25,7 @@ import json
 import math
 import os
 import re
+from collections import Counter
 from functools import lru_cache
 from typing import Iterable, Optional
 
@@ -43,6 +44,8 @@ MARGIN = 1.5      # the kept reading of a word must beat the next one by e^1.5
 SHORT_MARGIN = 4.0  # ... and a word of three letters or fewer by e^4
 RARE = 30         # known words asked fewer times than this may be a slip of another word
 SMOOTH = 5.0      # Witten-Bell style weight of the pair counts
+NAME_PAIR = 0.3   # P(next word | word) for two words next to each other in one of the shop's names
+NAME_SIMILAR = 0.35  # least character-trigram cosine between a slip and a word of the shop's names
 
 
 def _fold(text: str) -> str:
@@ -136,11 +139,46 @@ def _distance(a: str, b: str) -> int:
     return rows[-1][-1]
 
 
-def _candidates(token: str, model: Model, shop: frozenset[str], open_: bool) -> list[tuple[tuple[str, ...], float]]:
-    """(reading, slip cost) of one folded token; the token as typed comes first."""
+def _trigrams(word: str) -> Counter:
+    padded = f"#{word}#"
+    return Counter(padded[i:i + 3] for i in range(len(padded) - 2))
+
+
+def _cosine(a: Counter, b: Counter) -> float:
+    dot = sum(n * b.get(g, 0) for g, n in a.items())
+    return dot / math.sqrt(sum(n * n for n in a.values()) * sum(n * n for n in b.values())) if dot else 0.0
+
+
+def name_near(token: str, names: Iterable[str]) -> list[tuple[str, int]]:
+    """(word, edits) of the shop's names a slip may be: close as character-trigram vectors
+    (an embedding of spelling: "tgier" ~ "tiger", "smecat" ~ "smecta") and one edit away,
+    two for a word of six letters or more."""
+    if len(token) < 4:
+        return []
+    limit = 2 if len(token) >= 6 else 1
+    grams = _trigrams(token)
+    out = []
+    for word in names:
+        if word == token or len(word) < 4 or abs(len(word) - len(token)) > limit or not word.isalpha():
+            continue
+        edits = _distance(token, word)
+        if edits <= limit and (edits == 1 or _cosine(grams, _trigrams(word)) >= NAME_SIMILAR):
+            out.append((word, edits))
+    return out
+
+
+def _candidates(token: str, model: Model, shop: frozenset[str], open_: bool,
+                names: frozenset[str] = frozenset(), names_only: bool = False) -> list[tuple[tuple[str, ...], float]]:
+    """(reading, slip cost) of one folded token; the token as typed comes first.
+
+    names_only: a capitalised word, which can only be a slip in one of the shop's names."""
     known = token in model.unigrams or token in shop
     out: list[tuple[tuple[str, ...], float]] = [((token,), 0.0 if known else UNKNOWN)]
     if not open_:
+        return out
+    if not known:
+        out += [((word,), EDIT * edits) for word, edits in name_near(token, names)]
+    if names_only:
         return out
     extra = KNOWN_SWAP if known else 0.0
     from datamate.question.normalizer import telex_decode
@@ -170,22 +208,31 @@ def _candidates(token: str, model: Model, shop: frozenset[str], open_: bool) -> 
     return unique
 
 
-def _path_score(reading: tuple[str, ...], previous: str, model: Model, shop: frozenset[str]) -> float:
+def _logp(model: Model, first: str, second: str, shop: frozenset[str], name_pairs: frozenset[str]) -> float:
+    """The question model's log P(second | first), or the pair's place in one of the shop's names."""
+    score = model.logp(first, second, shop)
+    return max(score, math.log(NAME_PAIR)) if f"{first} {second}" in name_pairs else score
+
+
+def _path_score(reading: tuple[str, ...], previous: str, model: Model, shop: frozenset[str],
+                name_pairs: frozenset[str] = frozenset()) -> float:
     score, last = 0.0, previous
     for word in reading:
-        score += model.logp(last, word, shop)
+        score += _logp(model, last, word, shop, name_pairs)
         last = word
     return score
 
 
 def correct(text: str, unknown: Iterable[str], mended: Iterable[tuple[str, str]], protected: Iterable[str] = (),
-            solid: Iterable[str] = ()) -> tuple[str, list[tuple[str, str, str]], list[str]]:
+            solid: Iterable[str] = (), name_pairs: Iterable[str] = ()) -> tuple[str, list[tuple[str, str, str]], list[str]]:
     """(text, changes, still unknown): `text` with unreadable words mended by their neighbours.
 
     `unknown`: words the rules could not read; `mended`: (typed, mended) words the rules changed
     as a slip; the mend is weighed again from what was typed ("trkng" -> "trong" or "trung").
     Rare known words are weighed too, but never a `solid` word (one of the question vocabulary
     or a counting unit: "ship" and "bịch" are rare here, yet real) nor a word of the shop.
+    name_pairs: word pairs inside the shop's names ("bia tiger"): a slip in a name ("Bia Tgier
+    330ml") is read by the name's other words; a capitalised word may only become a name's word.
     """
     model = load_model()
     unknown = list(unknown)
@@ -193,6 +240,7 @@ def correct(text: str, unknown: Iterable[str], mended: Iterable[tuple[str, str]]
         return text, [], unknown
     names = frozenset(protected)
     shop = names | frozenset(solid)
+    pairs = frozenset(name_pairs)
     unknown_folded = {_fold(w) for w in unknown}
     typed_as = {_fold(after): _fold(before) for before, after in mended
                 if len(_fold(after).split()) == 1 and _fold(before).isalpha()}
@@ -220,10 +268,15 @@ def correct(text: str, unknown: Iterable[str], mended: Iterable[tuple[str, str]]
             real_marked.add(index)  # typed with marks as a real syllable ("nhiệt", "gái"): a word, not a slip
         elif real:
             real_bare.add(index)    # a bare syllable ("ua"): mended only when both neighbours vouch
-        open_ =(token != NUM and token.isalpha() and token not in shop and not name and index not in real_marked
+        if name:  # capitalised: a name; only a slip in one of the shop's names is mended
+            open_ = (bool(pairs) and token.isalpha() and token not in shop and token not in model.unigrams
+                     and index not in real_marked)
+            slots.append(_candidates(token, model, shop, open_, names, names_only=True))
+            continue
+        open_ = (token != NUM and token.isalpha() and token not in shop and index not in real_marked
                  and (token in unknown_folded or token not in model.unigrams
                       or model.unigrams.get(token, 0) < RARE))
-        slots.append(_candidates(token, model, shop, open_))
+        slots.append(_candidates(token, model, shop, open_, names if pairs else frozenset()))
     if not any(len(s) > 1 for s in slots):
         text, toned = _retone(text, model, names)
         return text, toned, unknown
@@ -234,17 +287,17 @@ def correct(text: str, unknown: Iterable[str], mended: Iterable[tuple[str, str]]
         row, links = [], []
         for reading, cost in slot:
             if i == 0:
-                row.append(_path_score(reading, "<s>", model, shop) - cost)
+                row.append(_path_score(reading, "<s>", model, shop, pairs) - cost)
                 links.append(-1)
                 continue
-            options = [best[i - 1][k] + _path_score(reading, slots[i - 1][k][0][-1], model, shop)
+            options = [best[i - 1][k] + _path_score(reading, slots[i - 1][k][0][-1], model, shop, pairs)
                        for k in range(len(slots[i - 1]))]
             k = max(range(len(options)), key=options.__getitem__)
             row.append(options[k] - cost)
             links.append(k)
         best.append(row)
         back.append(links)
-    end = [best[-1][k] + model.logp(slots[-1][k][0][-1], "</s>", shop) for k in range(len(slots[-1]))]
+    end = [best[-1][k] + _logp(model, slots[-1][k][0][-1], "</s>", shop, pairs) for k in range(len(slots[-1]))]
     choice = [0] * len(slots)
     choice[-1] = max(range(len(end)), key=end.__getitem__)
     for i in range(len(slots) - 1, 0, -1):
@@ -262,19 +315,22 @@ def correct(text: str, unknown: Iterable[str], mended: Iterable[tuple[str, str]]
             continue
         before = slots[i - 1][choice[i - 1]][0][-1] if i else "<s>"
         after = slots[i + 1][choice[i + 1]][0][0] if i + 1 < len(slots) else "</s>"
-        local = [_path_score(r, before, model, shop) + model.logp(r[-1], after, shop) - c for r, c in slot]
+        local = [_path_score(r, before, model, shop, pairs) + _logp(model, r[-1], after, shop, pairs) - c
+                 for r, c in slot]
         rivals = [s for j, s in enumerate(local) if j != k]
         # "hny": hnay? huỷ? too short to tell; a bare syllable ("nhiet") is a word unless far outweighed
         margin = MARGIN if len(tokens[i]) > 3 and i not in real_bare else SHORT_MARGIN
         # a neighbour must vouch for the mend: "tháng 9" is a pair of well-typed questions,
         # "phí shop" is not, so "Phí ship" is left as written (a word may be a name or a loan)
-        left = model.bigrams.get(f"{before} {reading[0]}", 0) > 0
-        right = model.bigrams.get(f"{reading[-1]} {after}", 0) > 0
+        left = model.bigrams.get(f"{before} {reading[0]}", 0) > 0 or f"{before} {reading[0]}" in pairs
+        right = model.bigrams.get(f"{reading[-1]} {after}", 0) > 0 or f"{reading[-1]} {after}" in pairs
         vouched = (left and right) if i in real_bare else (left or right)
         if local[k] - max(rivals) < margin or not vouched:
             out.append(word)
             continue
-        new = " ".join(model.marked.get(w, w) for w in reading)
+        # a word of the shop's names stays bare: names are matched folded, and marks guessed
+        # from questions may be another word's ("chay" of "cháy cạnh" is not "chạy")
+        new = " ".join(w if w in names else model.marked.get(w, w) for w in reading)
         if word[:1].isupper():
             new = new[:1].upper() + new[1:]
         changes.append((word, new, "context"))
