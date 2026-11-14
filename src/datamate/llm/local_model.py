@@ -44,6 +44,10 @@ DEFAULT_MODEL = "Qwen3-4B"
 # Default to "auto" to leverage vLLM API / in-process vLLM if available, falling back to HF cleanly.
 DEFAULT_BACKEND = "auto"
 BACKENDS = ("hf", "vllm", "vllm_api", "auto")
+# Seconds one parser request may take on the server. With eight workers sending at once to a
+# slower card (16 GB, inside Docker) the first requests queue past 30 s, and a timeout is an
+# abstain; a long wait only costs time on the questions that would have been lost.
+PARSE_TIMEOUT = 120
 LORA_NAME = "datamate"  # adapter name on a vLLM server: --enable-lora --lora-modules datamate=<adapter dir>
 # Increased from 160 to 320: complex QuerySpecs (multi-filter, long names) take ~140-220 tokens;
 # JsonClosureStoppingCriteria stops immediately when closed, so simple queries still finish in 40-70 tokens!
@@ -381,7 +385,7 @@ class LocalModel:
         data = json.dumps(payload).encode("utf-8")
         req = urllib.request.Request(url, data=data, headers={"Content-Type": "application/json"})
         
-        with urllib.request.urlopen(req, timeout=30) as resp:
+        with urllib.request.urlopen(req, timeout=PARSE_TIMEOUT) as resp:
             res_json = json.loads(resp.read().decode("utf-8"))
             
         choice = res_json["choices"][0]
