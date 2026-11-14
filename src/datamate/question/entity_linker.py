@@ -84,17 +84,34 @@ def one_edit(a: str, b: str) -> bool:
     return any(long[:i] + long[i + 1:] == short for i in range(len(long)))
 
 
-def _slipped(key: tuple[str, ...], required: set[str], words: set[str]) -> bool:
+def short_edit(a: str, b: str) -> bool:
+    """A two-letter word one letter off its word: "ep" / "nep", "ia" / "la" (no digits)."""
+    if a == b or min(len(a), len(b)) != 2 or max(len(a), len(b)) > 3 or any(ch.isdigit() for ch in a + b):
+        return False
+    if len(a) == len(b):
+        return sum(x != y for x, y in zip(a, b)) == 1
+    short, long = sorted((a, b), key=len)
+    return any(long[:i] + long[i + 1:] == short for i in range(len(long)))
+
+
+def _slipped(key: tuple[str, ...], required: set[str], words: set[str], value: tuple[str, ...] = ()) -> bool:
     """The name and the value differ in one word: one letter off ("xàp" / "xào"), or two
     neighbouring words of the name written as one ("biaheineken"). Every other distinctive
     word is the same on both sides, so "rau mung xap toi" (two slips) is no name and a
     name lacking a word of the value is not it. A name of one distinctive word needs five
-    letters to be read through a slip."""
+    letters to be read through a slip; a word of two letters ("ếp cái hoa vàng", "bò iá
+    lốt nướng") only in a name whose two other distinctive words are written right.
+    The value may also be the whole name but its last word, written in order ("gofen 400
+    hop 5 vi x 10 vien" for "... viên nang")."""
+    if len(key) >= 4 and value == key[:-1]:
+        return True
     missing = required - words
     extra = {w for w in words - set(key) if w not in GENERIC_WORDS and not any(ch.isdigit() for ch in w)}
     if len(missing) == 1 and len(extra) == 1:
         want, got = next(iter(missing)), next(iter(extra))
         if (len(required) > 1 or len(want) >= 5) and one_edit(want, got):
+            return True
+        if len(required) >= 3 and short_edit(want, got):
             return True
     return len(extra) == 1 and any(a in required and b in required and a + b in extra and missing <= {a, b}
                                    for a, b in zip(key, key[1:]))
@@ -108,7 +125,8 @@ def _link(question_folded: str, names: Iterable[str], slips: bool = False) -> Li
     "đã") must also match one of its numbers. With `slips`, only names read
     through one slip (`_slipped`) are scored.
     """
-    words = set(question_folded.split())
+    value = tuple(question_folded.split())
+    words = set(value)
     groups: dict[tuple[str, ...], list[str]] = {}
     for name in names:
         if name:
@@ -116,7 +134,7 @@ def _link(question_folded: str, names: Iterable[str], slips: bool = False) -> Li
     scored: dict[tuple[str, ...], int] = {}
     for key in groups:
         required, optional = _parts(" ".join(key))
-        if not required or not (_slipped(key, required, words) if slips else required <= words):
+        if not required or not (_slipped(key, required, words, value) if slips else required <= words):
             continue
         matched_optional = optional & words
         if sum(len(t) for t in required) < 4 and not matched_optional:

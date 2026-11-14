@@ -40,9 +40,20 @@ class SlipTests(unittest.TestCase):
         self.assertEqual(resolve_name("BiaHeineken 330ml", self.names, "product"), "Bia Heineken 330ml")
         self.assertEqual(resolve_name("Enterogemina 2 tỷ/5ml hộp 20 ống", self.names, "product"), "Enterogermina 2 tỷ/5ml hộp 20 ống")
 
+    def test_a_two_letter_word_off_or_the_last_word_cut(self):
+        names = ["Nếp cái hoa vàng", "Bò lá lốt nướng", "Gofen 400 hộp 5 vỉ x 10 viên nang", "Bò né", "Nước ép cam (M)",
+                 "Nước ép cam (L)"]
+        self.assertEqual(resolve_name("ếp cái hoa vàng", names, "product"), "Nếp cái hoa vàng")
+        self.assertEqual(resolve_name("Bò iá lốt nướng", names, "product"), "Bò lá lốt nướng")
+        self.assertEqual(resolve_name("gofen 400 hop 5 vi x 10 vien", names, "product"), "Gofen 400 hộp 5 vỉ x 10 viên nang")
+        from datamate.engine.plan_context import PlanError
+        for value in ("Bo me", "Nuoc ep cam"):  # a short name read through a slip; two sizes left
+            with self.assertRaises(PlanError, msg=value):
+                resolve_name(value, names, "product")
+
     def test_two_slips_a_missing_word_or_two_names_stay_unresolved(self):
         from datamate.engine.plan_context import PlanError
-        for value in ("Rau mung xap toi", "Rau muong xao", "Enterogemna 2 tỷ/5ml hộp 20 ống"):
+        for value in ("Rau mung xap toi", "Rau muong luoc", "Enterogemna 2 tỷ/5ml hộp 20 ống"):
             with self.assertRaises(PlanError, msg=value):
                 resolve_name(value, self.names, "product")
         with self.assertRaises(PlanError):  # "thih": one letter from "thịt" and from "thịnh"
