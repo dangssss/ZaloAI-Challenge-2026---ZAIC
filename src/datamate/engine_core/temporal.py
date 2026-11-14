@@ -64,7 +64,8 @@ class TemporalEngine:
 
         A reading that found no period, or only a year, is read again from the question
         without marks ("thảng 7 năm 2025", "quỷ 1": a slip in a mark hides the keyword), and
-        then with a slipped period phrase mended ("hom na" -> "hom nay", period_slips). The
+        then with a slipped period phrase mended ("hom na" -> "hom nay", period_slips) or a
+        slipped month word before a month and a year ("thán 7 năm 2026", month_slips). The
         narrower period wins: it is the one that read more of the question.
         """
         scope = self._read(text, as_of_date_str)
@@ -77,6 +78,9 @@ class TemporalEngine:
             mended = period_slips(folded)
             if mended != folded:
                 tries.append(mended)
+        month = month_slips(folded)
+        if month != folded:
+            tries.append(month)
         for other_text in tries:
             other = self._read(other_text, as_of_date_str)
             if not _unread(other) and _span(other) < _span(scope):
@@ -429,6 +433,33 @@ def _span(scope: TimeScope) -> int:
         return (date.fromisoformat(str(scope.end_date)) - date.fromisoformat(str(scope.start_date))).days
     except ValueError:
         return 1 << 30
+
+
+YEAR = re.compile(r"(?:19|20)\d\d")
+
+
+def month_slips(folded: str) -> str:
+    """The month word one letter off, or glued to the word before it, right before a month
+    and a year: "than 7 nam 2026", "trongghang 8 nam 2025", "thnag 7 2026". A month number
+    and a year after it say the word was "tháng"; without them nothing is mended."""
+    from datamate.question.context_speller import WORD, _distance
+    tokens = WORD.findall(folded)
+    out = list(tokens)
+    changed = False
+    for i in range(len(tokens) - 2):
+        word, month, after = tokens[i], tokens[i + 1], tokens[i + 2:i + 4]
+        if word == "thang" or not month.isdigit() or not 1 <= int(month) <= 12:
+            continue
+        if not (YEAR.fullmatch(after[0]) or (after[0] == "nam" and len(after) > 1 and YEAR.fullmatch(after[1]))):
+            continue
+        if len(word) >= 4 and _distance(word, "thang") <= 1:
+            out[i], changed = "thang", True
+            continue
+        for cut in range(2, len(word) - 3):  # "trong" + "ghang"
+            if _distance(word[cut:], "thang") <= 1:
+                out[i], changed = f"{word[:cut]} thang", True
+                break
+    return " ".join(out) if changed else folded
 
 
 def period_slips(folded: str) -> str:
