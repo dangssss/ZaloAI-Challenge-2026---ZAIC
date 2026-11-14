@@ -2,7 +2,7 @@
 
 import unittest
 
-from datamate.engine_core.temporal import TemporalEngine, month_slips, period_slips
+from datamate.engine_core.temporal import TemporalEngine, month_slips, month_words, period_slips, quarter_slips
 from datamate.paths import TRAIN_DIR
 
 AS_OF = "2026-08-14"  # a Friday
@@ -45,6 +45,18 @@ class TestPeriodSlips(unittest.TestCase):
         for folded in ("trong 7 nam 2025", "doanh thu nam 2025", "than 13 nam 2025", "than 7 ngay qua"):
             self.assertEqual(month_slips(folded), folded)
         self.assertEqual(self.window("doanh thu năm 2025"), ("2025-01-01", "2025-12-31"))
+
+    def test_the_quarter_word_written_qui_or_one_letter_off(self):
+        self.assertEqual(self.window("doanh thu quí 4/2025 của hàng"), ("2025-10-01", "2025-12-31"))
+        self.assertEqual(self.window("Số đơn hàng auý 3/2025 là bao nhiêu"), ("2025-07-01", "2025-09-30"))
+        self.assertEqual(self.window("doanh thu tháng 3/2025"), ("2025-03-01", "2025-03-31"))
+        for folded in ("hom qua 3/2025", "doanh thu ngay 3/2025", "thang 5/2025"):
+            self.assertEqual(quarter_slips(folded), folded)
+
+    def test_a_month_word_with_its_marks_slipped(self):
+        self.assertEqual(self.window("trong tháng bày, tỉ lệ đơn huỷ là bao nhiêu"), ("2026-07-01", "2026-07-31"))
+        for folded in ("doanh thu thang sau du kien", "thang nam nay", "doanh thu thang tu ngay 5/7/2025"):
+            self.assertEqual(month_words(folded), folded)
 
     def test_words_of_their_own_are_not_slips(self):
         for folded in ("thang nao doanh thu cao nhat", "hom nao ban nhieu nhat", "thang toi du kien",

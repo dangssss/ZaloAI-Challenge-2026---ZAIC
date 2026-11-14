@@ -68,19 +68,26 @@ class TemporalEngine:
         slipped month word before a month and a year ("thán 7 năm 2026", month_slips). The
         narrower period wins: it is the one that read more of the question.
         """
+        from datamate.question.normalizer import fold
+        folded = fold(text)
+        quarter = quarter_slips(folded)
+        if quarter != folded:  # "quí 4/2025", "auý 3/2025": read as a month without the quarter word
+            scope = self._read(quarter, as_of_date_str)
+            if not _unread(scope):
+                scope.raw_expression = text
+                return scope
         scope = self._read(text, as_of_date_str)
         if not _coarse(scope):
             return scope
-        from datamate.question.normalizer import fold
-        folded = fold(text)
         tries = [folded] if folded != text.lower() else []
         if _unread(scope):
             mended = period_slips(folded)
             if mended != folded:
                 tries.append(mended)
-        month = month_slips(folded)
-        if month != folded:
-            tries.append(month)
+        for mend in (month_slips, month_words):
+            month = mend(folded)
+            if month != folded:
+                tries.append(month)
         for other_text in tries:
             other = self._read(other_text, as_of_date_str)
             if not _unread(other) and _span(other) < _span(scope):
@@ -460,6 +467,40 @@ def month_slips(folded: str) -> str:
                 out[i], changed = f"{word[:cut]} thang", True
                 break
     return " ".join(out) if changed else folded
+
+
+# A month written as a word, without marks: "tháng bày" (a slip of "bảy") reads "thang bay".
+# "sau" is not one ("tháng sau" is next month), nor "nam" ("tháng năm nay"); "từ" is no "tư"
+# when a day or a start follows ("tháng từ ngày 5").
+MONTH_WORDS = re.compile(r"\bthang (muoi mot|muoi hai|mot|gieng|hai|ba|tu|bon|bay|tam|chin|muoi|chap)\b"
+                         r"(?! (?:ngay|dau|khi|luc|hom)\b)")
+MONTH_NUMBERS = {"muoi mot": 11, "muoi hai": 12, "mot": 1, "gieng": 1, "hai": 2, "ba": 3, "tu": 4, "bon": 4,
+                 "bay": 7, "tam": 8, "chin": 9, "muoi": 10, "chap": 12}
+
+
+def month_words(folded: str) -> str:
+    """A month written as a word whose marks slipped ("tháng bày"), as its number."""
+    return MONTH_WORDS.sub(lambda m: f"thang {MONTH_NUMBERS[m.group(1)]}", folded)
+
+
+def quarter_slips(folded: str) -> str:
+    """The quarter word written "quí" (its other spelling) or one letter off ("auý"), right
+    before a quarter number and a year: "qui 4/2025", "auy 3/2025". Without the word the
+    number reads as a month. A word asked often ("qua") is a word of its own."""
+    from datamate.question.context_speller import _distance, load_model
+    model = load_model()
+
+    def mend(found: re.Match) -> str:
+        word = found.group(1)
+        rare = model is None or model.unigrams.get(word, 0) < SLIP_RARE
+        if word == "qui" or (len(word) == 3 and word != "quy" and rare and _distance(word, "quy") == 1):
+            return "quy" + found.group(2)
+        return found.group(0)
+
+    return QUARTER_SLIP.sub(mend, folded)
+
+
+QUARTER_SLIP = re.compile(r"\b([a-z]{3})(\s*[1-4]\s*(?:/\s*|\s+nam\s+|\s+)(?:19|20)\d\d)\b")
 
 
 def period_slips(folded: str) -> str:
