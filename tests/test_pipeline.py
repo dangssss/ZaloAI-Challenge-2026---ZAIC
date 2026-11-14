@@ -945,3 +945,22 @@ class UnboundedFlowTests(unittest.TestCase):
                        "§1/§2 số lượng đơn hủy [canonicalized over planner E0.1c Order / Bill Count]"):
             self.assertIsNone(unbounded_flow(self._trace(reason, None)), reason)
 
+
+class OneNameTests(unittest.TestCase):
+    """A list of one name for a question asking one name is that name; a list asked stays a list."""
+
+    def _shape(self, question, answer):
+        from datamate import pipeline as pl
+        return pl.one_name(question, {"id": "q", "type": "list", "answer": answer}, pl.Trace())
+
+    def test_one_name_asked(self):
+        for question in ("tuần rồi ai mua hàng nhiều tiền nhất?", "nhân viên nào có doanh thu cao nhất tháng 2/2026"):
+            self.assertEqual(self._shape(question, ["NV003"]), {"id": "q", "type": "string", "answer": "NV003"})
+
+    def test_a_list_asked_or_several_values_stay(self):
+        for question in ("top 1 món bán chạy nhất tháng này là món nào", "liệt kê khách nào mua nhiều nhất",
+                         "3 mặt hàng nào bán chạy nhất", "những khách nào mua nhiều nhất"):
+            self.assertEqual(self._shape(question, ["A"])["type"], "list", question)
+        self.assertEqual(self._shape("ai mua nhiều nhất", ["A", "B"])["type"], "list")
+        self.assertEqual(self._shape("doanh thu tháng nào cao nhất", [120])["type"], "list")
+

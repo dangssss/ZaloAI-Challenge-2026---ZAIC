@@ -318,6 +318,7 @@ class Pipeline:
         if trace.final_branch != "guard":
             final = self._criterion(question, final, trace, ws)
         final = self._intent(question, final, trace, ws)
+        final = one_name(trace.normalized, final, trace)
         trace.seconds = round(time.perf_counter() - started, 3)
         return final, trace
 
@@ -548,6 +549,25 @@ class Pipeline:
             ws = (load_lab_workspace(question["business_id"], getattr(self, "data_dir", None)) if getattr(self, "data_dir", None)
                   else get_lab_workspace(question["business_id"], is_test=getattr(self, "is_test", False)))
         return self._dual_consensus_judge(question, p0, llm, ws, trace)
+
+
+# "khách nào mua nhiều nhất", "ai bán giỏi nhất": one name asked. "top 3", "5 món", "liệt kê",
+# "những", "các" ask a list, which §9 writes as a list even with one element.
+ONE_NAME = re.compile(r"\bnao\b.*\bnhat\b|\bnhat\b.*\bnao\b|\bai\b")
+MANY_NAMES = re.compile(r"\btop\b|(?<!\d )\b\d{1,2} (?:mat hang|mon|san pham|sp|khach|nguoi|nhan vien|ma)\b|"
+                        r"\bliet ke\b|\bnhung\b|\bcac\b|\bdanh sach\b")
+
+
+def one_name(question: str, final: dict[str, Any], trace: Trace) -> dict[str, Any]:
+    """A list of one name for a question that asks one name is that name (§9 string)."""
+    answer = final.get("answer")
+    if final.get("type") != "list" or not isinstance(answer, list) or len(answer) != 1 or not isinstance(answer[0], str):
+        return final
+    words = " ".join(fold_tokens(question))
+    if not ONE_NAME.search(words) or MANY_NAMES.search(words):
+        return final
+    trace.extra["one_name"] = True
+    return {**final, "type": "string", "answer": answer[0]}
 
 
 def unbounded_flow(trace: Trace) -> Optional[str]:
