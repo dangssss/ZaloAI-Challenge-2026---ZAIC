@@ -116,9 +116,10 @@ def _slipped(key: tuple[str, ...], required: set[str], words: set[str]) -> bool:
 def _cut(key: tuple[str, ...], value: tuple[str, ...]) -> bool:
     """The value is the name's first words in order, its last words cut off: "gofen 400 hop 5
     vi x 10 vien" for "... viên nang", "bo den tuyp led t8 1 2m 18w" for "... 18W Rạng Đông".
-    Four words or more, one of them distinctive, so a bare start ("bộ đèn tuýp") is no cut name."""
+    Four words or more, or a name of four words or more without its last word ("rau muong xao"),
+    one of them distinctive; a bare start ("bộ đèn tuýp" of a name of nine words) is no cut name."""
     n = len(value)
-    if n < 4 or n >= len(key) or key[:n] != value:
+    if n >= len(key) or key[:n] != value or (n < 4 and not (n == len(key) - 1 >= 3)):
         return False
     return sum(1 for t in value if t not in GENERIC_WORDS and not any(ch.isdigit() for ch in t)) >= 1
 

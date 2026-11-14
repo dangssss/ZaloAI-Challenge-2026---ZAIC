@@ -56,6 +56,7 @@ class SlipTests(unittest.TestCase):
         names = ["Bộ đèn tuýp LED T8 1.2m 18W Rạng Đông", "Bóng đèn LED bulb 9W Điện Quang", "Bóng đèn LED bulb 9W Rạng Đông"]
         self.assertEqual(resolve_name("bo den tuyp led T8 1.2m 18W", names, "product"), "Bộ đèn tuýp LED T8 1.2m 18W Rạng Đông")
         self.assertEqual(resolve_name("Bộ đèn tuýp LED T8 1.2m", names, "product"), "Bộ đèn tuýp LED T8 1.2m 18W Rạng Đông")
+        self.assertEqual(resolve_name("rau muong xao", ["Rau muống xào tỏi", "Rau cải luộc"], "product"), "Rau muống xào tỏi")
         for value in ("bong den led bulb 9w",  # begins two names
                       "bo den tuyp",  # one name, but only its first three words
                       "den tuyp led t8 1 2m 18w"):  # not from the name's first word
