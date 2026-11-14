@@ -922,3 +922,26 @@ class IntentLLMTests(unittest.TestCase):
     def test_a_parser_already_asked_is_not_asked_again(self):
         final, branch, calls = self._run({"id": "q", "type": "number", "answer": 120}, asked_before={"raw": {}})
         self.assertEqual((final["type"], branch, calls), ("abstain", "intent_view", 0))
+
+
+class UnboundedFlowTests(unittest.TestCase):
+    """A sales total or order count P0 gave over no period is doubted like the intent view's doubts."""
+
+    def _trace(self, reason, start):
+        from datamate import pipeline as pl
+        return pl.Trace(p0_reason=reason, time=pl.TimeScope(start, start, False), final_branch="p0")
+
+    def test_a_flow_over_no_period_is_doubted(self):
+        from datamate.pipeline import unbounded_flow
+        for reason in ("planner E5. Total Revenue [canonicalized]", "planner E0.1c Order / Bill Count",
+                       "planner E4. Order Count", "§1/§2 số lượng đơn hàng [canonicalized]"):
+            self.assertIsNotNone(unbounded_flow(self._trace(reason, None)), reason)
+
+    def test_a_period_read_or_a_state_or_a_narrower_count_is_not(self):
+        from datamate.pipeline import unbounded_flow
+        self.assertIsNone(unbounded_flow(self._trace("planner E5. Total Revenue", "2026-08-01")))
+        for reason in ("Tổng số nợ khách còn thiếu đến hết ngày 2026-08-14", "§1/§2 số lượng sản phẩm Bia Tiger",
+                       "§1/§2 số lượng đơn hàng ca chiều",
+                       "§1/§2 số lượng đơn hủy [canonicalized over planner E0.1c Order / Bill Count]"):
+            self.assertIsNone(unbounded_flow(self._trace(reason, None)), reason)
+

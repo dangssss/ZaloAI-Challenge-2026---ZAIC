@@ -81,6 +81,11 @@ CROSS_CHECK = True
 # A P0 answer the intent view doubts is asked of the parser before it is withheld: the same
 # value from the parser's own reading of the question keeps it. DATAMATE_INTENT_LLM=0: withheld.
 INTENT_LLM = os.environ.get("DATAMATE_INTENT_LLM", "1") != "0"
+# What a shop sold or how many orders it had: a flow over a period. The rulebook has no
+# default period, and no train question asks one without a period; P0 answering it over
+# all the data read the question's period nowhere ("30 ngày gần đê", "số đơn hoom ngày nay").
+FLOW_REASON = re.compile(r"total revenue|planner e[45]\.|order / bill count|planner e0\.1c|"
+                         r"^§1/§2 (?:số lượng đơn hàng|doanh thu)$", re.IGNORECASE)
 
 
 @dataclass
@@ -321,7 +326,8 @@ class Pipeline:
 
         A noise-invariant encoder finds the nearest train questions; when the kind of answer P0
         gave is the kind of none of them (and they agree among themselves), P0 answered another
-        question than the one asked, and the answer is withheld. Answers the parser agreed with
+        question than the one asked, and the answer is withheld. A sales total or order count
+        over no period (unbounded_flow) is doubted the same way. Answers the parser agreed with
         already have a second voice and are left alone.
 
         The neighbours can pull a question toward a frequent kind near it ("số lượng đơn hàng"
@@ -330,11 +336,11 @@ class Pipeline:
         parser already asked for this question (trace.llm) is not asked again."""
         if trace.final_branch not in INTENT_GATED or final.get("type") in (None, "abstain", "unanswerable"):
             return final
-        view = get_intent_view()
-        if view is None:
-            return final
-        with INTENT_LOCK:
-            why = view.disagrees(question["question"], trace.p0_reason or "", question.get("business_id"))
+        why = unbounded_flow(trace)
+        view = None if why else get_intent_view()
+        if view is not None:
+            with INTENT_LOCK:
+                why = view.disagrees(question["question"], trace.p0_reason or "", question.get("business_id"))
         if not why:
             return final
         trace.extra["intent_view"] = why
@@ -542,6 +548,14 @@ class Pipeline:
             ws = (load_lab_workspace(question["business_id"], getattr(self, "data_dir", None)) if getattr(self, "data_dir", None)
                   else get_lab_workspace(question["business_id"], is_test=getattr(self, "is_test", False)))
         return self._dual_consensus_judge(question, p0, llm, ws, trace)
+
+
+def unbounded_flow(trace: Trace) -> Optional[str]:
+    """P0 summed the shop's sales or counted its orders over all its data: the question's period went unread."""
+    head = str(trace.p0_reason or "").split(" [")[0]  # "[canonicalized over …]" names the branch it replaced
+    if trace.time is None or trace.time.start is not None or not FLOW_REASON.search(head):
+        return None
+    return f"no period read for {trace.p0_reason}"
 
 
 def p0_reads_more(trace: Trace, p0: dict[str, Any]) -> bool:
