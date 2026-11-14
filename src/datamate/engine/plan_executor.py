@@ -26,7 +26,7 @@ from datamate.engine.repair_shop import repair_answer
 from datamate.ingest.shop_readme import load_shop_readme
 from datamate.engine.debt import DEBT_MEASURES, aged_debt, debt_by_customer, debt_value
 from datamate.ingest.canonical_views import name_key
-from datamate.question.entity_linker import link
+from datamate.question.entity_linker import link, link_value
 from datamate.engine.lots import (
     EXPIRY_FILTERS, LOT_MEASURES, expiring_value, expiry_recorded, in_window, items_by_expiry, lot_stock,
     nearest_expiry, of_product,
@@ -163,7 +163,7 @@ def _purchase_rows(context: SalesContext, period: Period, filters: list[Any], pl
                     & ~purchase["is_cancelled"]]
     for item in filters:
         if item.field == "product" and "product" in rows:
-            result = link(" ".join(fold_tokens(str(item.value))), list(purchase["product"].dropna().astype(str).unique()))
+            result = link_value(" ".join(fold_tokens(str(item.value))), list(purchase["product"].dropna().astype(str).unique()))
             if result.name is None or result.ambiguous:
                 raise PlanError("product_unresolved")
             rows = rows[rows["product"].map(product_key) == product_key(result.name)]

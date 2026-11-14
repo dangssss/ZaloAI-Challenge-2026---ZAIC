@@ -23,7 +23,7 @@ import pandas as pd
 
 from datamate.engine_core.output import OutputFormatter
 from datamate.engine_core.temporal import TemporalEngine
-from datamate.question.entity_linker import link
+from datamate.question.entity_linker import link, link_value
 from datamate.engine.plan_context import (
     RECORDED_COLUMNS, Period, PlanError, check_coverage, coded_values, compare_period, customer_display, item_key,
     product_key, require_recorded, resolve_name, resolve_period,
@@ -151,7 +151,7 @@ class SqlQuery:
         wanted = product_key(value)
         exact = [n for n in names if product_key(n) == wanted]
         if not exact:
-            result = link(" ".join(fold_tokens(str(value))), names)
+            result = link_value(" ".join(fold_tokens(str(value))), names)
             if result.name is None or result.ambiguous:
                 raise PlanError(f"{column}_unresolved")
             exact = [result.name]

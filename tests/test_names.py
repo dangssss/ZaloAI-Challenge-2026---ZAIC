@@ -28,6 +28,31 @@ class SynonymTests(unittest.TestCase):
         self.assertEqual(found.name, "Phô mai Hoàng Gia hộp 10 miếng")
 
 
+class SlipTests(unittest.TestCase):
+    """A name the parser copied with the question's slip still finds the shop's item; nothing else does."""
+
+    names = ["Rau muống xào tỏi", "Rau cần xào tỏi", "Nước ép cam (M)", "Nước ép cam (L)", "Bia Heineken 330ml",
+             "Sữa đặc Ông Thọ 380g", "Enterogermina 2 tỷ/5ml hộp 20 ống", "Bia Tiger lon"]
+
+    def test_one_letter_off_or_two_words_as_one(self):
+        self.assertEqual(resolve_name("Rau muống xàp tỏi", self.names, "product"), "Rau muống xào tỏi")
+        self.assertEqual(resolve_name("Nhuoc ep cam (M)", self.names, "product"), "Nước ép cam (M)")
+        self.assertEqual(resolve_name("BiaHeineken 330ml", self.names, "product"), "Bia Heineken 330ml")
+        self.assertEqual(resolve_name("Enterogemina 2 tỷ/5ml hộp 20 ống", self.names, "product"), "Enterogermina 2 tỷ/5ml hộp 20 ống")
+
+    def test_two_slips_a_missing_word_or_two_names_stay_unresolved(self):
+        from datamate.engine.plan_context import PlanError
+        for value in ("Rau mung xap toi", "Rau muong xao", "Enterogemna 2 tỷ/5ml hộp 20 ống"):
+            with self.assertRaises(PlanError, msg=value):
+                resolve_name(value, self.names, "product")
+        with self.assertRaises(PlanError):  # "thih": one letter from "thịt" and from "thịnh"
+            resolve_name("Banh mi thih", ["Bánh mì thịt", "Bánh mì thịnh"], "product")
+
+    def test_a_whole_question_is_not_read_through_slips(self):
+        from datamate.question.entity_linker import link
+        self.assertIsNone(link("sua cua hang dat bao nhieu don", ["Sữa đặc"]).name)
+
+
 class ModelLineTests(unittest.TestCase):
     def test_line_is_the_name_before_its_capacity(self):
         self.assertEqual(model_line("iphone 13 pro max 128gb cu 99%"), "iphone 13 pro max")

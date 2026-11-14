@@ -57,12 +57,56 @@ def link(question_folded: str, names: Iterable[str]) -> LinkResult:
     return found
 
 
-def _link(question_folded: str, names: Iterable[str]) -> LinkResult:
+def link_value(value_folded: str, names: Iterable[str]) -> LinkResult:
+    """A name the parser copied from the question (a filter value): `link`, then through one slip.
+
+    The parser copies the question's words as they are, slips included: "Rau muống xàp
+    tỏi", "Nhuoc ep cam (M)", "BiaHeineken 330ml". When no name matches as written, one
+    distinctive word of a name may be one letter off, or two of its words written as one.
+    Only for a value already cut out of the question; a whole question has too many words
+    one letter from some name's word ("sữa đặc" in "... sua ... dat").
+    """
+    names = list(names)
+    found = link(value_folded, names)
+    if found.name is not None:
+        return found
+    return _link(value_folded, names, slips=True)
+
+
+def one_edit(a: str, b: str) -> bool:
+    """One letter added, dropped, changed or two neighbours swapped; three letters or more, no digits."""
+    if a == b or min(len(a), len(b)) < 3 or abs(len(a) - len(b)) > 1 or any(ch.isdigit() for ch in a + b):
+        return False
+    if len(a) == len(b):
+        off = [i for i, (x, y) in enumerate(zip(a, b)) if x != y]
+        return len(off) == 1 or (len(off) == 2 and off[1] == off[0] + 1 and a[off[0]] == b[off[1]] and a[off[1]] == b[off[0]])
+    short, long = sorted((a, b), key=len)
+    return any(long[:i] + long[i + 1:] == short for i in range(len(long)))
+
+
+def _slipped(key: tuple[str, ...], required: set[str], words: set[str]) -> bool:
+    """The name and the value differ in one word: one letter off ("xàp" / "xào"), or two
+    neighbouring words of the name written as one ("biaheineken"). Every other distinctive
+    word is the same on both sides, so "rau mung xap toi" (two slips) is no name and a
+    name lacking a word of the value is not it. A name of one distinctive word needs five
+    letters to be read through a slip."""
+    missing = required - words
+    extra = {w for w in words - set(key) if w not in GENERIC_WORDS and not any(ch.isdigit() for ch in w)}
+    if len(missing) == 1 and len(extra) == 1:
+        want, got = next(iter(missing)), next(iter(extra))
+        if (len(required) > 1 or len(want) >= 5) and one_edit(want, got):
+            return True
+    return len(extra) == 1 and any(a in required and b in required and a + b in extra and missing <= {a, b}
+                                   for a, b in zip(key, key[1:]))
+
+
+def _link(question_folded: str, names: Iterable[str], slips: bool = False) -> LinkResult:
     """Best name whose distinctive words all appear in the folded question.
 
     Spellings that differ only in marks or case are one name (rulebook §8). A
     name whose distinctive words are very short ("Đá 1x2": "da" also folds
-    "đã") must also match one of its numbers.
+    "đã") must also match one of its numbers. With `slips`, only names read
+    through one slip (`_slipped`) are scored.
     """
     words = set(question_folded.split())
     groups: dict[tuple[str, ...], list[str]] = {}
@@ -72,7 +116,7 @@ def _link(question_folded: str, names: Iterable[str]) -> LinkResult:
     scored: dict[tuple[str, ...], int] = {}
     for key in groups:
         required, optional = _parts(" ".join(key))
-        if not required or not required <= words:
+        if not required or not (_slipped(key, required, words) if slips else required <= words):
             continue
         matched_optional = optional & words
         if sum(len(t) for t in required) < 4 and not matched_optional:

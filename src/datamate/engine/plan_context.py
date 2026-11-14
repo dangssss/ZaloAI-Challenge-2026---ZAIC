@@ -22,7 +22,7 @@ import pandas as pd
 from datamate.engine_core.ingestion import strip_accents
 from datamate.ingest.ledgers import ledgers
 from datamate.ingest.canonical_views import CanonicalViews, get_canonical_views, name_key
-from datamate.question.entity_linker import link
+from datamate.question.entity_linker import link, link_value
 from datamate.question.normalizer import fold, fold_tokens, telex_decode
 from datamate.question.synonyms import variants
 
@@ -556,6 +556,8 @@ def resolve_name(value: Any, names: list[str], label: str) -> str:
             result = link(variant, names)
             if result.name is not None:
                 break
+    if result.name is None:
+        result = link_value(wanted, names)  # the question's own slip, copied by the parser
     if result.name is None:
         raise PlanError(f"{label}_unresolved")
     if result.ambiguous:
