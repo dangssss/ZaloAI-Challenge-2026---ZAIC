@@ -62,8 +62,8 @@ def link_value(value_folded: str, names: Iterable[str]) -> LinkResult:
 
     The parser copies the question's words as they are, slips included: "Rau muống xàp
     tỏi", "Nhuoc ep cam (M)", "BiaHeineken 330ml". When no name matches as written, one
-    distinctive word of a name may be one letter off, or two of its words written as one.
-    Only for a value already cut out of the question; a whole question has too many words
+    distinctive word of a name may be one letter off, or two of its words written as one, or
+    the value may be the name with its last words cut off (`_cut`). Only for a value already cut out of the question; a whole question has too many words
     one letter from some name's word ("sữa đặc" in "... sua ... dat").
     """
     names = list(names)
@@ -94,17 +94,13 @@ def short_edit(a: str, b: str) -> bool:
     return any(long[:i] + long[i + 1:] == short for i in range(len(long)))
 
 
-def _slipped(key: tuple[str, ...], required: set[str], words: set[str], value: tuple[str, ...] = ()) -> bool:
+def _slipped(key: tuple[str, ...], required: set[str], words: set[str]) -> bool:
     """The name and the value differ in one word: one letter off ("xàp" / "xào"), or two
     neighbouring words of the name written as one ("biaheineken"). Every other distinctive
     word is the same on both sides, so "rau mung xap toi" (two slips) is no name and a
     name lacking a word of the value is not it. A name of one distinctive word needs five
     letters to be read through a slip; a word of two letters ("ếp cái hoa vàng", "bò iá
-    lốt nướng") only in a name whose two other distinctive words are written right.
-    The value may also be the whole name but its last word, written in order ("gofen 400
-    hop 5 vi x 10 vien" for "... viên nang")."""
-    if len(key) >= 4 and value == key[:-1]:
-        return True
+    lốt nướng") only in a name whose two other distinctive words are written right."""
     missing = required - words
     extra = {w for w in words - set(key) if w not in GENERIC_WORDS and not any(ch.isdigit() for ch in w)}
     if len(missing) == 1 and len(extra) == 1:
@@ -117,24 +113,42 @@ def _slipped(key: tuple[str, ...], required: set[str], words: set[str], value: t
                                    for a, b in zip(key, key[1:]))
 
 
+def _cut(key: tuple[str, ...], value: tuple[str, ...]) -> bool:
+    """The value is the name's first words in order, its last words cut off: "gofen 400 hop 5
+    vi x 10 vien" for "... viên nang", "bo den tuyp led t8 1 2m 18w" for "... 18W Rạng Đông".
+    Four words or more, one of them distinctive, so a bare start ("bộ đèn tuýp") is no cut name."""
+    n = len(value)
+    if n < 4 or n >= len(key) or key[:n] != value:
+        return False
+    return sum(1 for t in value if t not in GENERIC_WORDS and not any(ch.isdigit() for ch in t)) >= 1
+
+
 def _link(question_folded: str, names: Iterable[str], slips: bool = False) -> LinkResult:
     """Best name whose distinctive words all appear in the folded question.
 
     Spellings that differ only in marks or case are one name (rulebook §8). A
     name whose distinctive words are very short ("Đá 1x2": "da" also folds
-    "đã") must also match one of its numbers. With `slips`, only names read
-    through one slip (`_slipped`) are scored.
+    "đã") must also match one of its numbers. With `slips`, a name the value
+    begins (`_cut`) is taken first; otherwise only names read through one slip
+    (`_slipped`) are scored.
     """
-    value = tuple(question_folded.split())
-    words = set(value)
+    words = set(question_folded.split())
     groups: dict[tuple[str, ...], list[str]] = {}
     for name in names:
         if name:
             groups.setdefault(tuple(fold_tokens(name)), []).append(name)
+    if slips:  # a name with its last words cut: the one name it begins, or every one when several do
+        value = tuple(fold_tokens(question_folded))
+        cut = sorted(key for key in groups if _cut(key, value))
+        if cut:
+            top = [_preferred(groups[key]) for key in cut]
+            if len(cut) > 1:
+                return LinkResult(top[0], len(value), ambiguous=top)
+            return LinkResult(top[0], len(value), variants=sorted(groups[cut[0]]))
     scored: dict[tuple[str, ...], int] = {}
     for key in groups:
         required, optional = _parts(" ".join(key))
-        if not required or not (_slipped(key, required, words, value) if slips else required <= words):
+        if not required or not (_slipped(key, required, words) if slips else required <= words):
             continue
         matched_optional = optional & words
         if sum(len(t) for t in required) < 4 and not matched_optional:

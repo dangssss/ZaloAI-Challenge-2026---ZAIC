@@ -51,6 +51,17 @@ class SlipTests(unittest.TestCase):
             with self.assertRaises(PlanError, msg=value):
                 resolve_name(value, names, "product")
 
+    def test_a_name_with_its_last_words_cut(self):
+        from datamate.engine.plan_context import PlanError
+        names = ["Bộ đèn tuýp LED T8 1.2m 18W Rạng Đông", "Bóng đèn LED bulb 9W Điện Quang", "Bóng đèn LED bulb 9W Rạng Đông"]
+        self.assertEqual(resolve_name("bo den tuyp led T8 1.2m 18W", names, "product"), "Bộ đèn tuýp LED T8 1.2m 18W Rạng Đông")
+        self.assertEqual(resolve_name("Bộ đèn tuýp LED T8 1.2m", names, "product"), "Bộ đèn tuýp LED T8 1.2m 18W Rạng Đông")
+        for value in ("bong den led bulb 9w",  # begins two names
+                      "bo den tuyp",  # one name, but only its first three words
+                      "den tuyp led t8 1 2m 18w"):  # not from the name's first word
+            with self.assertRaises(PlanError, msg=value):
+                resolve_name(value, names, "product")
+
     def test_two_slips_a_missing_word_or_two_names_stay_unresolved(self):
         from datamate.engine.plan_context import PlanError
         for value in ("Rau mung xap toi", "Rau muong luoc", "Enterogemna 2 tỷ/5ml hộp 20 ống"):
