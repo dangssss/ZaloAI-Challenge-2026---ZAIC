@@ -1,4 +1,4 @@
-"""The DataMate pipeline, stage by stage as in the architecture diagram (see PIPELINE.md).
+"""The DataMate pipeline, stage by stage as in the architecture diagram (see README.md).
 
     question -> 1 normalise -> 2 temporal -> 3 router & schema guard
              -> 4a P0 solvers | 4b LLM QuerySpec -> 5 DuckDB / rulebook engine

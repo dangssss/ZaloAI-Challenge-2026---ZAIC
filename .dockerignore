@@ -22,8 +22,6 @@ __pycache__/
 *.swo
 *~
 
-# Development & exploratory artifacts (kept in dev/, excluded from submission image)
-dev/
 backups/
 scratch/
 .cache/

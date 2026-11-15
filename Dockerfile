@@ -33,7 +33,7 @@ COPY models/ /code/models/
 COPY training_code/ /code/training_code/
 
 # Copy metadata, entry point, and source code
-COPY predict.sh README.md /code/
+COPY predict.sh README.md README.vi.md /code/
 COPY src/ /code/src/
 
 # Ensure shell scripts are executable with Unix permissions
