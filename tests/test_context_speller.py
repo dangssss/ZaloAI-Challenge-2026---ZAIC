@@ -25,10 +25,24 @@ class TestContextSpeller(unittest.TestCase):
         # one edit from both "trong" and "trung": "bình" decides
         self.assertIn("trung bình", mended("cho hỏi trkng bình mỗi đơn tháng 3/2026 mang về bao nhiêu doanh thu?"))
 
-    def test_a_word_of_the_question_vocabulary_is_never_swapped(self):
-        # "hạt" is a real word: left, though "hoạt chất" fits better (a wrong swap costs more)
-        self.assertIn("hạt chất", mended("Doanh thu thuốc hạt chất Vitamin C tháng này là bao nhiêu?"))
+    def test_a_rare_real_word_is_not_swapped_by_the_word_model(self):
         self.assertIn("bịch", mended("Bỉm size XL tháng 3/2026 cộng tất cả hãng bán ra bao nhiêu bịch?"))
+
+    def test_a_real_word_read_by_a_neighbour_that_calls_for_another(self):
+        self.assertIn("hoạt chất", mended("Doanh thu thuốc hạt chất Vitamin C tháng này là bao nhiêu?"))
+        self.assertIn("hoat chất paracetamol", mended("thang 4/2025 cac thuoc co hoat hat paracetamol ban duoc bao nhieu tien"))
+        self.assertIn("bi huỷ", mended("tháng 8/2025 co nhap luong don bi huynh la bao nhieu phan tram"))
+        self.assertIn("lai gộp", mended("Cho hỏi tháng 3/2025 cửa hàng lã gộp bao nhiêu tiền?"))
+        self.assertIn("phần trăm", mended("tháng này tỉ lệ đơn huỷ là bao nhiêu phần tăm"))
+
+    def test_a_real_word_beside_words_it_goes_with_is_left(self):
+        for question in ("ngày 25/05/2026 cửa hàng bán khô mực nướng với đơn giá bao nhiêu một con vậy?",
+                         "trong tháng 4/2025, bia tiger lon nhập vào giá bình quân một thùng là bao nhiêu?",
+                         "tôi biết lời gộp tháng 9 nam 2025",
+                         "Có bao nhiêu khách đang còn thiếu tiền cửa hàng tính tới hết ngày 12/04/2025 nhỉ?",
+                         "đếm giúp tôi số mặt hàng không bán được lần nào trong 7 ngày gần nhất",
+                         "Hôm qua tổng cộng bán được bao nhiêu nồi?"):
+            self.assertEqual(mended(question), normalize_question(question, SHOP, context=False).text, question)
 
     def test_a_mend_no_neighbour_vouches_for_is_left(self):
         self.assertIn("Phí ship", mended("Phí ship thu được tháng 3/2026 cộng lại bao nhiêu?", protected={"x"}))

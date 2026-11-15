@@ -78,6 +78,12 @@ class Model:
             first = pair.split(" ", 1)[0]
             self.left[first] = self.left.get(first, 0) + n
             self.types[first] = self.types.get(first, 0) + 1
+        self.after: dict[str, Counter] = {}   # after[a][b]: questions with "a b"
+        self.before: dict[str, Counter] = {}  # before[b][a]
+        for pair, n in self.bigrams.items():
+            first, second = pair.split(" ", 1)
+            self.after.setdefault(first, Counter())[second] += n
+            self.before.setdefault(second, Counter())[first] += n
         self.words = [w for w in self.unigrams if w != NUM and w.isalpha()]
         self.deletes: dict[str, set[str]] = {}
         for word in self.words:
@@ -278,8 +284,9 @@ def correct(text: str, unknown: Iterable[str], mended: Iterable[tuple[str, str]]
                       or model.unigrams.get(token, 0) < RARE))
         slots.append(_candidates(token, model, shop, open_, names if pairs else frozenset()))
     if not any(len(s) > 1 for s in slots):
+        text, real = mend_real_words(text, pairs)
         text, toned = _retone(text, model, names)
-        return text, toned, unknown
+        return text, real + toned, unknown
     # Viterbi over readings: state = index of the reading chosen at each position.
     best: list[list[float]] = []
     back: list[list[int]] = []
@@ -337,8 +344,120 @@ def correct(text: str, unknown: Iterable[str], mended: Iterable[tuple[str, str]]
         still.discard(tokens[i])
         out.append(new)
     out.append(text[position:])
-    text, toned = _retone("".join(out), model, names)
-    return text, changes + toned, [w for w in unknown if _fold(w) in still]
+    text, real = mend_real_words("".join(out), pairs)  # before the marks are set: "lã gộp" is "lãi", not "là"
+    text, toned = _retone(text, model, names)
+    return text, changes + real + toned, [w for w in unknown if _fold(w) in still]
+
+
+COLLOCATION_SHARE = 0.3  # a neighbour "calls for" a word it goes with in this share of questions or more
+COLLOCATION_MIN = 5      # ... and in this many questions at least
+END_SHARE = 0.8          # a word read at the end of a question needs a neighbour this sure
+
+
+def _ends(model: Model, word: str) -> bool:
+    """A word questions nearly always end with ("vậy", "nha", "không"): the question ends there."""
+    n = sum(model.after.get(word, Counter()).values())
+    return n >= 5 and model.after[word].get("</s>", 0) / n >= 0.5
+
+
+def _one_dropped(short: str, long: str) -> bool:
+    return len(long) == len(short) + 1 and any(long[:i] + long[i + 1:] == short for i in range(len(long)))
+
+
+def mend_real_words(text: str, name_pairs: Iterable[str] = ()) -> tuple[str, list[tuple[str, str, str]]]:
+    """(text, changes): real words typed for another word, read by a neighbour that calls for that word.
+
+    A slip may give a real word: "bị huynh" for "bị huỷ", "lã gộp" for "lãi gộp", "thuốc hạt
+    chất" for "hoạt chất", "phần tăm" for "phần trăm". `correct` never swaps a word of the
+    question vocabulary or of the shop; this pass does, only when all of these hold:
+    - a neighbour calls for another word: it goes with that word in three in ten questions
+      or more ("gộp" follows "lãi", "chất" follows "hoạt"), and the typed word never stands
+      next to it in a question;
+    - the typed word is that word through one slip: one edit (two in a word of five letters),
+      or, for a word typed with marks no question uses ("lã", "hạt", "gày"), that word with
+      one letter left out;
+    - the other neighbour is no evidence against it: it stands next to the new word in
+      questions, or is the question's start, end or a number;
+    - a word typed without marks stands next to neither neighbour in any question (at the
+      end of a question, the calling neighbour must be eight in ten sure); a word typed with
+      the marks questions write it with ("tiền trừ bằng điểm") is meant and left;
+    - no word next to it in one of the shop's names ("Bia Tiger lon") or next to a
+      capitalised name ("một con Cá lóc"), no capitalised word, no counting unit typed as
+      such ("một con", "bao nhiêu nồi").
+    Run before the marks are set (`_retone`), which would read "lã gộp" as "là gộp". Over the 3000
+    train questions and the synthetic, canon and perturbed sets it changed no word.
+    """
+    model = load_model()
+    if model is None:
+        return text, []
+    pairs = frozenset(name_pairs)
+    from datamate.question.normalizer import UNIT_WORDS
+    matches = list(WORD.finditer(text))
+    tokens = [NUM if any(c.isdigit() for c in _fold(m.group(0))) else _fold(m.group(0)) for m in matches]
+
+    def seen(a: str, b: str) -> bool:
+        return model.bigrams.get(f"{a} {b}", 0) > 0 or f"{a} {b}" in pairs
+
+    changes: list[tuple[str, str, str]] = []
+    out, position = [], 0
+    for i, match in enumerate(matches):
+        out.append(text[position:match.start()])
+        position = match.end()
+        word = match.group(0)
+        lower, token = word.lower(), tokens[i]
+        out.append(word)
+        odd = lower != token and lower not in model.spelled  # marks no question writes this word with
+        if lower != token and not odd:
+            continue  # typed with the marks questions write it with ("tiền trừ bằng điểm"): meant
+        if token == NUM or not token.isalpha() or (token in UNIT_WORDS and not odd) or (i > 0 and word != lower):
+            continue
+        before = tokens[i - 1] if i else "<s>"
+        after = tokens[i + 1] if i + 1 < len(tokens) else "</s>"
+        if f"{before} {token}" in pairs or f"{token} {after}" in pairs:
+            continue  # a word of one of the shop's names
+        if (i > 1 and matches[i - 1].group(0)[:1].isupper()) or (i + 1 < len(matches) and matches[i + 1].group(0)[:1].isupper()):
+            continue  # next to a name: "một con Cá lóc nướng" counts the name's unit
+        if _ends(model, after):
+            after = "</s>"
+        left = before in ("<s>", NUM) or seen(before, token)
+        right = after in ("</s>", NUM) or seen(token, after)
+        if left and right:
+            continue
+        if not odd and (left or (right and after != "</s>")):
+            continue  # a well-marked word one neighbour vouches for
+        at_end = not odd and right  # a bare word read at the end of the question
+        best: Optional[tuple[float, str]] = None
+        for side, neighbour, other, table, free in (("left", before, after, model.after, not left),
+                                                    ("right", after, before, model.before, not right)):
+            if neighbour in ("<s>", "</s>", NUM) or not free:
+                continue
+            calls = table.get(neighbour, Counter())
+            total = sum(calls.values())
+            for new, n in calls.items():
+                share = n / total
+                if new in (token, NUM, "<s>", "</s>") or n < COLLOCATION_MIN or share < COLLOCATION_SHARE:
+                    continue
+                if at_end and share < END_SHARE:
+                    continue
+                if odd:
+                    if not _one_dropped(token, new):
+                        continue
+                elif _distance(token, new) > (2 if len(token) >= 5 else 1):
+                    continue
+                if other not in ("<s>", "</s>", NUM) and not (seen(new, other) if side == "left" else seen(other, new)):
+                    continue
+                if best is None or (share, new) > best:
+                    best = (share, new)
+        if best is None:
+            continue
+        new = model.marked.get(best[1], best[1])
+        if word[:1].isupper():
+            new = new[:1].upper() + new[1:]
+        out[-1] = new
+        tokens[i] = best[1]  # the next word is read beside the mended one
+        changes.append((word, new, "real_word"))
+    out.append(text[position:])
+    return "".join(out), changes
 
 
 def _retone(text: str, model: Model, names: frozenset[str]) -> tuple[str, list[tuple[str, str, str]]]:
