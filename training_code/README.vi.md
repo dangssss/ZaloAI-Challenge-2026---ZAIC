@@ -42,6 +42,13 @@ python training_code/data_generation/learn_arbiter.py --run <lần chạy đó> 
 python training_code/data_generation/spec_examples.py --run <lần chạy đó>   # resources/spec_examples.jsonl
 ```
 
+Ví dụ cho parser với các dạng QuerySpec mà P0 đã trả lời trên train, nên parser chưa có spec
+được kiểm cho chúng (nhà cung cấp, chênh lệch tồn, câu theo nhóm hàng), đối chiếu với các view:
+
+```bash
+python training_code/data_generation/shape_examples.py --store   # thêm vào resources/spec_examples.jsonl
+```
+
 Chạy P0 có server canon trên các bộ train (thật, tổng hợp, viết lại, nhiễu, nhiễu tên;
 `wild_noise.py --seed` cho thêm một lượt sinh) để học độ tin cậy theo từng câu của P0:
 
@@ -117,6 +124,9 @@ python training_code/data_generation/jepa_data.py --traces <trace.jsonl của P0
 Hàm mất mát: 1 − cos(predictor(f(bản nhiễu)), đích EMA g(câu sạch)) + 0,5 · contrastive có
 giám sát theo loại đáp án (nhiệt độ 0,07, EMA 0,996); 3 epoch, batch 64, lr 3e-5, 99 giây. Bộ
 mã hoá ghi kho embedding của các câu gốc cạnh trọng số của nó.
+
+`training_code/src/eval_intent_gate.py` đo xem intent view sẽ chặn đáp án P0 thế nào trên một bộ
+có nhãn, theo lưới ngưỡng và số láng giềng.
 
 ## 6. Cả luồng và kiểm tra
 

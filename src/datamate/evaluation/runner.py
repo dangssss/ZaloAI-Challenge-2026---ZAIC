@@ -107,15 +107,3 @@ def llm_summary(calls: list[dict[str, Any]]) -> dict[str, Any]:
             "revise_rate": round(sum(bool(c.get("revised")) for c in calls) / len(calls), 4),
             "seconds_p50": percentile(seconds, .5), "seconds_p95": percentile(seconds, .95),
             "tokens_per_second": round(output_tokens / sum(seconds), 2) if sum(seconds) else None}
-
-
-def list_runs() -> list[dict[str, Any]]:
-    """Every run folder with a report: name, split, policy, questions and PA, newest first."""
-    rows = []
-    for report_path in sorted(RUNS_DIR.glob("pipeline-*/report.json"), key=lambda p: p.stat().st_mtime, reverse=True):
-        report = json.loads(report_path.read_text(encoding="utf-8"))
-        metrics = report.get("metrics", {})
-        rows.append({"run": report_path.parent.name, "split": report.get("split"), "policy": report.get("policy"),
-                     "questions": report.get("questions"), "PA": metrics.get("PA"), "correct": metrics.get("Correct"),
-                     "wrong": metrics.get("Incorrect"), "abstain": metrics.get("Abstain")})
-    return rows

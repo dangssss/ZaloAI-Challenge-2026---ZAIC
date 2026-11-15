@@ -43,6 +43,13 @@ python training_code/data_generation/learn_arbiter.py --run <that run>   # resou
 python training_code/data_generation/spec_examples.py --run <that run>   # resources/spec_examples.jsonl
 ```
 
+Parser examples for QuerySpec shapes P0 answers on train, so the parser never got a verified
+spec for them (supplier, stock change, group questions), checked against the views:
+
+```bash
+python training_code/data_generation/shape_examples.py --store   # adds them to resources/spec_examples.jsonl
+```
+
 P0 runs with the canon server on the train sets (real, synthetic, perturbed, wild, wild names;
 `wild_noise.py --seed` gives one more draw) give the per-question confidence of P0:
 
@@ -120,6 +127,9 @@ python training_code/data_generation/jepa_data.py --traces <P0 trace.jsonl of th
 Loss: 1 − cos(predictor(f(noisy view)), EMA target g(clean question)) + 0.5 · supervised
 contrastive loss over kinds of answer (temperature 0.07, EMA 0.996); 3 epochs, batch 64,
 lr 3e-5, 99 s. The encoder writes its bank of anchor embeddings next to its weights.
+
+`training_code/src/eval_intent_gate.py` measures how the intent view would gate P0's answers on
+a labelled set, for a grid of neighbour floors and counts.
 
 ## 6. Whole flow and checks
 

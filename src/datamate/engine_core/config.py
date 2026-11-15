@@ -1,4 +1,3 @@
-import os
 from pathlib import Path
 
 # Base Paths
@@ -18,6 +17,3 @@ for p in [RESULT_DIR, LOGS_DIR, CACHE_DIR]:
 # Evaluation Settings
 CONFIDENCE_THRESHOLD = 0.90  # Optimal calibrated threshold: if confidence < 0.90 -> abstain
 ENABLE_ABSTAIN = True
-
-# Logging
-LOG_LEVEL = "INFO"

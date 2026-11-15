@@ -19,11 +19,6 @@ from datamate.solvers.rounding import half_up
 CONFIDENCE = 0.95
 Result = tuple[str, Any, float, Optional[str]]
 
-ANONYMOUS_CUSTOMERS = (
-    "lẻ", "le", "khách lẻ", "khach le", "khach_le", "khách vãng lai",
-    "khach vang lai", "khach_vang_lai", "kl", "vl", "nan", "none", "null", "khách", "khach"
-)
-
 
 def _q(text: str) -> str:
     return re.sub(r"\s+", " ", fold(text))

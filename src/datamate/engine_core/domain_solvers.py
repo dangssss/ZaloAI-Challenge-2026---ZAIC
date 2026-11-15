@@ -1,20 +1,9 @@
 import re
 import calendar
 from datetime import datetime, timedelta
-from typing import Optional, Tuple, Any, List, Dict
+from typing import Optional, Tuple, Any, List
 import pandas as pd
 from datamate.engine_core.ingestion import strip_accents, BusinessWorkspace
-
-def parse_currency_str(val: Any) -> float:
-    if val is None or pd.isna(val):
-        return 0.0
-    if isinstance(val, (int, float)):
-        return float(val)
-    s = re.sub(r"[^\d.-]", "", str(val).replace(",", "").replace(".", ""))
-    try:
-        return float(s)
-    except Exception:
-        return 0.0
 
 class PharmacySolver:
     @staticmethod

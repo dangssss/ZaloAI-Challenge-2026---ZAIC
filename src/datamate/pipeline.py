@@ -73,7 +73,6 @@ from datamate.llm.rulebook import load_rules
 from datamate.paths import CHECKPOINTS, TRAIN_DIR
 
 POLICIES = ("router", "tiered", "p0_first", "llm_first", "p0_only")
-EVEN_ODDS = 0.5  # an answer is worth submitting only when right more often than wrong
 # A trusted P0 answer whose solver left a qualifier of the question unread is checked against
 # the LLM's. Trusting P0 alone on its train record (relearned after hieple241's solvers) lost
 # internal_test 0.9221 -> 0.9076: solvers written from train questions match a keyword and

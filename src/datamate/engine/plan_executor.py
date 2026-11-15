@@ -751,9 +751,6 @@ def _readme(ws: Any) -> Any:
     return load_shop_readme(ws.dir_path) if getattr(ws, "dir_path", None) else None
 
 
-WORD_RULES = ("instalments", "repair_shop", "phone_shop", "catalog_attributes")
-
-
 def word_rule_answer(question: dict[str, Any], ws: Any,
                      engine: Optional[TemporalEngine] = None) -> Optional[tuple[dict[str, Any], str]]:
     """(prediction, rule) when a rule read from the question's words answers it, else None.

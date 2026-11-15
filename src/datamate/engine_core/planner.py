@@ -1,9 +1,8 @@
 import re
-import unicodedata
-from typing import Dict, Any, Optional, Tuple, List
+from typing import Any, Optional, Tuple, List
 import pandas as pd
-from datamate.engine_core.temporal import TemporalEngine, TimeScope
-from datamate.engine_core.ingestion import BusinessWorkspace, strip_accents, normalize_text, parse_numeric
+from datamate.engine_core.temporal import TemporalEngine
+from datamate.engine_core.ingestion import BusinessWorkspace, strip_accents, parse_numeric
 
 WALK_IN_CUSTOMERS = {
     'khach_le', 'khach_vãng_lai', 'khach_vang_lai', 'kl', 'le', 'le_', 'vang_lai', 'vl', 'khach_le_vl', 'khach_hang_le'

@@ -1,6 +1,5 @@
-import json
 import math
-from typing import Any, Dict, Optional, List
+from typing import Any, Dict, Optional
 
 class OutputFormatter:
     @staticmethod
