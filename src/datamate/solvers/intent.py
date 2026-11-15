@@ -52,12 +52,18 @@ SCALAR_TYPES = ("number", "percent")
 # The plain order count (every valid order of the window) and what it does not read
 ORDER_COUNT_REASON = re.compile(r"order / bill count|^§1/§2 số lượng đơn hàng$", re.IGNORECASE)
 COUNT_CONDITION = re.compile(r"ngay phai tra|han (?:tra|thanh toan)|ban chiu|mua chiu|ban thieu|ghi no|\bgiao\b|\bcho\b.*\bdot\b|\bdot\b"
-                             r"|tro len|tro xuong|it nhat \d|\btren \d|\bduoi \d|\bdat \d")
+                             r"|tro len|tro xuong|it nhat \d|\btren \d|\bduoi \d|\bdat \d"
+                             r"|\bdu \d|\d (?:(?:d|dong|k|nghin|ngan|tr|trieu) )?len\b")  # "tiền hàng đủ 41.000 đồng lên"
 COUNTS_PEOPLE = re.compile(r"\b(?:bao nhieu|may|bn|bnhiu|nhieu) nguoi\b")
 UNIT_ASKED = re.compile(r"\b(?:bao nhieu|may|bn|bnhiu|nhieu)\s+(?:noi|lon|ly|chai|hop|goi|kg|vi|vien|loc|cay|bo|m|m2|m3|lo|ong|con|phan|dia|to|"
                         r"bich|thung|tuyp|cai|chiec|mieng|bao|cuon|tam|doi|bat|chen|coc|can|set|suat|xe|tan)\b")
 COUNT_ASKED = re.compile(r"\b(?:bao nhieu|may|bn|bnhiu|nhieu)\s+(?:don|hoa don|bill|ngay|bua|khach|mat hang|mon|san pham)\b")
 AMOUNT_REASON = re.compile(r"\btong\b|\btien\b|doanh thu|revenue")
+# A price asked: "đơn giá", "giá bao nhiêu", "giá một ly", "bao nhiêu tiền một hộp"
+PRICE_ASKED = re.compile(r"\b(?:don gia|gia ban|gia bao nhieu|gia (?:mot|1)|bao nhieu (?:tien )?(?:mot|1) "
+                         r"(?:ly|chai|hop|goi|kg|cai|lon|vi|cay|tui|bich|dia|to|phan|suat|chiec|cuon|m|lit|thung|ong|lo|tuyp|vien|con))\b")
+# The branch that sums one item's revenue or quantity sold
+SPECIFIC_PRODUCT_REASON = re.compile(r"\bE3\b|specific product", re.IGNORECASE)
 # Parts of a question that narrow or reshape its answer. A P0 solver matches a keyword and
 # may answer the wider question when one of these is there and its reason does not name it
 # ("doanh thu ca chiều tuần trước" answered with the whole week's revenue). On train, 6 of the
@@ -234,6 +240,8 @@ def contradiction(question: str, answer_type: Optional[str], reason: Optional[st
         return "stock_vs_expiry"
     if re.search(r"don gia|gia ban|gia bao nhieu", words) and re.search(r"sold weight / count", reason_str, re.IGNORECASE):
         return "price_vs_count"
+    if PRICE_ASKED.search(words) and SPECIFIC_PRODUCT_REASON.search(reason_str):
+        return "price_vs_quantity"  # "sinh tố bơ giá bao nhiêu một ly" answered with the cups sold
     if re.search(r"product unit price", reason_str, re.IGNORECASE) and not re.search(r"\b(?:gia|don gia)\b", words):
         # the unit-price branch matches "gia" inside "giặt" ("nước giặt xả … tiền bán bao nhiêu"): no price was asked
         return "price_unasked"

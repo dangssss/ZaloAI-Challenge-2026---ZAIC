@@ -445,6 +445,8 @@ def normalize_question(question: str, protected: Iterable[str] = (), vocab: Opti
             replacement, rule = ORIGINAL_MAP[lower], "abbreviation"
             if folded == "nhiu" and fold(out[-2] if len(out) > 1 else "").endswith("bao"):
                 replacement = "nhiêu"  # "bao nhìu" is "bao nhiêu"
+        elif folded == "nhi" and fold(out[-2] if len(out) > 1 else "").endswith("bao"):
+            replacement, rule = "nhiêu", "abbreviation"  # "giá bao nhỉ một ly": no question says "bao nhỉ"
         elif folded == "sop" and fold(out[-2] if len(out) > 1 else "") in ("khach", "kh"):
             replacement, rule = "sộp", "abbreviation"  # "khách sộp nhất" (§3), not "khách shop"
         elif folded in TOKEN_MAP:

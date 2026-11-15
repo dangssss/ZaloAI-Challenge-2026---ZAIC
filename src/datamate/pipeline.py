@@ -81,6 +81,10 @@ CROSS_CHECK = True
 # A P0 answer the intent view doubts is asked of the parser before it is withheld: the same
 # value from the parser's own reading of the question keeps it. DATAMATE_INTENT_LLM=0: withheld.
 INTENT_LLM = os.environ.get("DATAMATE_INTENT_LLM", "1") != "0"
+# Also checked: a trusted P0 answer to a question with a word nothing could read, and one that
+# canon's rewrite gave in place of P0's own answer. When the parser reads such a question it
+# agreed with P0's right answers ~99 % of the time on the wild sets. DATAMATE_READ_CHECK=0: off.
+READ_CHECK = os.environ.get("DATAMATE_READ_CHECK", "1") != "0"
 # What a shop sold or how many orders it had: a flow over a period. The rulebook has no
 # default period, and no train question asks one without a period; P0 answering it over
 # all the data read the question's period nowhere ("30 ngày gần đê", "số đơn hoom ngày nay").
@@ -282,7 +286,9 @@ class Pipeline:
             ws = (load_lab_workspace(question["business_id"], self.data_dir) if self.data_dir
                   else get_lab_workspace(question["business_id"], is_test=self.is_test))
         with timed(trace, "normalize"):
-            trace.normalized = normalize_question(question["question"], protected=shop_vocabulary(ws)).text
+            read = normalize_question(question["question"], protected=shop_vocabulary(ws))
+            trace.normalized = read.text
+            trace.extra["unread_words"] = list(read.unknown)
         with timed(trace, "period"):
             trace.time = resolve_time(trace.normalized, question["as_of_date"], self.engine, ws)
         with timed(trace, "rule"):
@@ -393,11 +399,19 @@ class Pipeline:
         item = named_item(trace.normalized, trace.p0_reason, ws) if CROSS_CHECK else None
         if item:
             missed = [*missed, f"item {item}"]
+        if CROSS_CHECK and READ_CHECK:
+            # A word nothing could read may be the qualifier P0 skipped ("tôngf kho", "thu yồi");
+            # a P0 answer to canon's rewrite that replaced P0's own answer rests on the rewrite alone.
+            missed += [f"word {w}" for w in trace.extra.get("unread_words", [])]
+            if "canonicalized over" in str(trace.p0_reason or ""):
+                missed.append("rewrite over P0")
         if not missed:
             return p0, "p0"
         trace.extra["unread"] = missed
         llm = self._llm(question, trace.normalized, ws, trace)
-        if llm.get("type") == "abstain":
+        # P0 found the shop's data for the question; the parser calling it unanswerable has
+        # missed it as surely as one with no answer (never right on the wild or canon sets).
+        if llm.get("type") in ("abstain", "unanswerable"):
             if item:  # the whole shop's value for a question about one item is no answer to it
                 return OutputFormatter.format(question["id"], "abstain", None), "p0_item_unread"
             return p0, "p0"

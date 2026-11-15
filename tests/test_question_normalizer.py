@@ -36,6 +36,9 @@ class NormalizerTests(unittest.TestCase):
         self.assertIn("giá vốn", n("gvon th5 la bn").text)
         self.assertIn("tồn kho", n("tonkho th5 la bn").text)
         self.assertIn("còn nợ", n("conno th5 la bn").text)
+        # "bao nhỉ" is "bao nhiêu"; "nhỉ" ending a question stays
+        self.assertEqual(n("shop bán sinh tố bơ giá bao nhỉ một ly?").text, "shop bán sinh tố bơ giá bao nhiêu một ly?")
+        self.assertEqual(n("doanh thu hôm nay cao nhỉ").text, "doanh thu hôm nay cao nhỉ")
 
     def test_telex_typo_and_glued_words(self):
         self.assertEqual(telex_decode("dduowcj"), "duoc")

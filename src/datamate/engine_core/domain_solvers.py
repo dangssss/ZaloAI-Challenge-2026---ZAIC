@@ -1209,7 +1209,9 @@ class DebtSolver:
                     return "list", [added, repaid], 0.95, f"Nợ thêm và trả được của khách trong kỳ {scope.start_date}..{scope.end_date}"
 
             # 4. Debt repaid in period
-            if any(k in q_clean for k in ["tra_no", "tra_bot_no", "thu_hoi_duoc", "khach_tra"]) and any(k in q_clean for k in ["bao_nhieu", "bnhiu", "may", "tien", "so_tien"]):
+            # "thu hồi (được) bao nhiêu tiền công nợ" is what came in; "còn phải thu hồi" is still owed
+            repaid = any(k in q_clean for k in ["tra_no", "tra_bot_no", "khach_tra"]) or                 re.search(r"(?<!can_)(?<!phai_)(?<!chua_)(?<!con_)(?<!se_)thu_hoi", q_clean)
+            if repaid and any(k in q_clean for k in ["bao_nhieu", "bnhiu", "may", "tien", "so_tien"]):
                 if scope.start_date and scope.end_date:
                     period = Period(start=str(scope.start_date), end=str(scope.end_date))
                     val = int(round(debt_value(ctx, "debt_repaid", period, str(scope.end_date))))

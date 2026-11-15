@@ -526,6 +526,19 @@ class IntentTests(unittest.TestCase):
         self.assertIsNone(contradiction("Tháng 3/2025 khách nhóm sỉ mua bao nhiêu tiền?", "number", reason))
         self.assertIsNone(contradiction("Tiệm thu được mấy tiền trong tháng 3/2025?", "number", reason))
 
+    def test_an_amount_threshold_and_a_price_are_read(self):
+        from datamate.solvers.intent import contradiction
+        count = "planner E0.1c Order / Bill Count"
+        self.assertEqual(contradiction("tháng 6/2025 có bao nhiêu đơn có tiền hàng đủ 41.000 đồng lên không?", "number", count),
+                         "count_condition")
+        self.assertEqual(contradiction("tháng 6/2025 có mấy đơn từ 50k trở lên?", "number", count), "count_condition")
+        self.assertIsNone(contradiction("tháng 6/2025 có bao nhiêu đơn hàng?", "number", count))
+        item = "planner E3. Specific Product / Category Revenue / Quantity"
+        self.assertEqual(contradiction("01/12/2025 shop bán sinh tố bơ M giá bao nhiêu một ly?", "number", item),
+                         "price_vs_quantity")
+        self.assertIsNone(contradiction("tháng 3/2026 doanh thu trà vải (M) là bao nhiêu?", "number", item))
+        self.assertIsNone(contradiction("tháng 3/2026 bán được bao nhiêu ly trà vải (M)?", "number", item))
+
     def test_weekdays_and_named_customers_are_qualifiers(self):
         from datamate.solvers.intent import unread
         self.assertEqual(unread("Doanh thu các ngày chủ nhật tháng 3/2026?", "planner E5. Total Revenue"), ["chu nhat"])
@@ -785,10 +798,28 @@ class CrossCheckTests(unittest.TestCase):
         agreed = self._pipeline(dict(p0))._trusted_p0({"id": "q"}, p0, ws, trace)
         self.assertEqual(agreed[1], "p0_agreed")
 
+    def test_an_unread_word_or_a_rewrite_over_p0_is_checked(self):
+        from types import SimpleNamespace
+        p0 = {"id": "q", "type": "number", "answer": 17}
+        for reason, unread_words, why in (
+                ("§1/§2 số lượng sản phẩm Trà xanh 0 độ 455ml", ["tôngf"], "word tôngf"),
+                ("planner E4. Order Count [canonicalized over §1/§2 số lượng đơn hàng]", [], "rewrite over P0")):
+            trace = SimpleNamespace(normalized="giùm tôngf kho trà xanh 0 độ 455ml cuoi ngay hom nay", llm_status="",
+                                    p0_reason=reason, llm=None, extra={"unread_words": unread_words})
+            final, branch = self._pipeline({"id": "q", "type": "number", "answer": 102})._trusted_p0({"id": "q"}, p0, None, trace)
+            self.assertIn(why, trace.extra["unread"])
+            self.assertNotEqual(branch, "p0")
+        clean = SimpleNamespace(normalized="tồn kho trà xanh 0 độ 455ml cuối ngày hôm nay", llm_status="",
+                                p0_reason="§1/§2 tồn kho Trà xanh 0 độ 455ml", llm=None, extra={"unread_words": []})
+        self.assertEqual(self._pipeline(None)._trusted_p0({"id": "q"}, p0, None, clean)[1], "p0")
+
     def test_a_checked_p0_answer_stands_when_the_llm_agrees_or_has_none(self):
         self.assertEqual(self._run({"id": "q", "type": "number", "answer": 100}), (
             {"id": "q", "type": "number", "answer": 100}, "p0_agreed"))
         self.assertEqual(self._run({"id": "q", "type": "abstain"})[1], "p0")
+        # the parser calling the shop's recorded value unanswerable has missed it, no more
+        self.assertEqual(self._run({"id": "q", "type": "unanswerable", "answer": None}), (
+            {"id": "q", "type": "number", "answer": 100}, "p0"))
 
     def test_the_llm_wins_a_disagreement_when_its_spec_reads_the_qualifier(self):
         spec = {"operation": "value", "filters": [{"column": "shift", "value": "chiều"}]}
