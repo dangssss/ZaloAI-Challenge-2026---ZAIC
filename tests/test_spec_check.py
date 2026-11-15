@@ -44,6 +44,22 @@ class MisreadTests(unittest.TestCase):
         flag = spec("revenue", filters=[{"column": "prescription", "value": "true"}])
         self.assertIsNone(misread("Tiền bán thuốc kê đơn tháng 11/2025 là bao nhiêu?", flag))
 
+    def test_a_price_change_date_the_question_never_writes(self):
+        def change(params):
+            return {"answer_type": "percent", "operation": "value", "source": "order_lines",
+                    "measure": {"metric": "price_change_effect"}, "filters": [{"column": "product", "value": "Bạc xỉu (M)"}],
+                    "params": {"window_days": 14, **params}}
+        asked = "Từ khi Bạc xỉu (M) lên 35.000 đồng/ly, 14 ngày đầu bán nhiều hay ít ly hơn 14 ngày liền trước mấy %?"
+        self.assertEqual(misread(asked, change({"date": {"text": "2026-08-21"}})), ("date_not_asked", "2026-08-21"))
+        self.assertIsNone(misread(asked, change({"new_price": 35000})))
+        dated = "Từ ngày 21/8 Bạc xỉu (M) lên giá, 14 ngày đầu bán nhiều hay ít ly hơn 14 ngày liền trước mấy %?"
+        self.assertIsNone(misread(dated, change({"date": {"text": "2026-08-21"}})))
+        self.assertIsNone(misread(dated, change({"date": {"text": "21/8"}})))
+        self.assertEqual(misread(asked, change({"date": {"text": "hôm nay"}})), ("date_not_asked", "hôm nay"))
+        self.assertIsNone(misread("Từ hôm qua Bạc xỉu (M) lên giá, 1 ngày đầu bán nhiều hơn hôm kia mấy %?",
+                                  change({"date": {"text": "hôm qua"}})))
+        self.assertIn("new_price", hint(("date_not_asked", "2026-08-21")))
+
     def test_the_hint_names_the_word(self):
         self.assertIn("nhom gao", hint(("group_unfiltered", "nhom gao")))
 

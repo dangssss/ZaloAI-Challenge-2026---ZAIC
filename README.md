@@ -110,7 +110,8 @@ shops, and writes a `QuerySpec` (JSON) on the shop's real schema. `engine/query_
 runs it as SQL on DuckDB, or through a rulebook plan (`plan_executor.py`: debt, stock, lots,
 cash by shift, price-change effects…). An error the engine can explain is shown to the model
 for a rewrite (up to three times); a spec that contradicts the question's words
-(`guard/spec_check.py`: quantity asked, revenue computed; a group named but not filtered) is
+(`guard/spec_check.py`: quantity asked, revenue computed; a group named but not filtered; a
+price-change date the question never writes, where it gives only the new price) is
 rewritten once, else withheld. Rulebook answers are recomputed in SQL (DPC) and withheld when
 the two differ.
 

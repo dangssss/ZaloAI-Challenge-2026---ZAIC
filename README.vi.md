@@ -106,8 +106,9 @@ rulebook liên quan nhất và bốn câu train đã giải của shop khác, r�
 (JSON) trên schema thật của shop. `engine/query_engine.py` chạy nó thành SQL trên DuckDB, hoặc
 qua kế hoạch theo rulebook (`plan_executor.py`: nợ, tồn, lô, tiền mặt theo ca, hiệu ứng tăng
 giá…). Lỗi mà engine giải thích được thì đưa lại cho mô hình viết lại (tối đa ba lần); spec
-trái với chữ của câu (`guard/spec_check.py`: hỏi số lượng mà tính tiền, nói một nhóm mà không
-lọc nhóm) được viết lại một lần, nếu vẫn trái thì bỏ trống. Đáp án theo rulebook được tính lại
+trái với chữ của câu (`guard/spec_check.py`: hỏi số lượng mà tính tiền; nói một nhóm mà không
+lọc nhóm; tự đặt ngày đổi giá khi câu chỉ nói giá mới) được viết lại một lần, nếu vẫn trái
+thì bỏ trống. Đáp án theo rulebook được tính lại
 bằng SQL (DPC) và bỏ trống khi hai bên khác nhau.
 
 ### 8. Đồng thuận (`pipeline.py::_dual_consensus_judge`)

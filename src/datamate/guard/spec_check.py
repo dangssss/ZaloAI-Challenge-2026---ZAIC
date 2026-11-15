@@ -8,6 +8,10 @@ filter, "mấy ly vậy" with a size filter the question never named. Each rule 
   money_for_count   the question counts (bao nhiêu ly / khách / đơn ...) and every measure is money
   group_unfiltered  the question names "nhóm X" and the spec neither filters nor groups by a column
   value_not_asked   a filter value shares no word with the question
+  date_not_asked    a measure's date (params.date) holds a day or month the question never
+                    writes: "lên 35.000 đồng/ly" read as {"date": "2026-08-21"}, a day picked
+                    from nowhere, where the question gives the new price (params.new_price).
+                    On the train runs every such price-change date was wrong (9 of 9).
 """
 
 from __future__ import annotations
@@ -40,7 +44,10 @@ HINTS = {
     "money_for_count": "câu hỏi đếm số lượng / số {asked} chứ không hỏi tiền, measure phải là số lượng hoặc số đếm.",
     "group_unfiltered": "câu hỏi nói \"{asked}\": phải lọc cột nhóm hàng (category) theo nhóm đó trong filters.",
     "value_not_asked": "giá trị lọc \"{asked}\" không có trong câu hỏi; chỉ lọc theo đúng chữ câu hỏi nói.",
+    "date_not_asked": "ngày \"{asked}\" không có trong câu hỏi, đừng tự đặt ngày. Chỉ chép ngày câu hỏi viết; "
+                      "câu chỉ nói giá mới (\"lên giá X\") thì ghi params new_price là giá đó, bỏ params date.",
 }
+YEAR = 1000  # numbers from here up are years, which a question often leaves to the data
 
 
 def _metrics(raw: dict[str, Any]) -> list[str]:
@@ -59,6 +66,23 @@ def _values(value: Any) -> list[str]:
     items = value if isinstance(value, list) else [value]
     return [str(v) for v in items if isinstance(v, str) and not re.fullmatch(r"[\d\s:/.-]+", v)
             and fold(v).strip() not in FLAG_VALUES]
+
+
+def _numbers(text: str) -> set[int]:
+    return {int(n) for n in re.findall(r"\d+", text)}
+
+
+def _made_up_date(question: str, raw: dict[str, Any]) -> Optional[str]:
+    """The text of params.date when one of its day or month numbers, or for a date in words
+    ("hôm nay") one of its words, is not in the question."""
+    day = (raw.get("params") or {}).get("date")
+    text = str(day.get("text") or "") if isinstance(day, dict) else str(day or "")
+    if not _numbers(text):
+        said = set(fold_tokens(text))
+        return text if said and not said <= set(fold_tokens(question)) else None
+    asked = _numbers(question) | _numbers(question.replace(".", ""))
+    numbers = {n for n in _numbers(text) if n < YEAR}
+    return text if numbers and not numbers <= asked else None
 
 
 def misread(question: str, raw: Optional[dict[str, Any]]) -> Optional[tuple[str, str]]:
@@ -82,6 +106,9 @@ def misread(question: str, raw: Optional[dict[str, Any]]) -> Optional[tuple[str,
             tokens = fold_tokens(value)
             if tokens and not asked & set(tokens):
                 return "value_not_asked", value
+    made_up = _made_up_date(question, raw)
+    if made_up:
+        return "date_not_asked", made_up
     return None
 
 
