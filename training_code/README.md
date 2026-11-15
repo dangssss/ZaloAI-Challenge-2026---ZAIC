@@ -43,6 +43,14 @@ python training_code/data_generation/learn_arbiter.py --run <that run>   # resou
 python training_code/data_generation/spec_examples.py --run <that run>   # resources/spec_examples.jsonl
 ```
 
+P0 runs with the canon server on the train sets (real, synthetic, perturbed, wild, wild names;
+`wild_noise.py --seed` gives one more draw) give the per-question confidence of P0:
+
+```bash
+python src/datamate/cli/run_pipeline.py --split train [--synthetic <set>] --policy p0_only --micro-llm
+python training_code/p0_confidence.py <run> [<run> ...] --threshold 0.85 --write   # resources/p0_confidence.json, resources/p0_signature_words.json
+```
+
 ## 2. `datamate` adapter (question → QuerySpec)
 
 Rejection sampling on the train split: specs the base model gets right are kept; for the

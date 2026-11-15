@@ -91,6 +91,14 @@ thức thanh toán), hoặc câu nêu tên một mặt hàng mà P0 lại trả 
 được đưa cho parser. Khớp nhau thì giữ P0; giá trị cả shop cho câu hỏi về một mặt hàng mà
 parser không trả lời được thì bỏ trống.
 
+Thêm một độ tin cậy theo từng câu (`guard/p0_confidence.py`): đáp án P0 đáng tin nào dưới 0.85
+cũng được đưa cho parser. Đó là mô hình logistic trên các dấu hiệu đọc từ trace, không gọi LLM:
+độ chính xác của nhánh, các chỗ normalizer sửa và chữ không đọc được, chữ không dấu, việc canon
+viết lại câu, và nhất là các chữ mà solver chưa từng gặp trong đáp án đúng ở hai shop train khác
+("trung bình mỗi đơn" hỏi một solver chỉ biết cộng tổng doanh thu). Nó được học kiểu chừa từng
+shop ra trên đáp án P0 của các bộ train (`training_code/p0_confidence.py`); khoảng 1–2% đáp án
+đáng tin bị kiểm thêm. `DATAMATE_P0_CONFIDENCE=0` để tắt.
+
 ### 7. LLM parser (`src/datamate/llm/`, `src/datamate/engine/`)
 
 Adapter `datamate` đọc câu hỏi, catalog của shop (bảng, cột, mô tả trong README), vài dòng

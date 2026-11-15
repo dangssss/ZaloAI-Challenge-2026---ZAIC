@@ -42,6 +42,14 @@ python training_code/data_generation/learn_arbiter.py --run <lần chạy đó> 
 python training_code/data_generation/spec_examples.py --run <lần chạy đó>   # resources/spec_examples.jsonl
 ```
 
+Chạy P0 có server canon trên các bộ train (thật, tổng hợp, viết lại, nhiễu, nhiễu tên;
+`wild_noise.py --seed` cho thêm một lượt sinh) để học độ tin cậy theo từng câu của P0:
+
+```bash
+python src/datamate/cli/run_pipeline.py --split train [--synthetic <bộ>] --policy p0_only --micro-llm
+python training_code/p0_confidence.py <lần chạy> [<lần chạy> ...] --threshold 0.85 --write   # resources/p0_confidence.json, resources/p0_signature_words.json
+```
+
 ## 2. Adapter `datamate` (câu hỏi → QuerySpec)
 
 Lấy mẫu loại bỏ trên split train: giữ spec mà mô hình gốc làm đúng; với câu làm sai, thử tối đa

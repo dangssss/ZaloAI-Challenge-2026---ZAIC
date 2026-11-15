@@ -94,6 +94,14 @@ huỷ", a payment method) or a catalog item named in a question it answered for 
 sends the question to the parser too. Agreement keeps P0; a whole-shop value for an item
 question with no parser answer is withheld.
 
+A per-question confidence (`guard/p0_confidence.py`) also sends a trusted P0 answer to the
+parser when it falls below 0.85. It is a logistic model on signs read from the trace, with no
+LLM call: the branch's precision, the normalizer's repairs and unread words, unmarked text, a
+canon rewrite, and above all the words the solver never met in its right answers on two other
+train shops ("trung bình mỗi đơn" asked of a solver that sums all sales). It is learned out of
+shop on P0 answers of the train sets (`training_code/p0_confidence.py`); about 1–2% of trusted
+answers are checked. `DATAMATE_P0_CONFIDENCE=0` turns it off.
+
 ### 7. LLM parser (`src/datamate/llm/`, `src/datamate/engine/`)
 
 The `datamate` adapter reads the question, the shop's catalog (tables, columns, README

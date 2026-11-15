@@ -319,7 +319,9 @@ def main(argv: Optional[list[str]] = None) -> None:
     args.add_argument("--llm-url", default=None, help="a vLLM server serving the base model; without it, keys only")
     args.add_argument("--out", type=Path, default=None, help=f"default: {OUT_DIR}/<split>")
     args.add_argument("--families", nargs="+", default=["keys", "llm_chat"], choices=["keys", "llm_chat", "names"])
+    args.add_argument("--seed", type=int, default=SEED, help="another seed gives other slips of the same questions")
     options = args.parse_args(argv)
+    globals()["SEED"] = options.seed
     counts = write_set(options.split, options.out or OUT_DIR / options.split, options.llm_url, options.sample,
                        families=tuple(options.families))
     print(json.dumps(dict(counts), ensure_ascii=False), "->", options.out or OUT_DIR / options.split)

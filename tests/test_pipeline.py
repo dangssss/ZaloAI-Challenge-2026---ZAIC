@@ -2,6 +2,7 @@
 
 import tempfile
 import unittest
+from unittest import mock
 from pathlib import Path
 
 from datamate.guard.answer_guard import check
@@ -740,6 +741,14 @@ class HeldOutTrustTests(unittest.TestCase):
 
 
 class CrossCheckTests(unittest.TestCase):
+    def setUp(self):  # the learned confidence is tested on its own (test_a_doubtful_p0_answer_is_checked)
+        import datamate.pipeline as pipeline_module
+        self._confidence, pipeline_module.CONFIDENCE = pipeline_module.CONFIDENCE, None
+
+    def tearDown(self):
+        import datamate.pipeline as pipeline_module
+        pipeline_module.CONFIDENCE = self._confidence
+
     def _pipeline(self, llm_answer):
         from types import SimpleNamespace
         from datamate.pipeline import Pipeline
@@ -812,6 +821,26 @@ class CrossCheckTests(unittest.TestCase):
         clean = SimpleNamespace(normalized="tồn kho trà xanh 0 độ 455ml cuối ngày hôm nay", llm_status="",
                                 p0_reason="§1/§2 tồn kho Trà xanh 0 độ 455ml", llm=None, extra={"unread_words": []})
         self.assertEqual(self._pipeline(None)._trusted_p0({"id": "q"}, p0, None, clean)[1], "p0")
+
+    def test_a_doubtful_p0_answer_is_checked(self):
+        from types import SimpleNamespace
+        import datamate.pipeline as pipeline_module
+        from datamate.guard.p0_confidence import Confidence
+        from datamate.guard.router import Route, TrustTable
+        question = "Doanh thu trung bình mỗi đơn tháng 3/2026 là bao nhiêu?"
+        p0 = {"id": "q", "type": "number", "answer": 100}
+        pipeline_module.CONFIDENCE = Confidence(["novel"], [0.0], [1.0], [-3.0], 3.0, 0.85)
+        for words, doubted in (({"doanh", "thu", "thang", "la", "bao", "nhieu", "trung", "binh", "moi", "don"}, False),
+                               ({"doanh", "thu", "thang", "la", "bao", "nhieu"}, True)):
+            pipeline = self._pipeline({"id": "q", "type": "number", "answer": 100})
+            pipeline.trust = TrustTable({}, 0.9)
+            trace = SimpleNamespace(normalized=question, llm_status="", p0_reason="planner E5. Total Revenue", llm=None,
+                                    route=Route("p0", "trusted", 0.99), time=None,
+                                    extra={"unread_words": [], "read_changes": []})
+            with mock.patch.object(pipeline_module, "signature_words", lambda: {"number:planner e# total revenue": words}):
+                branch = pipeline._trusted_p0({"id": "q", "question": question}, p0, None, trace)[1]
+            self.assertEqual(branch, "p0_agreed" if doubted else "p0")
+            self.assertEqual(any(m.startswith("confidence") for m in trace.extra.get("unread", [])), doubted)
 
     def test_a_checked_p0_answer_stands_when_the_llm_agrees_or_has_none(self):
         self.assertEqual(self._run({"id": "q", "type": "number", "answer": 100}), (

@@ -60,6 +60,7 @@ from datamate.runlog import current
 from datamate.engine.query_engine import execute_hybrid_duckdb, execute_spec
 from datamate.question.normalizer import fold_tokens, normalize_question, shop_vocabulary
 from datamate.guard.llm_trust import LLMTrust
+from datamate.guard.p0_confidence import Confidence, features as confidence_features, question_vocab, signature_words
 from datamate.guard.router import TIERED_TRUST_MIN, TRUST_MIN, TRUST_PATH, Route, TrustTable, route, signature
 from datamate.guard.schema_guard import missing_information
 from datamate.guard.spec_check import hint as spec_hint, misread
@@ -85,6 +86,9 @@ INTENT_LLM = os.environ.get("DATAMATE_INTENT_LLM", "1") != "0"
 # canon's rewrite gave in place of P0's own answer. When the parser reads such a question it
 # agreed with P0's right answers ~99 % of the time on the wild sets. DATAMATE_READ_CHECK=0: off.
 READ_CHECK = os.environ.get("DATAMATE_READ_CHECK", "1") != "0"
+# Also checked: a trusted P0 answer the per-question confidence (guard/p0_confidence.py) puts
+# below its threshold. It is computed from the trace, no LLM call. DATAMATE_P0_CONFIDENCE=0: off.
+CONFIDENCE = Confidence.load() if os.environ.get("DATAMATE_P0_CONFIDENCE", "1") != "0" else None
 # What a shop sold or how many orders it had: a flow over a period. The rulebook has no
 # default period, and no train question asks one without a period; P0 answering it over
 # all the data read the question's period nowhere ("30 ngày gần đê", "số đơn hoom ngày nay").
@@ -289,6 +293,7 @@ class Pipeline:
             read = normalize_question(question["question"], protected=shop_vocabulary(ws))
             trace.normalized = read.text
             trace.extra["unread_words"] = list(read.unknown)
+            trace.extra["read_changes"] = [rule for _, _, rule in read.changes]
         with timed(trace, "period"):
             trace.time = resolve_time(trace.normalized, question["as_of_date"], self.engine, ws)
         with timed(trace, "rule"):
@@ -405,6 +410,11 @@ class Pipeline:
             missed += [f"word {w}" for w in trace.extra.get("unread_words", [])]
             if "canonicalized over" in str(trace.p0_reason or ""):
                 missed.append("rewrite over P0")
+        if CROSS_CHECK and CONFIDENCE is not None:
+            sure = CONFIDENCE.probability(self._confidence_signs(question, p0, trace))
+            trace.extra["p0_confidence"] = round(sure, 4)
+            if sure < CONFIDENCE.threshold:
+                missed.append(f"confidence {sure:.2f}")
         if not missed:
             return p0, "p0"
         trace.extra["unread"] = missed
@@ -418,6 +428,15 @@ class Pipeline:
         if not disagree(p0, llm):
             return p0, "p0_agreed"
         return self._settle(question, p0, llm, trace, ws)
+
+    def _confidence_signs(self, question: dict[str, Any], p0: dict[str, Any], trace: Trace) -> dict[str, float]:
+        key = signature(trace.p0_reason, p0.get("type"))
+        known = self.trust.table.get(key)
+        met = signature_words().get(key, set())
+        return confidence_features(question.get("question", ""), trace.normalized, trace.extra.get("read_changes", []),
+                                   trace.extra.get("unread_words", []), trace.p0_reason, p0.get("type"),
+                                   trace.route.p0_precision if trace.route else None, known.answered if known else 0,
+                                   bool(trace.time and trace.time.start), question_vocab(), met.__contains__)
 
     def _settle(self, question: dict[str, Any], p0: dict[str, Any], llm: dict[str, Any], trace: Trace, ws: Any = None) -> tuple[dict[str, Any], str]:
         """P0 and the LLM disagree on a question P0's solver read only in part: evidence decides, else abstain."""
@@ -776,6 +795,8 @@ def trace_row(question: dict[str, Any], final: dict[str, Any], trace: Trace) -> 
             "route": trace.route.__dict__ if trace.route else None, "p0": trace.p0, "p0_reason": trace.p0_reason,
             "llm": trace.llm, "llm_status": trace.llm_status, "guard": trace.guard,
             "final_branch": trace.final_branch, "final": final, "seconds": trace.seconds, "steps": trace.steps,
+            "read": {"changes": trace.extra.get("read_changes", []), "unknown": trace.extra.get("unread_words", []),
+                     "p0_confidence": trace.extra.get("p0_confidence")},
             **({"intent": trace.extra.get("intent_view"), "intent_llm": trace.extra.get("intent_llm")}
                if "intent_view" in trace.extra else {})}
 
