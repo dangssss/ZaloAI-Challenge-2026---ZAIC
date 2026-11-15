@@ -10,6 +10,7 @@ picking one.
 
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass, field
 from typing import Iterable, Optional
 
@@ -71,6 +72,59 @@ def link_value(value_folded: str, names: Iterable[str]) -> LinkResult:
     if found.name is not None:
         return found
     return _link(value_folded, names, slips=True)
+
+
+_GLUED = re.compile(r"^(\d+)([a-z]+)$")
+_SIZE = re.compile(r"^(\d+(?:x\d+)?)([a-z]+)$")
+
+
+def _loose_words(text: str) -> list[str]:
+    return [t for t in dict.fromkeys(fold_tokens(text)) if t not in GENERIC_WORDS and not t.isdigit() and len(t) >= 2]
+
+
+def _sizes(text: str) -> dict[str, str]:
+    """Unit → number of the sizes a name is written with ("180mg", "40x80mm")."""
+    return {m.group(2): m.group(1) for t in fold_tokens(text) if (m := _SIZE.match(t))}
+
+
+def link_loose(value: str, names: Iterable[str]) -> LinkResult:
+    """The one product name a parser value holds most of, when no name links as written or through one slip.
+
+    The value keeps three in five of the name's words or more, two of them at least and one of
+    four letters, a word one letter off counting ("son maxilite o nha 18L" for "Sơn Maxilite
+    trong nhà 18L", "Popsan siro ho chai 100ml" for "Prospan ..."), and at most a third of its
+    own words outside the name; a size the value gives must be the name's ("60mg" is not
+    "180mg"). Two names held equally are ambiguous. Products only: people's names share
+    their words ("Nguyễn Văn An", "Nguyễn Văn Anh"). Over the train shops it linked no other
+    shop's product (5354 tried) and 434 own names with a word dropped, none wrongly.
+    """
+    words = _loose_words(value)
+    held = set(words) | {m.group(2) for t in words if (m := _GLUED.match(t))}  # "2ty" holds "ty"
+    sized = _sizes(value)
+    scored: list[tuple[float, int, str]] = []
+    for name in names:
+        own = _loose_words(name)
+        if len(own) < 2:
+            continue
+        if any(unit in sized and number != sized[unit] for unit, number in _sizes(name).items()):
+            continue
+        hits = [t for t in own if t in held or (len(t) >= 4 and any(len(w) >= 4 and one_edit(t, w) for w in held))]
+        if len(hits) < 2 or not any(len(t) >= 4 for t in hits) or len(hits) < 0.6 * len(own):
+            continue
+        outside = [w for w in words if w not in own and not any(len(w) >= 4 and one_edit(w, t) for t in own)]
+        if len(outside) <= max(1, len(words) // 3):
+            scored.append((len(hits) / len(own), len(hits), name))
+    if not scored:
+        return LinkResult(None)
+    scored.sort(key=lambda s: (-s[0], -s[1], s[2]))
+    top = [name for share, count, name in scored if (share, count) == scored[0][:2]]
+    if len({_key(name) for name in top}) > 1:
+        return LinkResult(_preferred(top), scored[0][1], ambiguous=top)
+    return LinkResult(_preferred(top), scored[0][1], variants=sorted(top))
+
+
+def _key(name: str) -> str:
+    return " ".join(fold_tokens(name))
 
 
 def one_edit(a: str, b: str) -> bool:

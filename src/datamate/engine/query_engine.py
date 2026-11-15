@@ -23,7 +23,7 @@ import pandas as pd
 
 from datamate.engine_core.output import OutputFormatter
 from datamate.engine_core.temporal import TemporalEngine
-from datamate.question.entity_linker import link, link_value
+from datamate.question.entity_linker import link, link_loose, link_value
 from datamate.engine.plan_context import (
     RECORDED_COLUMNS, Period, PlanError, check_coverage, coded_values, compare_period, customer_display, item_key,
     product_key, require_recorded, resolve_name, resolve_period,
@@ -36,6 +36,10 @@ from datamate.ingest.canonical_views import name_key as view_key
 from datamate.ingest.semantic_layer import VIEW_DOCS, SemanticLayer, get_layer
 from datamate.engine.state_sql import DEBT_SQL_METRICS, stock_at
 from datamate.engine.state_sql import debt_value as state_debt_value
+
+# Columns holding item names, which a value may name with a word dropped (entity_linker.link_loose);
+# people's and groups' names share too many words for that.
+PRODUCT_COLUMNS = frozenset({"product"})
 
 # Business columns that the rulebook path understands, and what it calls them.
 LEGACY_FILTERS = {"product": "product", "product_code": "product", "category": "category",
@@ -152,6 +156,8 @@ class SqlQuery:
         exact = [n for n in names if product_key(n) == wanted]
         if not exact:
             result = link_value(" ".join(fold_tokens(str(value))), names)
+            if result.name is None and column in PRODUCT_COLUMNS:
+                result = link_loose(" ".join(fold_tokens(str(value))), names)
             if result.name is None or result.ambiguous:
                 raise PlanError(f"{column}_unresolved")
             exact = [result.name]

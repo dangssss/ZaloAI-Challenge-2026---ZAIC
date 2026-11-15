@@ -63,9 +63,29 @@ class SlipTests(unittest.TestCase):
             with self.assertRaises(PlanError, msg=value):
                 resolve_name(value, names, "product")
 
-    def test_two_slips_a_missing_word_or_two_names_stay_unresolved(self):
+    def test_most_of_a_name_finds_it(self):
+        # two slips, a word swapped, words dropped, a size glued: the one name the value holds most of
+        self.assertEqual(resolve_name("Rau mung xap toi", self.names, "product"), "Rau muống xào tỏi")
+        names = ["Sơn Maxilite trong nhà 18L", "Sơn Maxilite ngoài trời 18L", "Thép hộp 40x80 dày 1.4mm cây 6m",
+                 "Thép hộp 40x40 dày 1.2mm cây 6m", "Prospan siro ho chai 100ml", "Telfast HD 180mg hộp 3 vỉ x 10 viên",
+                 "Telfast HD 60mg hộp 1 vỉ x 10 viên", "Enterogermina 2 tỷ/5ml hộp 20 ống",
+                 "Máy bơm nước Panasonic GP-129JXK 125W"]
+        for value, name in (("son maxilite o nha 18L", "Sơn Maxilite trong nhà 18L"),
+                            ("thép hộp 40x80 1.4mm 6m", "Thép hộp 40x80 dày 1.4mm cây 6m"),
+                            ("Popsan siro ho chai 100ml", "Prospan siro ho chai 100ml"),
+                            ("Telfas Hx 180mg hop 3 vi x 10 vien", "Telfast HD 180mg hộp 3 vỉ x 10 viên"),
+                            ("Enterogermina 2ty/5ml hop 20 ống", "Enterogermina 2 tỷ/5ml hộp 20 ống"),
+                            ("may bong nuoc panasonic gp-129jxk 125w", "Máy bơm nước Panasonic GP-129JXK 125W")):
+            self.assertEqual(resolve_name(value, names, "product"), name, msg=value)
         from datamate.engine.plan_context import PlanError
-        for value in ("Rau mung xap toi", "Rau muong luoc", "Enterogemna 2 tỷ/5ml hộp 20 ống"):
+        for value, label in (("Telfas Hx 90mg hop 3 vi x 10 vien", "product"),  # no name of that size
+                             ("son maxilite 18L", "product")):  # inside or outside: two names held alike
+            with self.assertRaises(PlanError, msg=value):
+                resolve_name(value, names, label)
+
+    def test_two_slips_in_a_word_a_missing_word_or_two_names_stay_unresolved(self):
+        from datamate.engine.plan_context import PlanError
+        for value in ("Rau muong luoc", "Enterogemna 2 tỷ/5ml hộp 20 ống"):
             with self.assertRaises(PlanError, msg=value):
                 resolve_name(value, self.names, "product")
         with self.assertRaises(PlanError):  # "thih": one letter from "thịt" and from "thịnh"
