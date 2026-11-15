@@ -754,6 +754,37 @@ class CrossCheckTests(unittest.TestCase):
         llm_never_called = None  # _llm would return None and fail if called
         self.assertEqual(self._run(llm_never_called, question="Doanh thu tháng 3/2026 là bao nhiêu?")[1], "p0")
 
+    def test_a_named_item_the_whole_shop_answer_dropped(self):
+        import pandas as pd
+        from types import SimpleNamespace
+        from datamate.solvers.intent import named_item
+        ws = SimpleNamespace(tables={"sales": pd.DataFrame({
+            "_product": ["Sơn Maxilite trong nhà 18L", "Máy bơm nước Panasonic GP-129JXK 125W", "Trứng gà so", "Trà vải (L)"],
+            "_category": ["Sơn", "Điện nước", "Thực phẩm", "Trà"]})})
+        total = "planner E5. Total Revenue"
+        self.assertEqual(named_item("tien ban son maxilite o nha 18L tháng 9/2025 la bao nhieu di?", total, ws),
+                         "Sơn Maxilite trong nhà 18L")
+        self.assertEqual(named_item("doanh thu may bong nuoc panasonic gp-129jxk 125w tháng 12/2025?", total, ws),
+                         "Máy bơm nước Panasonic GP-129JXK 125W")
+        self.assertIsNone(named_item("doanh thu tháng 9/2025 la bao nhieu?", total, ws))
+        self.assertIsNone(named_item("so don bi huy trong tháng 7 năm 2026 la bao nhieu", "§1/§2 số lượng đơn hủy", ws))  # "so"
+        # a branch that reads the item: the name is its own business
+        self.assertIsNone(named_item("tra vai (l) doi gia tu 45.000d len 47.000d", "§5 số lượng đơn vị cơ bản 30 ngày", ws))
+        self.assertIsNone(named_item("tien ban son maxilite o nha 18L tháng 9/2025", total, None))
+
+    def test_a_whole_shop_answer_to_an_item_question_is_no_answer(self):
+        import pandas as pd
+        from types import SimpleNamespace
+        ws = SimpleNamespace(tables={"sales": pd.DataFrame({"_product": ["Sơn Maxilite trong nhà 18L"]})})
+        question = "tien ban son maxilite o nha 18L tháng 9/2025 la bao nhieu di?"
+        p0 = {"id": "q", "type": "number", "answer": 1627106800}
+        trace = SimpleNamespace(normalized=question, llm_status="", p0_reason="planner E5. Total Revenue", llm=None, extra={})
+        final, branch = self._pipeline({"id": "q", "type": "abstain"})._trusted_p0({"id": "q"}, p0, ws, trace)
+        self.assertEqual((final["type"], branch), ("abstain", "p0_item_unread"))
+        self.assertEqual(trace.extra["unread"], ["item Sơn Maxilite trong nhà 18L"])
+        agreed = self._pipeline(dict(p0))._trusted_p0({"id": "q"}, p0, ws, trace)
+        self.assertEqual(agreed[1], "p0_agreed")
+
     def test_a_checked_p0_answer_stands_when_the_llm_agrees_or_has_none(self):
         self.assertEqual(self._run({"id": "q", "type": "number", "answer": 100}), (
             {"id": "q", "type": "number", "answer": 100}, "p0_agreed"))

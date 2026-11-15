@@ -49,7 +49,7 @@ INTENT_GATED = frozenset({"p0", "p0_defined_term", "p0_reads_more", "p0_fallback
 INTENT_LOCK = threading.Lock()  # one encoder, used by the pipeline's worker threads in turn
 from datamate.engine_core.planner import detect_expected_type
 from datamate.guard.arbiter import Arbiter, disagree
-from datamate.solvers.intent import ASKS_AMOUNT, ASKS_ENTITY, QUALIFIERS, unread
+from datamate.solvers.intent import ASKS_AMOUNT, ASKS_ENTITY, QUALIFIERS, named_item, unread
 from datamate.solvers.planner import LabPlanner
 from datamate.ingest.workspace import get_lab_workspace, load_lab_workspace
 from datamate.engine.plan_context import PlanError, build_sales_context, resolve_period
@@ -390,11 +390,16 @@ class Pipeline:
         sign; without one P0 answers alone. The LLM agreeing or having no answer keeps P0.
         """
         missed = unread(trace.normalized, trace.p0_reason) if CROSS_CHECK else []
+        item = named_item(trace.normalized, trace.p0_reason, ws) if CROSS_CHECK else None
+        if item:
+            missed = [*missed, f"item {item}"]
         if not missed:
             return p0, "p0"
         trace.extra["unread"] = missed
         llm = self._llm(question, trace.normalized, ws, trace)
         if llm.get("type") == "abstain":
+            if item:  # the whole shop's value for a question about one item is no answer to it
+                return OutputFormatter.format(question["id"], "abstain", None), "p0_item_unread"
             return p0, "p0"
         if not disagree(p0, llm):
             return p0, "p0_agreed"

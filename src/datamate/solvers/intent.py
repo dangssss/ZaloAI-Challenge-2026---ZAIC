@@ -89,6 +89,74 @@ def unread(question: str, reason: Optional[str]) -> list[str]:
     return missed
 
 
+# Branches that answer for the whole shop: its revenue, order count, average order, the
+# months' revenue, its top customers. A question naming one of the shop's items or groups
+# asks for a part of that ("tiền bán sơn Maxilite trong nhà 18L tháng 9/2025"), so the
+# solver matched the metric and dropped the name.
+SHOP_WIDE_REASON = re.compile(
+    r"^(?:planner E5\. Total Revenue|planner E0\.1[bc] |planner E1\. Cancelled|planner unlabelled branch|View: tổng tiền phiếu nhập"
+    r"|§1 thay đổi revenue|§1/§2 (?:giá trị trung bình một đơn|số lượng đơn h|xu hướng doanh thu|doanh thu các tháng|tháng có doanh thu"
+    r"|doanh thu ca|lãi gộp|số đơn có doanh thu|chênh lệch)|§3 (?:top \d+ )?khách mua)")
+# Columns of the shop's files that hold a group of items, besides the sales lines' product and category
+ITEM_GROUP_COLUMN = re.compile(r"^(?:_category|nhom|nhom_hang|loai_hang|danh_muc|hoat_chat|thuong_hieu|nhan_hieu)$")
+# Words this frequent in questions ("đến", "mấy", "trả") are no evidence of a name on their own.
+COMMON_QUESTION_WORD = 300
+
+
+def catalog_names(ws: object) -> list[str]:
+    """Names of the shop's items and item groups, cached on the workspace."""
+    cached = getattr(ws, "_catalog_names", None)
+    if cached is not None:
+        return cached
+    from datamate.question.entity_linker import product_names
+    names = set(product_names(ws))
+    for frame in (getattr(ws, "tables", {}) or {}).values():
+        for column in getattr(frame, "columns", []):
+            if ITEM_GROUP_COLUMN.match(str(column)) and frame[column].dtype == object:
+                names.update(frame[column].dropna().astype(str).unique())
+    found = sorted(n for n in names if n.strip() and n.strip().lower() not in {"nan", "none"})
+    try:
+        ws._catalog_names = found
+    except AttributeError:
+        pass
+    return found
+
+
+def named_item(question: str, reason: Optional[str], ws: object) -> Optional[str]:
+    """The shop's item or group a question names and a whole-shop P0 answer did not read.
+
+    A name counts when the question holds at least half of its words other than units and
+    sizes, either two of them with one a rare question word, or a size written into the name
+    ("125w", "40x80"), or a rare word of six letters or more ("enterogermina"). A name word
+    off by a letter counts when the question's word is no question word ("bong" for "bom" is
+    a word; "maxilte" for "maxilite" is not). On the wild sets it flagged 9 whole-shop answers,
+    all wrong, and none of canon's or the perturbed set's.
+    """
+    if ws is None or not SHOP_WIDE_REASON.search(reason or ""):
+        return None
+    from datamate.question.entity_linker import GENERIC_WORDS, one_edit
+    from datamate.question.normalizer import load_vocab
+    vocab = load_vocab()
+    asked = set(fold_tokens(question))
+    said = set(fold_tokens(reason or ""))
+    best: Optional[tuple[int, str]] = None
+    for name in catalog_names(ws):
+        words = [t for t in dict.fromkeys(fold_tokens(name))
+                 if t not in GENERIC_WORDS and not t.isdigit() and (len(t) >= 3 or any(ch.isdigit() for ch in t))]
+        if not words:
+            continue
+        hits = [t for t in words if t in asked or (len(t) >= 5 and vocab.get(t, 0) < COMMON_QUESTION_WORD and any(
+            len(w) >= 5 and w not in vocab and one_edit(t, w) for w in asked))]
+        if len(hits) < 0.5 * len(words) or set(hits) <= said:
+            continue
+        rare = [t for t in hits if vocab.get(t, 0) < COMMON_QUESTION_WORD]
+        sized = [t for t in hits if any(ch.isdigit() for ch in t) and any(ch.isalpha() for ch in t)]
+        if (len(hits) >= 2 and rare) or sized or any(len(t) >= 6 for t in rare):
+            if best is None or len(hits) > best[0]:
+                best = (len(hits), name)
+    return best[1] if best else None
+
+
 def contradiction(question: str, answer_type: Optional[str], reason: Optional[str]) -> Optional[str]:
     """Why the P0 answer does not answer the question, or None when nothing contradicts it."""
     if answer_type in (None, "abstain", "unanswerable"):
