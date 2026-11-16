@@ -9,7 +9,11 @@ system itself is described in the repository's [README.md](../README.md). Tiến
 - Measured on one NVIDIA RTX 4060 Ti 16 GB, 16 GB RAM, Windows 11 with WSL (Ubuntu) for vLLM.
 - Inference environment: `.venv` with the root `requirements.txt`.
 - Training environment: `.cache/venv-train` with `training_code/requirements.txt` (Unsloth
-  pins other `transformers` / `huggingface-hub` versions than inference).
+  pins other `transformers` / `huggingface-hub` versions than inference). In the image it is
+  installed, offline-ready, at `/code/training_code/.venv-train` (torch 2.14.1 for CUDA 13, so
+  an NVIDIA driver of the 580 series or newer); run the trainers with
+  `/code/training_code/.venv-train/bin/python`. The inference environment is the image's
+  system `python3`.
 - Base model `Qwen/Qwen3-4B-Instruct-2507` trained in bf16 (`--bits 16`), the same weights
   vLLM serves. Seeds are fixed (trainer seed 3407, encoder `--seed 0`, generators seeded);
   GPU kernels and sampled data steps (rejection sampling, base-model rewrites) are not

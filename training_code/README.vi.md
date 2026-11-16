@@ -9,7 +9,10 @@ mô tả trong [README.vi.md](../README.vi.md) ở gốc repo (bản tiếng Anh
 - Đo trên một GPU NVIDIA RTX 4060 Ti 16 GB, RAM 16 GB, Windows 11 với WSL (Ubuntu) chạy vLLM.
 - Môi trường suy luận: `.venv` với `requirements.txt` ở gốc repo.
 - Môi trường huấn luyện: `.cache/venv-train` với `training_code/requirements.txt` (Unsloth cần
-  bản `transformers` / `huggingface-hub` khác bản suy luận dùng).
+  bản `transformers` / `huggingface-hub` khác bản suy luận dùng). Trong image, môi trường này được cài sẵn,
+  chạy offline được, ở `/code/training_code/.venv-train` (torch 2.14.1 cho CUDA 13, nên cần driver
+  NVIDIA dòng 580 trở lên); chạy trainer bằng `/code/training_code/.venv-train/bin/python`. Môi
+  trường suy luận là `python3` hệ thống của image.
 - Mô hình gốc `Qwen/Qwen3-4B-Instruct-2507` được huấn luyện ở bf16 (`--bits 16`), đúng trọng số
   vLLM phục vụ. Seed được cố định (trainer seed 3407, bộ mã hoá `--seed 0`, các bộ sinh dữ liệu
   có seed); kernel GPU và các bước lấy mẫu (rejection sampling, mô hình gốc viết lại câu) không

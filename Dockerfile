@@ -23,6 +23,16 @@ RUN pip install --no-cache-dir -r /code/requirements.txt
 # Two-GPU NCCL initialization workaround (Section 4 & 8)
 RUN pip install --no-cache-dir --no-deps nvidia-nccl-cu12==2.27.7
 
+# Training environment (Docker guide §8): the pinned training dependencies in their own venv,
+# apart from the inference packages above (Unsloth pins another transformers than vLLM).
+# Use: /code/training_code/.venv-train/bin/python training_code/src/train_unsloth_lora.py ...
+COPY training_code/requirements.txt /code/training_code/requirements.txt
+RUN python3 -m venv /code/training_code/.venv-train && \
+    uv pip install --python /code/training_code/.venv-train/bin/python --no-cache \
+        --index-url https://download.pytorch.org/whl/cu130 torch==2.14.1 && \
+    uv pip install --python /code/training_code/.venv-train/bin/python --no-cache \
+        -r /code/training_code/requirements.txt
+
 # Ensure destination directories exist
 RUN mkdir -p /code/models /code/training_code /code/src /result/logs
 
