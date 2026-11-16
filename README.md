@@ -143,8 +143,9 @@ says which side to believe for the remaining disagreements. Anything else is `ab
 
 ## 2. Models
 
-All weights together: about 4.17 B parameters, under the 15 B limit; all released before
-26 October 2026 under licences that allow this use.
+All weights used at inference together: 4,239,212,288 parameters (Qwen3-4B 4,022,468,096 +
+three LoRA adapters of 33,030,144 each + the intent encoder 117,653,760), under the 15 B
+limit; all released before 26 October 2026 under licences that allow this use.
 
 | | LLM | Intent encoder |
 |---|---|---|
@@ -170,7 +171,7 @@ under the folder names above:
 
 ```bash
 hf download phDang225/ZAIC2026-DataMate-LoRA --local-dir models
-hf download Qwen/Qwen3-4B-Instruct-2507 --local-dir models/Qwen3-4B-Instruct-2507
+hf download Qwen/Qwen3-4B-Instruct-2507 --revision cdbee75f17c01a7cc42f958dc650907174af0554 --local-dir models/Qwen3-4B-Instruct-2507
 ```
 
 The intent encoder is trained from `intfloat/multilingual-e5-small` in about two minutes
@@ -196,12 +197,16 @@ vocabularies, encoder) comes from the train shops; the other two splits only mea
 | `canon` adapter | train questions with 1–3 kinds of noise stacked → the clean question (`canon_data.py`) | 12,685 | validation shops (`canon/test`) |
 | intent encoder | train questions P0 answers right, with noisy views (`jepa_data.py`) | 17,510 pairs, 2,297 anchors, 99 kinds | — |
 | word tables | train-shop questions: vocabulary, word pairs, marked spellings, template questions | — | — |
+| `p0_trust`, `llm_trust`, `arbiter` | P0 and a train llm_first run on the train shops (`p0_records.py`, `learn_arbiter.py`) | 1,738 questions | — |
+| P0 confidence | six P0 runs on the train-shop parts of the sets below (`p0_confidence.py`) | 13,541 answers, 203 wrong | out of shop |
 
-Test sets built from the held-out shops to measure what the train questions do not show
-(none used for training): synthetic rulebook families (`synth_questions.py`), meaning-keeping
-rewrites (`perturb_questions.py`), heavy noise (`canon/test`), independent noise the
-adapters never saw (`wild_noise.py`: keystroke slips, base-model chat rewrites) and slips in
-item names (`wild_names`).
+Generated question sets, each with a train-shop part and a held-out part: synthetic
+rulebook families (`synth_questions.py`), meaning-keeping rewrites (`perturb_questions.py`),
+heavy noise (`canon/test`), independent noise (`wild_noise.py`: keystroke slips, base-model
+chat rewrites) and slips in item names (`wild_names`). The train-shop parts feed the P0
+confidence (base-model chat rewrites included) and the intent encoder (keystroke and name
+slips only, never the chat rewrites); the held-out parts only measure. All of them are packaged in
+`training_code/data/` (`training_code/README.md`).
 
 ---
 

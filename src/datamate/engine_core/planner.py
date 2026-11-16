@@ -1153,7 +1153,7 @@ class SemanticPlanner:
 
         # --- E. EXPECTED TYPE: NUMBER / GENERAL QUERIES ---
         if answer_type == "abstain":
-            # E0.1 Mechanic / Vehicle Service Queries (dev_012)
+            # E0.1 Mechanic / vehicle service queries (rulebook §6, Sửa xe)
             if "danhsachtho" in ws.tables:
                 # 1. Mechanic commission (a named mechanic's commission, "hoa hồng")
                 if any(k in q_clean for k in ["hoa_hong", "hue_hong"]):
@@ -1465,7 +1465,7 @@ class SemanticPlanner:
                 except Exception:
                     pass
 
-            # E0.2 Phone store Trade-In & Old phone queries (dev_014)
+            # E0.2 Phone store trade-in and old phone queries (rulebook §6, Cửa hàng điện thoại)
             if answer_type == "abstain" and any("may_cu" in t or "thumaycu" in t for t in ws.tables):
                 t_cu = next(t for t in ws.tables if "thumaycu" in t or "may_cu" in t)
                 if any(k in q_clean for k in ["thu_may_cu", "tien_thu_may_cu", "khoan_tien_thu_may_cu"]):

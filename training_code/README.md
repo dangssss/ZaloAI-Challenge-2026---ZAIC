@@ -61,7 +61,8 @@ python training_code/p0_confidence.py <run> [<run> ...] --threshold 0.85 --write
 ## 2. `datamate` adapter (question → QuerySpec)
 
 Rejection sampling on the train split: specs the base model gets right are kept; for the
-others up to 12 sampled specs are tried and one whose executed answer is right (and not a
+others up to 12 specs sampled from the base model with no adapter (temperature 0.8, top-p
+0.95) are tried and one whose executed answer is right (and not a
 lucky 0 / yes-no, nor one contradicting the question's words) is kept; one paraphrase per
 question with the same spec. Final data: 1,096 examples (`data/datamate/`, summary in
 `data_summary.json`).
@@ -118,7 +119,7 @@ answer; views: noisy rewrites from `perturb_questions.py`, `canon_data.py`, `wil
 stays an honest test). 17,510 pairs, 2,297 anchors, 99 kinds (`data/intent/`).
 
 ```bash
-hf download intfloat/multilingual-e5-small --local-dir models/multilingual-e5-small
+hf download intfloat/multilingual-e5-small --revision 614241f622f53c4eeff9890bdc4f31cfecc418b3 --local-dir models/multilingual-e5-small
 python training_code/data_generation/jepa_data.py --traces <P0 trace.jsonl of the train split> [...]
 .cache/venv-train/Scripts/python.exe training_code/src/train_jepa_intent.py \
     --data .cache/datamate_lab/jepa --base models/multilingual-e5-small --output models/intent-encoder-latest
@@ -155,3 +156,15 @@ files, data and logs, and every data file with its path in the image, size, SHA-
 and row count. `multilingual-e5-small` is a training-only base, left out of the image; its
 required files and checksums are listed. `data/SHA256SUMS` holds the checksums of the files
 in `data/`. Training logs are in `logs/`.
+
+Besides the four models' data, `data/` keeps the sources of the tables in
+`src/datamate/resources` that were learned from runs rather than from `train/` alone:
+
+- `tables/llm_first_train/`: the train llm_first run that `learn_arbiter.py --run` turns into
+  `arbiter.json` and `llm_trust.json` (rerun, it gives exactly those two files);
+- `tables/p0_confidence/`: the six P0 runs that `p0_confidence.py <runs> --threshold 0.85
+  --write` turns into `p0_confidence.json` (rerun: the same 13,541 answers, 203 wrong, same
+  weights);
+- `question_sets/`: the generated question sets those runs and the intent encoder read
+  (synth, perturbed, wild, wild_names; train and validation shops only). The `llm_chat`
+  family of wild is base-model output that a new draw would change, so it is kept as written.

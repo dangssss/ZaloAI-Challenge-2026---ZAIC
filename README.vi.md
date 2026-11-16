@@ -138,8 +138,9 @@ bất đồng còn lại. Ngoài ra thì `abstain`.
 
 ## 2. Mô hình
 
-Tổng mọi trọng số khoảng 4,17 tỉ tham số, dưới giới hạn 15 tỉ; tất cả phát hành trước ngày
-26/10/2026 với giấy phép cho phép sử dụng như vậy.
+Tổng mọi trọng số dùng khi inference: 4.239.212.288 tham số (Qwen3-4B 4.022.468.096 + ba adapter
+LoRA mỗi cái 33.030.144 + intent encoder 117.653.760), dưới giới hạn 15 tỉ; tất cả phát hành
+trước ngày 26/10/2026 với giấy phép cho phép sử dụng như vậy.
 
 | | LLM | Bộ mã hoá ý định |
 |---|---|---|
@@ -165,7 +166,7 @@ dưới đúng tên thư mục ở trên:
 
 ```bash
 hf download phDang225/ZAIC2026-DataMate-LoRA --local-dir models
-hf download Qwen/Qwen3-4B-Instruct-2507 --local-dir models/Qwen3-4B-Instruct-2507
+hf download Qwen/Qwen3-4B-Instruct-2507 --revision cdbee75f17c01a7cc42f958dc650907174af0554 --local-dir models/Qwen3-4B-Instruct-2507
 ```
 
 Bộ mã hoá ý định được huấn luyện từ `intfloat/multilingual-e5-small` trong khoảng hai phút
@@ -191,12 +192,16 @@ các shop train; hai phần còn lại chỉ dùng để đo.
 | adapter `canon` | câu train chồng 1–3 loại nhiễu → câu sạch (`canon_data.py`) | 12.685 | shop validation (`canon/test`) |
 | bộ mã hoá ý định | câu train P0 trả lời đúng, kèm các bản nhiễu (`jepa_data.py`) | 17.510 cặp, 2.297 câu gốc, 99 loại | — |
 | bảng từ | câu hỏi của shop train: từ vựng, cặp từ, cách viết có dấu, câu mẫu | — | — |
+| `p0_trust`, `llm_trust`, `arbiter` | P0 và một lần chạy llm_first trên shop train (`p0_records.py`, `learn_arbiter.py`) | 1.738 câu | — |
+| độ tin cậy P0 | sáu lần chạy P0 trên phần shop train của các bộ dưới đây (`p0_confidence.py`) | 13.541 đáp án, 203 sai | chừa từng shop |
 
-Các bộ đo dựng trên shop giữ lại, để đo những gì câu train không cho thấy (không bộ nào dùng để
-huấn luyện): các dạng câu của rulebook (`synth_questions.py`), viết lại giữ nghĩa
-(`perturb_questions.py`), nhiễu nặng (`canon/test`), nhiễu độc lập mà các adapter chưa từng
-thấy (`wild_noise.py`: gõ trượt phím, mô hình gốc viết lại kiểu nhắn tin) và lỗi gõ trong tên
-mặt hàng (`wild_names`).
+Các bộ câu sinh ra, bộ nào cũng có phần shop train và phần shop giữ lại: các dạng câu của
+rulebook (`synth_questions.py`), viết lại giữ nghĩa (`perturb_questions.py`), nhiễu nặng
+(`canon/test`), nhiễu độc lập (`wild_noise.py`: gõ trượt phím, mô hình gốc viết lại kiểu nhắn
+tin) và lỗi gõ trong tên mặt hàng (`wild_names`). Phần shop train dùng để học độ tin cậy P0 (kể
+cả câu mô hình gốc viết lại) và cho bộ mã hoá ý định (chỉ lỗi gõ phím và lỗi gõ tên, không bao
+giờ dùng câu mô hình gốc viết lại); phần shop giữ lại chỉ để đo. Tất cả được đóng gói trong `training_code/data/`
+(`training_code/README.vi.md`).
 
 ---
 

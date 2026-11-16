@@ -41,8 +41,8 @@ TRAINED = [  # folder in models/, base, kind, what it does, its data under train
     ("intent-encoder-latest", "intfloat/multilingual-e5-small", "full fine-tuning", "second reading of a P0 answer (guard/intent_view.py)",
      "intent", "intent_training.json"),
 ]
-SPLITS = {"train": "official train split (provided by the organizers)", "test": "held-out test", "validation": "validation",
-          "internal_test": "held-out test"}
+# Shop split of src/datamate/evaluation/runs.py; a folder name holding one of these says which ("traits_validation").
+SPLITS = ("internal_test", "validation", "test", "train")
 
 
 def sha256(path: Path) -> str:
@@ -70,10 +70,11 @@ def rows(path: Path) -> int | None:
 
 
 def split_of(relative: Path) -> str:
-    for part in relative.parts:
-        stem = part.split(".")[0]
-        if stem in SPLITS:
-            return stem
+    """The shop split a data file belongs to; the organizers' train/ folder is all "train"."""
+    for part in relative.parts[1:]:
+        for split in SPLITS:
+            if split in part.split(".")[0]:
+                return split
     return "train"
 
 

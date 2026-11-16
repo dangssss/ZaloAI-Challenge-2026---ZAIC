@@ -60,7 +60,7 @@ python training_code/p0_confidence.py <lần chạy> [<lần chạy> ...] --thre
 ## 2. Adapter `datamate` (câu hỏi → QuerySpec)
 
 Lấy mẫu loại bỏ trên split train: giữ spec mà mô hình gốc làm đúng; với câu làm sai, thử tối đa
-12 spec lấy mẫu và giữ một spec có đáp án đúng khi chạy (không phải 0 / có-không trúng may, không
+12 spec lấy mẫu từ mô hình gốc không adapter (temperature 0.8, top-p 0.95) và giữ một spec có đáp án đúng khi chạy (không phải 0 / có-không trúng may, không
 trái với chữ trong câu); mỗi câu thêm một câu diễn đạt lại với cùng spec. Dữ liệu cuối: 1.096
 mẫu (`data/datamate/`, tổng kết trong `data_summary.json`).
 
@@ -115,7 +115,7 @@ trong tên; bản mô hình gốc viết lại kiểu nhắn tin bị bỏ ra đ
 thực). 17.510 cặp, 2.297 câu gốc, 99 loại (`data/intent/`).
 
 ```bash
-hf download intfloat/multilingual-e5-small --local-dir models/multilingual-e5-small
+hf download intfloat/multilingual-e5-small --revision 614241f622f53c4eeff9890bdc4f31cfecc418b3 --local-dir models/multilingual-e5-small
 python training_code/data_generation/jepa_data.py --traces <trace.jsonl của P0 trên split train> [...]
 .cache/venv-train/Scripts/python.exe training_code/src/train_jepa_intent.py \
     --data .cache/datamate_lab/jepa --base models/multilingual-e5-small --output models/intent-encoder-latest
@@ -151,3 +151,14 @@ Face công bố cho revision đó), bốn mô hình đã huấn luyện kèm fil
 dữ liệu với đường dẫn trong image, kích thước, SHA-256, split và số dòng. `multilingual-e5-small`
 chỉ dùng để huấn luyện nên không nằm trong image; manifest liệt kê các file cần và checksum của
 chúng. `data/SHA256SUMS` giữ checksum của các file trong `data/`. Log huấn luyện ở `logs/`.
+
+Ngoài dữ liệu của bốn mô hình, `data/` còn giữ nguồn của các bảng trong `src/datamate/resources`
+học từ các lần chạy chứ không chỉ từ `train/`:
+
+- `tables/llm_first_train/`: lần chạy llm_first trên train mà `learn_arbiter.py --run` biến thành
+  `arbiter.json` và `llm_trust.json` (chạy lại ra đúng hai file đó);
+- `tables/p0_confidence/`: sáu lần chạy P0 mà `p0_confidence.py <các lần chạy> --threshold 0.85
+  --write` biến thành `p0_confidence.json` (chạy lại ra cùng 13.541 đáp án, 203 sai, cùng trọng số);
+- `question_sets/`: các bộ câu sinh ra mà các lần chạy đó và intent encoder đọc (synth,
+  perturbed, wild, wild_names; chỉ shop train và validation). Họ `llm_chat` của wild là đầu ra
+  của mô hình gốc, sinh lại sẽ khác, nên giữ nguyên như đã sinh.

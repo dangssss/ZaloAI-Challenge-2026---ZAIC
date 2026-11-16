@@ -338,6 +338,14 @@
     "intent": {
       "train": 17510
     },
+    "question_sets": {
+      "train": 52759,
+      "validation": 20835,
+      "internal_test": 872
+    },
+    "tables": {
+      "train": 17475
+    },
     "train": {
       "train": 6000
     }
@@ -377,8 +385,8 @@
     },
     "columns/answers.json": {
       "path": "/code/training_code/data/columns/answers.json",
-      "size_bytes": 21589,
-      "sha256": "a4c5e5666e57aabe0cb24a4ede49b17662b823ff1a3ae29a8f279aac66e21ad8",
+      "size_bytes": 22796,
+      "sha256": "510c190469aaa5a41d560b5bc41c8d7460d7ad0ec6a56f58c04324e2cada52ef",
       "group": "columns",
       "split": "train"
     },
@@ -435,6 +443,519 @@
       "sha256": "e4ed8106faedb65cb78c2081af26125f149681847aa406ee1d6644acf4b94239",
       "group": "intent",
       "split": "train"
+    },
+    "question_sets/perturbed/_split/labeled_split/internal_test_ids.json": {
+      "path": "/code/training_code/data/question_sets/perturbed/_split/labeled_split/internal_test_ids.json",
+      "size_bytes": 12716,
+      "sha256": "52c5d0ad9ea216a38834899af95adf7124753c82ab59eae7d13a22a3310f97f2",
+      "group": "question_sets",
+      "split": "internal_test"
+    },
+    "question_sets/perturbed/_split/labeled_split/manifest.json": {
+      "path": "/code/training_code/data/question_sets/perturbed/_split/labeled_split/manifest.json",
+      "size_bytes": 1654,
+      "sha256": "7d07456ce12f56e8d18c45e62229f6371a9c1dbc162a53c3781c6cba03cb7a8d",
+      "group": "question_sets",
+      "split": "train"
+    },
+    "question_sets/perturbed/_split/labeled_split/train_ids.json": {
+      "path": "/code/training_code/data/question_sets/perturbed/_split/labeled_split/train_ids.json",
+      "size_bytes": 39994,
+      "sha256": "2c20e80682a7fdcb85252f55acd675c37b205a469749a50e319c69f718641932",
+      "group": "question_sets",
+      "split": "train"
+    },
+    "question_sets/perturbed/_split/labeled_split/validation_ids.json": {
+      "path": "/code/training_code/data/question_sets/perturbed/_split/labeled_split/validation_ids.json",
+      "size_bytes": 16350,
+      "sha256": "30b2853945755c554af9f057095cd7fb2e6e800e5fad47da90d8feee4fa96449",
+      "group": "question_sets",
+      "split": "validation"
+    },
+    "question_sets/perturbed/train/answers.jsonl": {
+      "path": "/code/training_code/data/question_sets/perturbed/train/answers.jsonl",
+      "size_bytes": 774910,
+      "sha256": "69d2dedd24251b86470bf2706d540e0e87f464e073b54da857f5ede03f54e444",
+      "group": "question_sets",
+      "split": "train",
+      "rows": 8656
+    },
+    "question_sets/perturbed/train/families.jsonl": {
+      "path": "/code/training_code/data/question_sets/perturbed/train/families.jsonl",
+      "size_bytes": 465872,
+      "sha256": "e4cbde940024b5546c209f38683f8b64e01ce46992feca0e9015380620e56c37",
+      "group": "question_sets",
+      "split": "train",
+      "rows": 8656
+    },
+    "question_sets/perturbed/train/questions.jsonl": {
+      "path": "/code/training_code/data/question_sets/perturbed/train/questions.jsonl",
+      "size_bytes": 1515427,
+      "sha256": "1398f360a3c843f6e9a9500cafefafe98ba472634c7e0d9fa8f22ac9dd925e37",
+      "group": "question_sets",
+      "split": "train",
+      "rows": 8656
+    },
+    "question_sets/perturbed/train_month/answers.jsonl": {
+      "path": "/code/training_code/data/question_sets/perturbed/train_month/answers.jsonl",
+      "size_bytes": 253264,
+      "sha256": "3a029231acf1ba617f13ac8871f7a69609be4da6e9bfc2b184490ff39b21b877",
+      "group": "question_sets",
+      "split": "train",
+      "rows": 2879
+    },
+    "question_sets/perturbed/train_month/families.jsonl": {
+      "path": "/code/training_code/data/question_sets/perturbed/train_month/families.jsonl",
+      "size_bytes": 148355,
+      "sha256": "4139a711cf06f023453deb29543d5a0fcae3f91862dd51b4320b1ac0204c3d0e",
+      "group": "question_sets",
+      "split": "train",
+      "rows": 2879
+    },
+    "question_sets/perturbed/train_month/questions.jsonl": {
+      "path": "/code/training_code/data/question_sets/perturbed/train_month/questions.jsonl",
+      "size_bytes": 492213,
+      "sha256": "4399e153c7148042d2b03464b1a5b25199c5d3922f083a0bb049d5620d5c5563",
+      "group": "question_sets",
+      "split": "train",
+      "rows": 2879
+    },
+    "question_sets/perturbed/validation/answers.jsonl": {
+      "path": "/code/training_code/data/question_sets/perturbed/validation/answers.jsonl",
+      "size_bytes": 305165,
+      "sha256": "b3157e1cb5070337e7fbded048ff2dd04e9d4f75c051b15f50627005f9749541",
+      "group": "question_sets",
+      "split": "validation",
+      "rows": 3434
+    },
+    "question_sets/perturbed/validation/families.jsonl": {
+      "path": "/code/training_code/data/question_sets/perturbed/validation/families.jsonl",
+      "size_bytes": 184252,
+      "sha256": "c792568c7bde94e90bde569f337b77e14264db0f2c51e83897b981ac57dd5add",
+      "group": "question_sets",
+      "split": "validation",
+      "rows": 3434
+    },
+    "question_sets/perturbed/validation/questions.jsonl": {
+      "path": "/code/training_code/data/question_sets/perturbed/validation/questions.jsonl",
+      "size_bytes": 611925,
+      "sha256": "61000b60e7931f9a188289556fac0d9295cb3342025f96672036c0afc767adc7",
+      "group": "question_sets",
+      "split": "validation",
+      "rows": 3434
+    },
+    "question_sets/perturbed/validation_month/answers.jsonl": {
+      "path": "/code/training_code/data/question_sets/perturbed/validation_month/answers.jsonl",
+      "size_bytes": 98029,
+      "sha256": "7d1954be569a37557b0741a0388731c5a364721e44daeb4b1d033803485d62d2",
+      "group": "question_sets",
+      "split": "validation",
+      "rows": 1132
+    },
+    "question_sets/perturbed/validation_month/families.jsonl": {
+      "path": "/code/training_code/data/question_sets/perturbed/validation_month/families.jsonl",
+      "size_bytes": 57826,
+      "sha256": "b3d33c72b5c4a550d333cf0a19e708b1cea1bc4aaaa94693e47926c00bed51d9",
+      "group": "question_sets",
+      "split": "validation",
+      "rows": 1132
+    },
+    "question_sets/perturbed/validation_month/questions.jsonl": {
+      "path": "/code/training_code/data/question_sets/perturbed/validation_month/questions.jsonl",
+      "size_bytes": 195764,
+      "sha256": "709169e4c14cc90a75aa76c9bfbd6ca3da4cd5085c05717365bdd8770b50fdcd",
+      "group": "question_sets",
+      "split": "validation",
+      "rows": 1132
+    },
+    "question_sets/synth/internal_test/answers.jsonl": {
+      "path": "/code/training_code/data/question_sets/synth/internal_test/answers.jsonl",
+      "size_bytes": 18473,
+      "sha256": "0c5bceb839892ee73e2da537e9325280cedc3392b198cd625a1fc8c72b374248",
+      "group": "question_sets",
+      "split": "internal_test",
+      "rows": 218
+    },
+    "question_sets/synth/internal_test/families.jsonl": {
+      "path": "/code/training_code/data/question_sets/synth/internal_test/families.jsonl",
+      "size_bytes": 13976,
+      "sha256": "71644b9516c3c376bc2351aa5b226ab1697683688fa80428b7284ac59d8f1980",
+      "group": "question_sets",
+      "split": "internal_test",
+      "rows": 218
+    },
+    "question_sets/synth/internal_test/p0_records.jsonl": {
+      "path": "/code/training_code/data/question_sets/synth/internal_test/p0_records.jsonl",
+      "size_bytes": 117046,
+      "sha256": "ace3a83f147ae337fcc77e829a310b3bc6ee881d903c8ca55ff3b9ad3cc4d0f0",
+      "group": "question_sets",
+      "split": "internal_test",
+      "rows": 218
+    },
+    "question_sets/synth/internal_test/questions.jsonl": {
+      "path": "/code/training_code/data/question_sets/synth/internal_test/questions.jsonl",
+      "size_bytes": 38171,
+      "sha256": "56edd9700304f1940030941287a08ec5887023cbf658a6c4ba692694c36a4087",
+      "group": "question_sets",
+      "split": "internal_test",
+      "rows": 218
+    },
+    "question_sets/synth/train/answers.jsonl": {
+      "path": "/code/training_code/data/question_sets/synth/train/answers.jsonl",
+      "size_bytes": 57649,
+      "sha256": "84c001b1dad5e8865aa5a1ac27cfa2e43aab2801fbdce9f5db81b29c858c91ef",
+      "group": "question_sets",
+      "split": "train",
+      "rows": 682
+    },
+    "question_sets/synth/train/families.jsonl": {
+      "path": "/code/training_code/data/question_sets/synth/train/families.jsonl",
+      "size_bytes": 43752,
+      "sha256": "0b12a29bd3b382977de431cab72d6268cca016ccddb6b29cd3fd817ad9aa5f30",
+      "group": "question_sets",
+      "split": "train",
+      "rows": 682
+    },
+    "question_sets/synth/train/p0_records.jsonl": {
+      "path": "/code/training_code/data/question_sets/synth/train/p0_records.jsonl",
+      "size_bytes": 367295,
+      "sha256": "f7b616281bc0cadd5e5a9352b56d7fa12ae7155e05d38d39c41aa407a9eecaf9",
+      "group": "question_sets",
+      "split": "train",
+      "rows": 682
+    },
+    "question_sets/synth/train/questions.jsonl": {
+      "path": "/code/training_code/data/question_sets/synth/train/questions.jsonl",
+      "size_bytes": 118732,
+      "sha256": "1f78ae008d594fc81a203d51917f017fae4103d9cbfd27d7ed3777bf18d9546d",
+      "group": "question_sets",
+      "split": "train",
+      "rows": 682
+    },
+    "question_sets/synth/traits_validation/answers.jsonl": {
+      "path": "/code/training_code/data/question_sets/synth/traits_validation/answers.jsonl",
+      "size_bytes": 3960,
+      "sha256": "ed2e39bb4c988d7c5fd107bb19f8b7a6cab249da6cd8347179a846e62be7299e",
+      "group": "question_sets",
+      "split": "validation",
+      "rows": 60
+    },
+    "question_sets/synth/traits_validation/questions.jsonl": {
+      "path": "/code/training_code/data/question_sets/synth/traits_validation/questions.jsonl",
+      "size_bytes": 8655,
+      "sha256": "c22b38dcf6e871f8b9c336aa2843dd752c587376c63cc215cc741098387e77ee",
+      "group": "question_sets",
+      "split": "validation",
+      "rows": 60
+    },
+    "question_sets/synth/validation/answers.jsonl": {
+      "path": "/code/training_code/data/question_sets/synth/validation/answers.jsonl",
+      "size_bytes": 20749,
+      "sha256": "ff43bece769eb38a1aa6420edb018973af204d3b03637b75cae2beb6395ea95f",
+      "group": "question_sets",
+      "split": "validation",
+      "rows": 234
+    },
+    "question_sets/synth/validation/families.jsonl": {
+      "path": "/code/training_code/data/question_sets/synth/validation/families.jsonl",
+      "size_bytes": 15012,
+      "sha256": "8d3da71a0e55e75b6131646510c6cb4ace3efc92f5b8e381c91a59eaaae6ae3e",
+      "group": "question_sets",
+      "split": "validation",
+      "rows": 234
+    },
+    "question_sets/synth/validation/p0_records.jsonl": {
+      "path": "/code/training_code/data/question_sets/synth/validation/p0_records.jsonl",
+      "size_bytes": 126779,
+      "sha256": "e0cfb9a048957b9ec3c124808a47ef2707eaa3e135c43afa153620b0434dec6c",
+      "group": "question_sets",
+      "split": "validation",
+      "rows": 234
+    },
+    "question_sets/synth/validation/questions.jsonl": {
+      "path": "/code/training_code/data/question_sets/synth/validation/questions.jsonl",
+      "size_bytes": 40335,
+      "sha256": "a5441ced1f33d597b7cd77437ffc864bcb5789f789370e32dc20ec35fb025ae2",
+      "group": "question_sets",
+      "split": "validation",
+      "rows": 234
+    },
+    "question_sets/wild/_split/labeled_split/internal_test_ids.json": {
+      "path": "/code/training_code/data/question_sets/wild/_split/labeled_split/internal_test_ids.json",
+      "size_bytes": 12716,
+      "sha256": "52c5d0ad9ea216a38834899af95adf7124753c82ab59eae7d13a22a3310f97f2",
+      "group": "question_sets",
+      "split": "internal_test"
+    },
+    "question_sets/wild/_split/labeled_split/manifest.json": {
+      "path": "/code/training_code/data/question_sets/wild/_split/labeled_split/manifest.json",
+      "size_bytes": 1654,
+      "sha256": "7d07456ce12f56e8d18c45e62229f6371a9c1dbc162a53c3781c6cba03cb7a8d",
+      "group": "question_sets",
+      "split": "train"
+    },
+    "question_sets/wild/_split/labeled_split/train_ids.json": {
+      "path": "/code/training_code/data/question_sets/wild/_split/labeled_split/train_ids.json",
+      "size_bytes": 39994,
+      "sha256": "2c20e80682a7fdcb85252f55acd675c37b205a469749a50e319c69f718641932",
+      "group": "question_sets",
+      "split": "train"
+    },
+    "question_sets/wild/_split/labeled_split/validation_ids.json": {
+      "path": "/code/training_code/data/question_sets/wild/_split/labeled_split/validation_ids.json",
+      "size_bytes": 16350,
+      "sha256": "30b2853945755c554af9f057095cd7fb2e6e800e5fad47da90d8feee4fa96449",
+      "group": "question_sets",
+      "split": "validation"
+    },
+    "question_sets/wild/train/answers.jsonl": {
+      "path": "/code/training_code/data/question_sets/wild/train/answers.jsonl",
+      "size_bytes": 84285,
+      "sha256": "f1ce94bac19929088aa0b5289d3a03d8de3a1b906ff993db974a624434b4d37b",
+      "group": "question_sets",
+      "split": "train",
+      "rows": 924
+    },
+    "question_sets/wild/train/families.jsonl": {
+      "path": "/code/training_code/data/question_sets/wild/train/families.jsonl",
+      "size_bytes": 153179,
+      "sha256": "65c3b5940496cc91171a048a150d0a170b503ff4092ea3286b4e427f3ce603a7",
+      "group": "question_sets",
+      "split": "train",
+      "rows": 924
+    },
+    "question_sets/wild/train/questions.jsonl": {
+      "path": "/code/training_code/data/question_sets/wild/train/questions.jsonl",
+      "size_bytes": 154944,
+      "sha256": "3b117605aa666c51389df1a891dac5228bc1baa98d4d1a32efc71f8c733fd1cc",
+      "group": "question_sets",
+      "split": "train",
+      "rows": 924
+    },
+    "question_sets/wild/train_conf/answers.jsonl": {
+      "path": "/code/training_code/data/question_sets/wild/train_conf/answers.jsonl",
+      "size_bytes": 326202,
+      "sha256": "c14b9ce83ddc563d43a16d4a74971a44ae6669688cc9d6a0d31a366259235b4e",
+      "group": "question_sets",
+      "split": "train",
+      "rows": 3628
+    },
+    "question_sets/wild/train_conf/families.jsonl": {
+      "path": "/code/training_code/data/question_sets/wild/train_conf/families.jsonl",
+      "size_bytes": 609814,
+      "sha256": "537c652dfc0cdc8c0a99492c85af0fd4ac38b0a8cc1973f60edc84db9b6771b6",
+      "group": "question_sets",
+      "split": "train",
+      "rows": 3628
+    },
+    "question_sets/wild/train_conf/questions.jsonl": {
+      "path": "/code/training_code/data/question_sets/wild/train_conf/questions.jsonl",
+      "size_bytes": 621040,
+      "sha256": "c9bc5daccd6e5a1256ab4c6886b46a98e34a823b93f318d1e601ae2f551eda3d",
+      "group": "question_sets",
+      "split": "train",
+      "rows": 3628
+    },
+    "question_sets/wild/train_keys/answers.jsonl": {
+      "path": "/code/training_code/data/question_sets/wild/train_keys/answers.jsonl",
+      "size_bytes": 42531,
+      "sha256": "3ac4f26d49b44f4737fcd01d25056c0901413529fe1ea5a89efcc28ae5fc0bc5",
+      "group": "question_sets",
+      "split": "train",
+      "rows": 481
+    },
+    "question_sets/wild/train_keys/families.jsonl": {
+      "path": "/code/training_code/data/question_sets/wild/train_keys/families.jsonl",
+      "size_bytes": 83643,
+      "sha256": "e807093de061a31db5aea6b7b9fa6c6232fb1d5818a2e2ed4f768cc269634ff9",
+      "group": "question_sets",
+      "split": "train",
+      "rows": 481
+    },
+    "question_sets/wild/train_keys/questions.jsonl": {
+      "path": "/code/training_code/data/question_sets/wild/train_keys/questions.jsonl",
+      "size_bytes": 81754,
+      "sha256": "387ad04f04b1c47a4788dc634351251a6f57a21a51c593ef9f3643cba3ce62db",
+      "group": "question_sets",
+      "split": "train",
+      "rows": 481
+    },
+    "question_sets/wild/validation/answers.jsonl": {
+      "path": "/code/training_code/data/question_sets/wild/validation/answers.jsonl",
+      "size_bytes": 158686,
+      "sha256": "933768a11e59c0b5ae9519165934582b0c36fbe688ebf9bf7a7c2671da563aa0",
+      "group": "question_sets",
+      "split": "validation",
+      "rows": 1738
+    },
+    "question_sets/wild/validation/families.jsonl": {
+      "path": "/code/training_code/data/question_sets/wild/validation/families.jsonl",
+      "size_bytes": 296569,
+      "sha256": "3dfd099ebf4a62486fc144eb35d3ca1a720902cc8e10df1c712319971e990d97",
+      "group": "question_sets",
+      "split": "validation",
+      "rows": 1738
+    },
+    "question_sets/wild/validation/questions.jsonl": {
+      "path": "/code/training_code/data/question_sets/wild/validation/questions.jsonl",
+      "size_bytes": 300602,
+      "sha256": "bd3fcb18e71a30e591d98dfacf2b38e20f9f12707cbacb5db9ea620112ac18bc",
+      "group": "question_sets",
+      "split": "validation",
+      "rows": 1738
+    },
+    "question_sets/wild_names/train/answers.jsonl": {
+      "path": "/code/training_code/data/question_sets/wild_names/train/answers.jsonl",
+      "size_bytes": 9883,
+      "sha256": "c52c3ec62ff0a4ce081dca0791d3c78d1de992c4c656284cf637f86f65d27470",
+      "group": "question_sets",
+      "split": "train",
+      "rows": 109
+    },
+    "question_sets/wild_names/train/families.jsonl": {
+      "path": "/code/training_code/data/question_sets/wild_names/train/families.jsonl",
+      "size_bytes": 19093,
+      "sha256": "c89a15f37402a7d490f4d764b414c7fafd0c1e482e641d32525a1fa7ba1d4750",
+      "group": "question_sets",
+      "split": "train",
+      "rows": 109
+    },
+    "question_sets/wild_names/train/questions.jsonl": {
+      "path": "/code/training_code/data/question_sets/wild_names/train/questions.jsonl",
+      "size_bytes": 20785,
+      "sha256": "c5aacd888a875ebf9cb5af8405ef8415c795b6bdaaa199c6d6781bc823b1e934",
+      "group": "question_sets",
+      "split": "train",
+      "rows": 109
+    },
+    "question_sets/wild_names/validation/answers.jsonl": {
+      "path": "/code/training_code/data/question_sets/wild_names/validation/answers.jsonl",
+      "size_bytes": 24678,
+      "sha256": "0191a0d183a8771ddc0b1e810de26a817ac328cbdba1dcb20aa97ce9ad373d73",
+      "group": "question_sets",
+      "split": "validation",
+      "rows": 289
+    },
+    "question_sets/wild_names/validation/families.jsonl": {
+      "path": "/code/training_code/data/question_sets/wild_names/validation/families.jsonl",
+      "size_bytes": 51422,
+      "sha256": "35ce068873f8240a92f7fc128400c4ae1c5c698c5ca16d9443b3da926cfb0228",
+      "group": "question_sets",
+      "split": "validation",
+      "rows": 289
+    },
+    "question_sets/wild_names/validation/questions.jsonl": {
+      "path": "/code/training_code/data/question_sets/wild_names/validation/questions.jsonl",
+      "size_bytes": 56042,
+      "sha256": "ee5554b512bac612ec81a2c58ab75434543057f5795a2a01bdd75ded8d7fe6d9",
+      "group": "question_sets",
+      "split": "validation",
+      "rows": 289
+    },
+    "tables/llm_first_train/report.json": {
+      "path": "/code/training_code/data/tables/llm_first_train/report.json",
+      "size_bytes": 3001,
+      "sha256": "d6afa65ffc7db42954da0464898e1eb64bf7069a4e37b34fa998019c011b84ce",
+      "group": "tables",
+      "split": "train"
+    },
+    "tables/llm_first_train/trace.jsonl": {
+      "path": "/code/training_code/data/tables/llm_first_train/trace.jsonl",
+      "size_bytes": 2215830,
+      "sha256": "5a200e8e11daca692a6ef48eedd6d063a531189173f0140e469147b5e8640163",
+      "group": "tables",
+      "split": "train",
+      "rows": 1738
+    },
+    "tables/p0_confidence/pipeline-synth-train-p0_only-20261115T151302Z/report.json": {
+      "path": "/code/training_code/data/tables/p0_confidence/pipeline-synth-train-p0_only-20261115T151302Z/report.json",
+      "size_bytes": 2031,
+      "sha256": "11e47425adca1a15b09df3f66ec6ef8aae3b681574df9c95c9d77bf360b1e0d5",
+      "group": "tables",
+      "split": "train"
+    },
+    "tables/p0_confidence/pipeline-synth-train-p0_only-20261115T151302Z/trace.jsonl": {
+      "path": "/code/training_code/data/tables/p0_confidence/pipeline-synth-train-p0_only-20261115T151302Z/trace.jsonl",
+      "size_bytes": 3984800,
+      "sha256": "63f8bec0d32d29390a34abaf9221a429ea4bc02f01ad4fabdffdcd9ef965fe70",
+      "group": "tables",
+      "split": "train",
+      "rows": 3628
+    },
+    "tables/p0_confidence/pipeline-synth-train-p0_only-20261115T155153Z/report.json": {
+      "path": "/code/training_code/data/tables/p0_confidence/pipeline-synth-train-p0_only-20261115T155153Z/report.json",
+      "size_bytes": 1884,
+      "sha256": "ce2fd83d2e5864df8638432971893ab143d3a65a10e5f1422b24ca2517b732f8",
+      "group": "tables",
+      "split": "train"
+    },
+    "tables/p0_confidence/pipeline-synth-train-p0_only-20261115T155153Z/trace.jsonl": {
+      "path": "/code/training_code/data/tables/p0_confidence/pipeline-synth-train-p0_only-20261115T155153Z/trace.jsonl",
+      "size_bytes": 1009955,
+      "sha256": "1966c660c9378d81409a9be647ca871b2723fc0b5a130178fbea299582ea53ed",
+      "group": "tables",
+      "split": "train",
+      "rows": 924
+    },
+    "tables/p0_confidence/pipeline-synth-train-p0_only-20261115T160611Z/report.json": {
+      "path": "/code/training_code/data/tables/p0_confidence/pipeline-synth-train-p0_only-20261115T160611Z/report.json",
+      "size_bytes": 1450,
+      "sha256": "2c2131402a388025a80306685e31a2965ac9cfcec1231bba34e4f4b51b0e12e6",
+      "group": "tables",
+      "split": "train"
+    },
+    "tables/p0_confidence/pipeline-synth-train-p0_only-20261115T160611Z/trace.jsonl": {
+      "path": "/code/training_code/data/tables/p0_confidence/pipeline-synth-train-p0_only-20261115T160611Z/trace.jsonl",
+      "size_bytes": 124454,
+      "sha256": "5fdcc05e6f0584bf788d19401949d2fc90a9d8ad1276a4ef560697ee785dd221",
+      "group": "tables",
+      "split": "train",
+      "rows": 109
+    },
+    "tables/p0_confidence/pipeline-synth-train-p0_only-20261115T162944Z/report.json": {
+      "path": "/code/training_code/data/tables/p0_confidence/pipeline-synth-train-p0_only-20261115T162944Z/report.json",
+      "size_bytes": 2501,
+      "sha256": "00c09357304299c21d05275ef2fe280aa341fdedb6b295faa35a9b9d46b3fc5c",
+      "group": "tables",
+      "split": "train"
+    },
+    "tables/p0_confidence/pipeline-synth-train-p0_only-20261115T162944Z/trace.jsonl": {
+      "path": "/code/training_code/data/tables/p0_confidence/pipeline-synth-train-p0_only-20261115T162944Z/trace.jsonl",
+      "size_bytes": 751922,
+      "sha256": "6a3888f97c8816c7c12ddb5ce7c5264a4073a72ed569b5a16c48d127ebd41da4",
+      "group": "tables",
+      "split": "train",
+      "rows": 682
+    },
+    "tables/p0_confidence/pipeline-synth-train-p0_only-20261115T163901Z/report.json": {
+      "path": "/code/training_code/data/tables/p0_confidence/pipeline-synth-train-p0_only-20261115T163901Z/report.json",
+      "size_bytes": 2213,
+      "sha256": "9deffc4049a1626ee0726bd14cb773eaef5d576606adeb235b57801b26610270",
+      "group": "tables",
+      "split": "train"
+    },
+    "tables/p0_confidence/pipeline-synth-train-p0_only-20261115T163901Z/trace.jsonl": {
+      "path": "/code/training_code/data/tables/p0_confidence/pipeline-synth-train-p0_only-20261115T163901Z/trace.jsonl",
+      "size_bytes": 9560576,
+      "sha256": "77123b3be318f7e4fc6490508db00905b5cccd9d3ec6565eb524ce113fdc16e6",
+      "group": "tables",
+      "split": "train",
+      "rows": 8656
+    },
+    "tables/p0_confidence/pipeline-train-p0_only-20261115T161345Z/report.json": {
+      "path": "/code/training_code/data/tables/p0_confidence/pipeline-train-p0_only-20261115T161345Z/report.json",
+      "size_bytes": 1604,
+      "sha256": "b71009c127fb70a4ba1a578d11ae2cc90cb72768c7c4d598ec8ae693b8a32a89",
+      "group": "tables",
+      "split": "train"
+    },
+    "tables/p0_confidence/pipeline-train-p0_only-20261115T161345Z/trace.jsonl": {
+      "path": "/code/training_code/data/tables/p0_confidence/pipeline-train-p0_only-20261115T161345Z/trace.jsonl",
+      "size_bytes": 1857645,
+      "sha256": "d1e4c7f6de9bdc931e0ec6c9939e989d2272630e7d7d996abebf3855e7f53ac0",
+      "group": "tables",
+      "split": "train",
+      "rows": 1738
     },
     "train/answers.jsonl": {
       "path": "/code/training_code/data/train/answers.jsonl",

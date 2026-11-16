@@ -26,6 +26,10 @@ backups/
 scratch/
 .cache/
 
+# Local agent notes and the git-ignored knowledge library: not part of the solution
+AGENTS.md
+knowledge_lib/
+
 # Local run logs and test outputs (Section 9: exclude build caches & local runs)
 logs/*
 !logs/.gitkeep
