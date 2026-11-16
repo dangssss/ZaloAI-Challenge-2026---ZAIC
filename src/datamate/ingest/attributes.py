@@ -41,7 +41,7 @@ from typing import Any, Optional
 import pandas as pd
 
 from datamate.engine_core.ingestion import strip_accents
-from datamate.ingest.column_model import TARGETS as MODEL_TARGETS, model_columns
+from datamate.ingest.column_model import TARGETS as MODEL_TARGETS, enabled as column_model_enabled, model_columns
 from datamate.question.normalizer import fold
 
 # What a README description says a column holds (organiser vocabulary).
@@ -101,9 +101,12 @@ def fill(sales: pd.DataFrame, tables: dict[str, pd.DataFrame], readme: Any = Non
     empty = [t for t in ("_channel", "_payment_method", "_customer_group", "_seller", "_category") if _empty(sales, t)]
     if empty:
         wanted = {role: target for role, target in MODEL_TARGETS.items() if target in empty}
-        for target, column in model_columns(sales, wanted, "sales", _labels,
-                                            descriptions=readme_descriptions(readme)).items():
+        descriptions = readme_descriptions(readme)
+        for target, column in model_columns(sales, wanted, "sales", _labels, descriptions=descriptions).items():
             sales[target] = _spread(sales, column)
+        empty = [t for t in empty if _empty(sales, t)]
+        for target, values in _model_from_orders(sales, others, empty, descriptions).items():
+            sales[target] = values
     if _empty(sales, "_unit"):
         # each line's own unit (not spread over the order): base quantities convert from it
         for column in _candidates(sales, "_unit", meanings):
@@ -352,23 +355,67 @@ def _staff_names(sales: pd.DataFrame, tables: dict[str, pd.DataFrame]) -> Option
     return None
 
 
+def _order_ids(sales: pd.DataFrame) -> Optional[pd.Series]:
+    if "_order_id" not in sales:
+        return None
+    return sales["_order_id"].map(lambda v: str(v).strip().upper())
+
+
+def _join_key(table: pd.DataFrame, ids: pd.Series) -> Optional[str]:
+    """The column of `table` holding the sales lines' order ids once each: `table` is an order list."""
+    wanted = set(ids) - {"", "NAN"}
+    if not wanted:
+        return None
+    for column in table.columns:
+        keys = table[column].map(lambda v: str(v).strip().upper())
+        # Subtotal rows may repeat a label; the order ids themselves must be unique.
+        if len(wanted & set(keys)) < MIN_MATCH_SHARE * len(wanted) or keys[keys.isin(wanted)].duplicated().any():
+            continue
+        return column
+    return None
+
+
+def _joined(ids: pd.Series, table: pd.DataFrame, key: str, source: str) -> pd.Series:
+    keys = table[key].map(lambda v: str(v).strip().upper())
+    return ids.map(dict(zip(keys, table[source]))).fillna("").astype(str).str.strip()
+
+
 def _from_orders(sales: pd.DataFrame, tables: dict[str, pd.DataFrame], target: str,
                  meanings: dict[str, set[str]]) -> Optional[pd.Series]:
     """The attribute from an order list joined on the order id."""
-    if "_order_id" not in sales:
-        return None
-    ids = sales["_order_id"].map(lambda v: str(v).strip().upper())
-    wanted = set(ids) - {"", "NAN"}
-    if not wanted:
+    ids = _order_ids(sales)
+    if ids is None:
         return None
     for table in tables.values():
         sources = [c for c in _candidates(table, target, meanings) if _labels(table[c])]
         if not sources:
             continue
-        for column in table.columns:
-            keys = table[column].map(lambda v: str(v).strip().upper())
-            # Subtotal rows may repeat a label; the order ids themselves must be unique.
-            if len(wanted & set(keys)) < MIN_MATCH_SHARE * len(wanted) or keys[keys.isin(wanted)].duplicated().any():
-                continue
-            return ids.map(dict(zip(keys, table[sources[0]]))).fillna("").astype(str).str.strip()
+        key = _join_key(table, ids)
+        if key is not None:
+            return _joined(ids, table, key, sources[0])
     return None
+
+
+def _model_from_orders(sales: pd.DataFrame, tables: dict[str, pd.DataFrame], empty: list[str],
+                       descriptions: dict[str, str]) -> dict[str, pd.Series]:
+    """target -> labels the column-role model names in an order list joined on the order id.
+
+    The staff, channel or payment column of a shop that writes them once per order lives in
+    the order list, not on the sales lines, so the model's last resort looks there too.
+    """
+    ids = _order_ids(sales)
+    targets = [t for t in empty if t != "_category"]  # a product's group is no order field
+    if ids is None or not targets or not column_model_enabled():
+        return {}
+    found: dict[str, pd.Series] = {}
+    for name, table in tables.items():
+        wanted = {role: target for role, target in MODEL_TARGETS.items() if target in targets and target not in found}
+        if not wanted:
+            break
+        key = _join_key(table, ids)
+        if key is None:
+            continue
+        columns = [c for c in table.columns if c != key and not str(c).startswith("_")]
+        for target, column in model_columns(table, wanted, name, _labels, columns, descriptions).items():
+            found[target] = _joined(ids, table, key, column)
+    return found

@@ -150,7 +150,8 @@ All weights together: about 4.17 B parameters, under the 15 B limit; all release
 |---|---|---|
 | Name | `Qwen/Qwen3-4B-Instruct-2507` | `intfloat/multilingual-e5-small` |
 | Source | https://huggingface.co/Qwen/Qwen3-4B-Instruct-2507 | https://huggingface.co/intfloat/multilingual-e5-small |
-| Released | 25 July 2026 | 30 June 2023 |
+| Revision | `cdbee75f17c01a7cc42f958dc650907174af0554` | `614241f622f53c4eeff9890bdc4f31cfecc418b3` |
+| Released | 5 August 2025 | 30 June 2023 |
 | Licence | Apache-2.0 | MIT |
 | Parameters | 4.02 B, bf16 | 118 M, on the CPU |
 | Fine-tuning | three LoRA adapters, r = 16, α = 32, all linear projections | full fine-tuning |

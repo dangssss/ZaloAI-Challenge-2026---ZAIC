@@ -63,6 +63,24 @@ class ColumnModelTests(unittest.TestCase):
         self.assertEqual(seen[0]["description"], "Khách biết tới quán qua đâu")
         self.assertEqual(out["_channel"].iloc[2], "Gọi đặt")
 
+    def test_staff_codes_in_an_order_list_are_joined_on_the_order_id(self):
+        sales = _sales()
+        orders = pd.DataFrame({"ma_don": ["O1", "O2", "O3"], "khach": ["Lan", "Hùng", "Mai"],
+                               "nguoi_phu_trach": ["nv001", "nv002", "nv001"]})
+        answers = {"nguoi phu trach": "staff"}
+        with mock.patch.dict(os.environ, {"DATAMATE_COLUMN_LLM_URL": "http://test"}), \
+                mock.patch.object(column_model, "_role", side_effect=lambda c: answers.get(c["header"])):
+            out = fill(sales, {"sales": sales, "DanhSachHoaDon": orders})
+        self.assertEqual(out["_seller"].tolist(), ["nv001", "nv001", "nv002", "nv001"])
+
+    def test_an_order_list_column_the_model_does_not_name_stays_unused(self):
+        sales = _sales()
+        orders = pd.DataFrame({"ma_don": ["O1", "O2", "O3"], "cot_2": ["nv001", "nv002", "nv001"]})
+        with mock.patch.dict(os.environ, {"DATAMATE_COLUMN_LLM_URL": "http://test"}), \
+                mock.patch.object(column_model, "_role", return_value=None):
+            out = fill(sales, {"sales": sales, "DanhSachHoaDon": orders})
+        self.assertTrue((out["_seller"] == "").all())
+
     def test_off_without_a_server(self):
         sales = _sales(cot_9=["Khách tới", "Khách tới", "Gọi đặt", "Khách tới"])
         with mock.patch.dict(os.environ, {"DATAMATE_COLUMN_LLM_URL": ""}), \

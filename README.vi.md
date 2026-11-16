@@ -145,7 +145,8 @@ Tổng mọi trọng số khoảng 4,17 tỉ tham số, dưới giới hạn 15 
 |---|---|---|
 | Tên | `Qwen/Qwen3-4B-Instruct-2507` | `intfloat/multilingual-e5-small` |
 | Nguồn | https://huggingface.co/Qwen/Qwen3-4B-Instruct-2507 | https://huggingface.co/intfloat/multilingual-e5-small |
-| Phát hành | 25/07/2026 | 30/06/2023 |
+| Revision | `cdbee75f17c01a7cc42f958dc650907174af0554` | `614241f622f53c4eeff9890bdc4f31cfecc418b3` |
+| Phát hành | 05/08/2025 | 30/06/2023 |
 | Giấy phép | Apache-2.0 | MIT |
 | Số tham số | 4,02 tỉ, bf16 | 118 triệu, chạy trên CPU |
 | Fine-tune | ba adapter LoRA, r = 16, α = 32, mọi phép chiếu tuyến tính | fine-tune toàn bộ |

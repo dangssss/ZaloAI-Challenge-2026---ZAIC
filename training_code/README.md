@@ -143,6 +143,15 @@ Generated test sets (held-out shops; never trained on): `synth_questions.py`,
 
 ## Manifest
 
-`data_manifest.json` lists every dataset with its local path, source, size, SHA-256 and
-counts; `data/SHA256SUMS` holds the checksums of the files in `data/`. Training logs are in
-`logs/`.
+```bash
+bash training_code/collect_artifacts.sh       # training data and logs of every served model -> data/, logs/
+python training_code/make_manifest.py         # data_manifest.json
+```
+
+`data_manifest.json` lists the two base models (public URL, fixed revision, release date,
+licence, parameter count, and every file with size and SHA-256; the weights match the
+checksums Hugging Face publishes for that revision), the four trained models with their
+files, data and logs, and every data file with its path in the image, size, SHA-256, split
+and row count. `multilingual-e5-small` is a training-only base, left out of the image; its
+required files and checksums are listed. `data/SHA256SUMS` holds the checksums of the files
+in `data/`. Training logs are in `logs/`.

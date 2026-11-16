@@ -1,7 +1,8 @@
 """The column-role model as the last resort of ingestion, behind a data check.
 
 When the rules leave an attribute empty (the sales table's channel, payment method,
-customer group, staff, product group in ingest/attributes.py; a product list's group in
+customer group, staff, product group in ingest/attributes.py, from the sales lines or an
+order list joined on the order id; a product list's group in
 ingest/canonical_views.py) although the table has columns of a few text labels the README
 does not describe, each such column is shown to the column-role model
 (llm/column_roles.py). A column the model names for an empty attribute is used only if its

@@ -140,5 +140,14 @@ Các bộ đo sinh ra (shop giữ lại; không bao giờ dùng để huấn luy
 
 ## Manifest
 
-`data_manifest.json` liệt kê mọi bộ dữ liệu với đường dẫn, nguồn, kích thước, SHA-256 và số
-mẫu; `data/SHA256SUMS` giữ checksum của các file trong `data/`. Log huấn luyện ở `logs/`.
+```bash
+bash training_code/collect_artifacts.sh       # dữ liệu và log huấn luyện của mọi mô hình đang dùng -> data/, logs/
+python training_code/make_manifest.py         # data_manifest.json
+```
+
+`data_manifest.json` liệt kê hai mô hình nền (link công khai, revision cố định, ngày phát hành,
+giấy phép, số tham số, và từng file kèm kích thước và SHA-256; weights khớp checksum Hugging
+Face công bố cho revision đó), bốn mô hình đã huấn luyện kèm file, dữ liệu và log, và mọi file
+dữ liệu với đường dẫn trong image, kích thước, SHA-256, split và số dòng. `multilingual-e5-small`
+chỉ dùng để huấn luyện nên không nằm trong image; manifest liệt kê các file cần và checksum của
+chúng. `data/SHA256SUMS` giữ checksum của các file trong `data/`. Log huấn luyện ở `logs/`.

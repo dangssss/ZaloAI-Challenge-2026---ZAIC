@@ -1,64 +1,1576 @@
 {
-  "version": "1.0.0",
+  "version": "2.0.0",
   "contest": "Zalo AI Challenge 2026 - DataMate Track",
+  "note": "Never trained on public or private test data (Rule 6). Paths are inside the image unless in_image is false.",
   "base_models": [
     {
       "name": "Qwen/Qwen3-4B-Instruct-2507",
       "public_url": "https://huggingface.co/Qwen/Qwen3-4B-Instruct-2507",
+      "revision": "cdbee75f17c01a7cc42f958dc650907174af0554",
+      "released": "2025-08-05",
       "license": "Apache-2.0",
-      "release_date": "2026-07-25",
-      "parameter_count": "4.0B",
-      "eligible": true,
-      "notes": "Original weights predate 26 October 2026 cutoff; permissible open-source license."
-    }
-  ],
-  "adapters": [
-    {
-      "name": "datamate (finetune-20261106T062901Z)",
-      "base_model": "Qwen/Qwen3-4B-Instruct-2507",
-      "type": "LoRA (r=16, alpha=32)",
-      "target": "QuerySpec generation from business questions",
-      "trained_with": "TRL / Unsloth on train split RFT data"
+      "parameters": 4022468096,
+      "in_image": true,
+      "use": "LLM for the three LoRA adapters and the criterion judge",
+      "local_path": "/code/models/Qwen3-4B-Instruct-2507",
+      "files": [
+        {
+          "path": "/code/models/Qwen3-4B-Instruct-2507/.gitattributes",
+          "size_bytes": 1570,
+          "sha256": "34448b82c17d60fec9b65b1f093c115ddbaadc04beb1b0140b6bfed2e012a930"
+        },
+        {
+          "path": "/code/models/Qwen3-4B-Instruct-2507/config.json",
+          "size_bytes": 727,
+          "sha256": "5beea1a4a34c62782bfb2f911c606741a3bab8f92d80a118fa053c28af12e8ba"
+        },
+        {
+          "path": "/code/models/Qwen3-4B-Instruct-2507/generation_config.json",
+          "size_bytes": 238,
+          "sha256": "835fffe355c9438e7a25be099b3fccaa98350b83451f9fd2d99512e74f1ade48"
+        },
+        {
+          "path": "/code/models/Qwen3-4B-Instruct-2507/LICENSE",
+          "size_bytes": 11343,
+          "sha256": "832dd9e00a68dd83b3c3fb9f5588dad7dcf337a0db50f7d9483f310cd292e92e"
+        },
+        {
+          "path": "/code/models/Qwen3-4B-Instruct-2507/merges.txt",
+          "size_bytes": 1671839,
+          "sha256": "599bab54075088774b1733fde865d5bd747cbcc7a547c5bc12610e874e26f5e3"
+        },
+        {
+          "path": "/code/models/Qwen3-4B-Instruct-2507/model-00001-of-00003.safetensors",
+          "size_bytes": 3957900840,
+          "sha256": "75311d91bb08cf0b882913da464a1e722a31fb44db35208663487efb7a3d8ed6"
+        },
+        {
+          "path": "/code/models/Qwen3-4B-Instruct-2507/model-00002-of-00003.safetensors",
+          "size_bytes": 3987450520,
+          "sha256": "0b48adbb1f60e901153d91907ba11ce63bd4b8b584482e730f48808d055dfba1"
+        },
+        {
+          "path": "/code/models/Qwen3-4B-Instruct-2507/model-00003-of-00003.safetensors",
+          "size_bytes": 99630640,
+          "sha256": "7dd39ccca5e4de123c74c14af44c9bf2eb75df33b4614382af0134528e060d5d"
+        },
+        {
+          "path": "/code/models/Qwen3-4B-Instruct-2507/model.safetensors.index.json",
+          "size_bytes": 32819,
+          "sha256": "d6c42883a895dfef5b0080ed2116a1bcd764f558406b98923d675978a1abf29c"
+        },
+        {
+          "path": "/code/models/Qwen3-4B-Instruct-2507/README.md",
+          "size_bytes": 8168,
+          "sha256": "8e3dd0c3b5b11897cc71092ccfe517bb7a9783479baa3665aad73c8d1a2041cd"
+        },
+        {
+          "path": "/code/models/Qwen3-4B-Instruct-2507/tokenizer.json",
+          "size_bytes": 11422654,
+          "sha256": "aeb13307a71acd8fe81861d94ad54ab689df773318809eed3cbe794b4492dae4"
+        },
+        {
+          "path": "/code/models/Qwen3-4B-Instruct-2507/tokenizer_config.json",
+          "size_bytes": 9377,
+          "sha256": "a62ff0a2472a0fa1b8eaabcb57c59b58afa42a22831dc141400b6e0cf2b65ce3"
+        },
+        {
+          "path": "/code/models/Qwen3-4B-Instruct-2507/vocab.json",
+          "size_bytes": 2776833,
+          "sha256": "ca10d7e9fb3ed18575dd1e277a2579c16d108e32f27439684afa0e10b1440910"
+        }
+      ]
     },
     {
-      "name": "columns (columns-latest)",
-      "base_model": "Qwen/Qwen3-4B-Instruct-2507",
-      "type": "LoRA (r=16, alpha=32)",
-      "target": "Schema column role assignment for unseen shop files"
-    },
-    {
-      "name": "canon (canon-latest)",
-      "base_model": "Qwen/Qwen3-4B-Instruct-2507",
-      "type": "LoRA (r=16, alpha=32)",
-      "target": "Query canonicalization for noisy/teencode questions"
+      "name": "intfloat/multilingual-e5-small",
+      "public_url": "https://huggingface.co/intfloat/multilingual-e5-small",
+      "revision": "614241f622f53c4eeff9890bdc4f31cfecc418b3",
+      "released": "2023-06-30",
+      "license": "MIT",
+      "parameters": 117654272,
+      "in_image": false,
+      "use": "training-only base of the intent encoder (fully fine-tuned into models/intent-encoder-latest)",
+      "local_path": null,
+      "files": [
+        {
+          "path": "models/multilingual-e5-small/config.json",
+          "size_bytes": 655,
+          "sha256": "69137736cab8b8903a07fe8afaafdda25aac55415a12a55d1bffa9f581abf959"
+        },
+        {
+          "path": "models/multilingual-e5-small/model.safetensors",
+          "size_bytes": 470641600,
+          "sha256": "1a55775f53449dac10a2bcbc312469fac40b96d53198c407081a831f81c98477"
+        },
+        {
+          "path": "models/multilingual-e5-small/modules.json",
+          "size_bytes": 387,
+          "sha256": "c6e29747481e8b5dd2b58401966aeac910de39092f90cda9a704b1545f902b04"
+        },
+        {
+          "path": "models/multilingual-e5-small/1_Pooling/config.json",
+          "size_bytes": 200,
+          "sha256": "987f7a67a38fa564c849bb5d277c52ab9088a84368fc0be31a354125aebb12a0"
+        },
+        {
+          "path": "models/multilingual-e5-small/sentence_bert_config.json",
+          "size_bytes": 57,
+          "sha256": "948201d8329907aae938fa62f9ceeed53f5694dacc2b87b9f3b78b37ee986529"
+        },
+        {
+          "path": "models/multilingual-e5-small/sentencepiece.bpe.model",
+          "size_bytes": 5069051,
+          "sha256": "cfc8146abe2a0488e9e2a0c56de7952f7c11ab059eca145a0a727afce0db2865"
+        },
+        {
+          "path": "models/multilingual-e5-small/special_tokens_map.json",
+          "size_bytes": 167,
+          "sha256": "d05497f1da52c5e09554c0cd874037a083e1dc1b9cfd48034d1c717f1afc07a7"
+        },
+        {
+          "path": "models/multilingual-e5-small/tokenizer.json",
+          "size_bytes": 17082730,
+          "sha256": "0b44a9d7b51c3c62626640cda0e2c2f70fdacdc25bbbd68038369d14ebdf4c39"
+        },
+        {
+          "path": "models/multilingual-e5-small/tokenizer_config.json",
+          "size_bytes": 443,
+          "sha256": "a1d6bc8734a6f635dc158508bef000f8e2e5a759c7d92f984b2c86e5ff53425b"
+        }
+      ]
     }
   ],
+  "trained_models": [
+    {
+      "name": "finetune-20261106T062901Z",
+      "base_model": "Qwen/Qwen3-4B-Instruct-2507",
+      "type": "LoRA r=16 alpha=32",
+      "use": "question -> QuerySpec (served as 'datamate')",
+      "training_data": "/code/training_code/data/datamate",
+      "training_log": "/code/training_code/logs/datamate_training.json",
+      "files": [
+        {
+          "path": "/code/models/finetune-20261106T062901Z/adapter_config.json",
+          "size_bytes": 1371,
+          "sha256": "e0b1c23eab161e24bcd3c7f37aef1fb8002321ba6c207818b77270f6bf419e7e"
+        },
+        {
+          "path": "/code/models/finetune-20261106T062901Z/adapter_model.safetensors",
+          "size_bytes": 132187888,
+          "sha256": "faa5182a021cc9e6fed8506f59d24ac330eb61c2224f6bba23a9ed304946cb51"
+        },
+        {
+          "path": "/code/models/finetune-20261106T062901Z/chat_template.jinja",
+          "size_bytes": 2690,
+          "sha256": "0ab115e84509e86db2bb05a63edf63778ae7fe624972cdfa982b1e59053d6710"
+        },
+        {
+          "path": "/code/models/finetune-20261106T062901Z/README.md",
+          "size_bytes": 5230,
+          "sha256": "b28aa74e2a6b7c0fd54e9fc437f88df763f8dc7f6bbf9d23ff12bf09c44ee37d"
+        },
+        {
+          "path": "/code/models/finetune-20261106T062901Z/tokenizer.json",
+          "size_bytes": 11422924,
+          "sha256": "476870a1f2fb6f6a2759a6ede2383bf9d5d738f17844563b65c91965b722ae09"
+        },
+        {
+          "path": "/code/models/finetune-20261106T062901Z/tokenizer_config.json",
+          "size_bytes": 5686,
+          "sha256": "14d91e62e8808337996391dea50e41622fdbeb7c37609a83c8d9ecc84f1cc80e"
+        },
+        {
+          "path": "/code/models/finetune-20261106T062901Z/training.json",
+          "size_bytes": 2858,
+          "sha256": "9b7862c941d4eb0c77c4c85b18579ba6305e4e46a404b79a1625b2cc2b383095"
+        }
+      ]
+    },
+    {
+      "name": "columns-latest",
+      "base_model": "Qwen/Qwen3-4B-Instruct-2507",
+      "type": "LoRA r=16 alpha=32",
+      "use": "role of a shop column (served as 'columns')",
+      "training_data": "/code/training_code/data/columns",
+      "training_log": "/code/training_code/logs/columns_training.json",
+      "files": [
+        {
+          "path": "/code/models/columns-latest/adapter_config.json",
+          "size_bytes": 1371,
+          "sha256": "c566228077f92b6ecac8a8abfbf32f5096023c262f2c2a5bb15bf5daf56ec90c"
+        },
+        {
+          "path": "/code/models/columns-latest/adapter_model.safetensors",
+          "size_bytes": 132187888,
+          "sha256": "fb6d18d47369a6eeb2acfae8f3e395e1229bd3fb81379e28db4ce8437e919854"
+        },
+        {
+          "path": "/code/models/columns-latest/chat_template.jinja",
+          "size_bytes": 2690,
+          "sha256": "0ab115e84509e86db2bb05a63edf63778ae7fe624972cdfa982b1e59053d6710"
+        },
+        {
+          "path": "/code/models/columns-latest/README.md",
+          "size_bytes": 5230,
+          "sha256": "b28aa74e2a6b7c0fd54e9fc437f88df763f8dc7f6bbf9d23ff12bf09c44ee37d"
+        },
+        {
+          "path": "/code/models/columns-latest/tokenizer.json",
+          "size_bytes": 11422924,
+          "sha256": "476870a1f2fb6f6a2759a6ede2383bf9d5d738f17844563b65c91965b722ae09"
+        },
+        {
+          "path": "/code/models/columns-latest/tokenizer_config.json",
+          "size_bytes": 5687,
+          "sha256": "b85f597c68f0f8ea2a062142b7cd667f332b154746cb8bbba9442dbc61246dcf"
+        },
+        {
+          "path": "/code/models/columns-latest/training.json",
+          "size_bytes": 3418,
+          "sha256": "1e079704ca1b4123a3dad7eeb76d6df699f51784caa9e872e41e9f36ca8df532"
+        }
+      ]
+    },
+    {
+      "name": "canon-latest",
+      "base_model": "Qwen/Qwen3-4B-Instruct-2507",
+      "type": "LoRA r=16 alpha=32",
+      "use": "rewrite of a noisy question (served as 'canon')",
+      "training_data": "/code/training_code/data/canon",
+      "training_log": "/code/training_code/logs/canon_training.json",
+      "files": [
+        {
+          "path": "/code/models/canon-latest/adapter_config.json",
+          "size_bytes": 1371,
+          "sha256": "25447903ff47c98957824506e30d2138fe1ff5b37b80b30d3a6ce5beb13c497b"
+        },
+        {
+          "path": "/code/models/canon-latest/adapter_model.safetensors",
+          "size_bytes": 132187888,
+          "sha256": "3009e9be273b91271fa619fa05274804843e9fb1335229d54ad734ee0e9293c8"
+        },
+        {
+          "path": "/code/models/canon-latest/chat_template.jinja",
+          "size_bytes": 2690,
+          "sha256": "0ab115e84509e86db2bb05a63edf63778ae7fe624972cdfa982b1e59053d6710"
+        },
+        {
+          "path": "/code/models/canon-latest/README.md",
+          "size_bytes": 5230,
+          "sha256": "b28aa74e2a6b7c0fd54e9fc437f88df763f8dc7f6bbf9d23ff12bf09c44ee37d"
+        },
+        {
+          "path": "/code/models/canon-latest/tokenizer.json",
+          "size_bytes": 11422924,
+          "sha256": "476870a1f2fb6f6a2759a6ede2383bf9d5d738f17844563b65c91965b722ae09"
+        },
+        {
+          "path": "/code/models/canon-latest/tokenizer_config.json",
+          "size_bytes": 5686,
+          "sha256": "14d91e62e8808337996391dea50e41622fdbeb7c37609a83c8d9ecc84f1cc80e"
+        },
+        {
+          "path": "/code/models/canon-latest/training.json",
+          "size_bytes": 14246,
+          "sha256": "50fbe995837829abce1b2ff73afacb574fa48d4009b2bb5bc1d5e24975f35da9"
+        }
+      ]
+    },
+    {
+      "name": "intent-encoder-latest",
+      "base_model": "intfloat/multilingual-e5-small",
+      "type": "full fine-tuning",
+      "use": "second reading of a P0 answer (guard/intent_view.py)",
+      "training_data": "/code/training_code/data/intent",
+      "training_log": "/code/training_code/logs/intent_training.json",
+      "files": [
+        {
+          "path": "/code/models/intent-encoder-latest/bank.json",
+          "size_bytes": 276654,
+          "sha256": "a45feb7145ef4a99378a24192d31b1daa2122ecfe173fe4a263e9266901ddab0"
+        },
+        {
+          "path": "/code/models/intent-encoder-latest/bank.pt",
+          "size_bytes": 3529684,
+          "sha256": "55fb4d239a0e5f97b80369387f81e1f5d60b3f9fed73704f8c70f7db4dea7f0c"
+        },
+        {
+          "path": "/code/models/intent-encoder-latest/config.json",
+          "size_bytes": 786,
+          "sha256": "8b32ac02e212f749fcbcb35f3e681dd046cc0875de087a349af107969547c9b7"
+        },
+        {
+          "path": "/code/models/intent-encoder-latest/model.safetensors",
+          "size_bytes": 470637416,
+          "sha256": "a6db113ae6bf40e31646b9b158ec87e9f995ce6e296743843676cfd7e7ce7069"
+        },
+        {
+          "path": "/code/models/intent-encoder-latest/tokenizer.json",
+          "size_bytes": 17082987,
+          "sha256": "f0ce1e901d4fad64a397355e6887839a3a617f2da68f49c393dd6a7388c1f7db"
+        },
+        {
+          "path": "/code/models/intent-encoder-latest/tokenizer_config.json",
+          "size_bytes": 423,
+          "sha256": "7f8e591fccaa155b910473a53702be26990095e8904323a4241f7750ecc0273e"
+        },
+        {
+          "path": "/code/models/intent-encoder-latest/training.json",
+          "size_bytes": 4261,
+          "sha256": "05bfdf759f4c399a9da749ff24f2074cea834c045192cb100602ef23f3510818"
+        }
+      ]
+    }
+  ],
+  "jsonl_rows_by_split": {
+    "canon": {
+      "train": 12685,
+      "test": 8496
+    },
+    "columns": {
+      "internal_test": 360,
+      "train": 919,
+      "validation": 505
+    },
+    "datamate": {
+      "train": 1096
+    },
+    "intent": {
+      "train": 17510
+    },
+    "train": {
+      "train": 6000
+    }
+  },
   "datasets": {
-    "train_questions": {
-      "path": "train/questions.jsonl",
-      "source": "Zalo AI Challenge 2026 official training split",
-      "size_bytes": 504081,
-      "sha256": "b258ebd978a6d51b3b0b431b26926f958e56522beeb7da2984fea8333e21cec1",
-      "sample_count": 3000
+    "canon/data.jsonl": {
+      "path": "/code/training_code/data/canon/data.jsonl",
+      "size_bytes": 8296894,
+      "sha256": "849062ea45118d2a98ccd1ce4ef41911aa440986b4144f3e031f6185859e6cca",
+      "group": "canon",
+      "split": "train",
+      "rows": 12685
     },
-    "train_answers": {
-      "path": "train/answers.jsonl",
-      "source": "Zalo AI Challenge 2026 official training split answers",
+    "canon/test/answers.jsonl": {
+      "path": "/code/training_code/data/canon/test/answers.jsonl",
+      "size_bytes": 262402,
+      "sha256": "88a2456e7a1a0ab6f03462f8bf503a96f2336bab13745d740c20998ec584ed38",
+      "group": "canon",
+      "split": "test",
+      "rows": 2832
+    },
+    "canon/test/families.jsonl": {
+      "path": "/code/training_code/data/canon/test/families.jsonl",
+      "size_bytes": 512186,
+      "sha256": "7bab8574273901140807ed120233be02e0ed5541390b0d5aa244e7c4aa9e15ef",
+      "group": "canon",
+      "split": "test",
+      "rows": 2832
+    },
+    "canon/test/questions.jsonl": {
+      "path": "/code/training_code/data/canon/test/questions.jsonl",
+      "size_bytes": 506522,
+      "sha256": "f9d4dc2ab2ac4b6c78c5fd626b956d5ad8a189960a8ed06bcf13a493ab143b27",
+      "group": "canon",
+      "split": "test",
+      "rows": 2832
+    },
+    "columns/answers.json": {
+      "path": "/code/training_code/data/columns/answers.json",
+      "size_bytes": 21589,
+      "sha256": "a4c5e5666e57aabe0cb24a4ede49b17662b823ff1a3ae29a8f279aac66e21ad8",
+      "group": "columns",
+      "split": "train"
+    },
+    "columns/internal_test.jsonl": {
+      "path": "/code/training_code/data/columns/internal_test.jsonl",
+      "size_bytes": 759206,
+      "sha256": "61cd10e4de7193f93353cd79a58533cef4c1140b824343377a129de601d8fdb7",
+      "group": "columns",
+      "split": "internal_test",
+      "rows": 360
+    },
+    "columns/train.jsonl": {
+      "path": "/code/training_code/data/columns/train.jsonl",
+      "size_bytes": 1948815,
+      "sha256": "cd75588b6eba7ef58c45f920b94298ddc7ec8ef2ad31f5342923a4e6ae6dbc93",
+      "group": "columns",
+      "split": "train",
+      "rows": 919
+    },
+    "columns/validation.jsonl": {
+      "path": "/code/training_code/data/columns/validation.jsonl",
+      "size_bytes": 1049270,
+      "sha256": "4a0b9265f26283dd8c49fb409ac918aa3e6944df2eef7f5aee4cefd9ef485163",
+      "group": "columns",
+      "split": "validation",
+      "rows": 505
+    },
+    "datamate/data.jsonl": {
+      "path": "/code/training_code/data/datamate/data.jsonl",
+      "size_bytes": 22085452,
+      "sha256": "2e32b1a1682d49c36e409f295a4bd55f6ec97a0e28ea252fe81a9ee874869118",
+      "group": "datamate",
+      "split": "train",
+      "rows": 1096
+    },
+    "datamate/data_summary.json": {
+      "path": "/code/training_code/data/datamate/data_summary.json",
+      "size_bytes": 241,
+      "sha256": "8fc1f90ea1b8ae9dc7502f2fcdb23086f085776863c6934da8daa4330d8a358b",
+      "group": "datamate",
+      "split": "train"
+    },
+    "intent/data.jsonl": {
+      "path": "/code/training_code/data/intent/data.jsonl",
+      "size_bytes": 4957980,
+      "sha256": "4fa623e77218be3bbddcec5a585e52b5d3738742f862aae9ec7dc06a8059cd61",
+      "group": "intent",
+      "split": "train",
+      "rows": 17510
+    },
+    "intent/labels.json": {
+      "path": "/code/training_code/data/intent/labels.json",
+      "size_bytes": 580835,
+      "sha256": "e4ed8106faedb65cb78c2081af26125f149681847aa406ee1d6644acf4b94239",
+      "group": "intent",
+      "split": "train"
+    },
+    "train/answers.jsonl": {
+      "path": "/code/training_code/data/train/answers.jsonl",
       "size_bytes": 244269,
       "sha256": "0b5fe9d13edf5fae306bda9cafaf699c06b639846c8e1d9e41c39a86d1160b3d",
-      "sample_count": 3000
+      "group": "train",
+      "split": "train",
+      "rows": 3000
     },
-    "shared_calendar": {
-      "path": "train/calendar.csv",
-      "source": "Official solar-lunar calendar mapping",
+    "train/calendar.csv": {
+      "path": "/code/training_code/data/train/calendar.csv",
       "size_bytes": 44048,
-      "sha256": "c2579905e8b4eb152a4833b05f1f72de3e3d2c517b5d610d7664aeeb2d6a75b3"
+      "sha256": "c2579905e8b4eb152a4833b05f1f72de3e3d2c517b5d610d7664aeeb2d6a75b3",
+      "group": "train",
+      "split": "train"
     },
-    "shared_rulebook": {
-      "path": "train/rulebook.md",
-      "source": "Official SME business accounting rulebook §1-§9",
-      "size_bytes": 18515,
-      "sha256": "740267bccba29df70f745bc39968bbec5b3e62dada2c858c45314f3ec723d113"
+    "train/data/biz_101/ban_hang.csv": {
+      "path": "/code/training_code/data/train/data/biz_101/ban_hang.csv",
+      "size_bytes": 5356971,
+      "sha256": "0c52e0f7becc6b4e928793f564b8d61809cd1f8cc03e40683c84e8ec12bc8e5f",
+      "group": "train",
+      "split": "train"
+    },
+    "train/data/biz_101/README.md": {
+      "path": "/code/training_code/data/train/data/biz_101/README.md",
+      "size_bytes": 4262,
+      "sha256": "c71cf95a70eb10d08546bbf7755d55509d6410e009119579c4528720dadb125a",
+      "group": "train",
+      "split": "train"
+    },
+    "train/data/biz_102/DanhSachQuyDoi.xlsx": {
+      "path": "/code/training_code/data/train/data/biz_102/DanhSachQuyDoi.xlsx",
+      "size_bytes": 7331,
+      "sha256": "9446644c5e207599c027e7714a06e118307568bb5d06a2f66246f6d500a6b22e",
+      "group": "train",
+      "split": "train"
+    },
+    "train/data/biz_102/DonHang_ChiTiet.xlsx": {
+      "path": "/code/training_code/data/train/data/biz_102/DonHang_ChiTiet.xlsx",
+      "size_bytes": 4164123,
+      "sha256": "81040a59e3cd95f9f1d02c942d7a636be4f476676e5917c15ff8529ee4bbd1f7",
+      "group": "train",
+      "split": "train"
+    },
+    "train/data/biz_102/README.md": {
+      "path": "/code/training_code/data/train/data/biz_102/README.md",
+      "size_bytes": 1562,
+      "sha256": "6d857ce98b60e60a31147247c7339a5d9ac935987da3042faa14fb4022e04551",
+      "group": "train",
+      "split": "train"
+    },
+    "train/data/biz_103/DanhSachQuyDoi.xlsx": {
+      "path": "/code/training_code/data/train/data/biz_103/DanhSachQuyDoi.xlsx",
+      "size_bytes": 7331,
+      "sha256": "9446644c5e207599c027e7714a06e118307568bb5d06a2f66246f6d500a6b22e",
+      "group": "train",
+      "split": "train"
+    },
+    "train/data/biz_103/DonHang_ChiTiet.xlsx": {
+      "path": "/code/training_code/data/train/data/biz_103/DonHang_ChiTiet.xlsx",
+      "size_bytes": 1732323,
+      "sha256": "eba63ea1f9a684e0064a18d1728d2848761db398520464177daf5fe4c11aa7e1",
+      "group": "train",
+      "split": "train"
+    },
+    "train/data/biz_103/README.md": {
+      "path": "/code/training_code/data/train/data/biz_103/README.md",
+      "size_bytes": 1239,
+      "sha256": "2dcc4d7968fd2d7b74bf4ee2aae5f2bfca9dbdac69346148325e2ae8d82b3622",
+      "group": "train",
+      "split": "train"
+    },
+    "train/data/biz_104/DanhSachQuyDoi.xlsx": {
+      "path": "/code/training_code/data/train/data/biz_104/DanhSachQuyDoi.xlsx",
+      "size_bytes": 4974,
+      "sha256": "5078c10892c20f1e34c750e42aa66ef5f3d159eb0d22c37f84a727e98cb6852a",
+      "group": "train",
+      "split": "train"
+    },
+    "train/data/biz_104/DonHang_ChiTiet.xlsx": {
+      "path": "/code/training_code/data/train/data/biz_104/DonHang_ChiTiet.xlsx",
+      "size_bytes": 2712353,
+      "sha256": "0f233d852b41e2e19cb4e3df3c7926bbcf123d75ca723763411ce84bafebf386",
+      "group": "train",
+      "split": "train"
+    },
+    "train/data/biz_104/README.md": {
+      "path": "/code/training_code/data/train/data/biz_104/README.md",
+      "size_bytes": 1470,
+      "sha256": "70955b88b93c4d4d4b5de1806ed212a9599b9cf9fb959afdc3a042c301af3ab2",
+      "group": "train",
+      "split": "train"
+    },
+    "train/data/biz_105/BangGia.xlsx": {
+      "path": "/code/training_code/data/train/data/biz_105/BangGia.xlsx",
+      "size_bytes": 6795,
+      "sha256": "24c3658d579cc0c5046b8e04e10c32266316a7ddce40b72a665a30d8ebe8eae7",
+      "group": "train",
+      "split": "train"
+    },
+    "train/data/biz_105/DanhMuc.xlsx": {
+      "path": "/code/training_code/data/train/data/biz_105/DanhMuc.xlsx",
+      "size_bytes": 4958,
+      "sha256": "3cc9a8e184706fe4af564600aa7c5695d90e7a2b0185d7adf1446867eb5f8586",
+      "group": "train",
+      "split": "train"
+    },
+    "train/data/biz_105/README.md": {
+      "path": "/code/training_code/data/train/data/biz_105/README.md",
+      "size_bytes": 3083,
+      "sha256": "a73db6b16c8768c2fca49d10e6e8dcb6cc1054881c63c8afcbef487ae025a326",
+      "group": "train",
+      "split": "train"
+    },
+    "train/data/biz_105/SoBanHang_1.xlsx": {
+      "path": "/code/training_code/data/train/data/biz_105/SoBanHang_1.xlsx",
+      "size_bytes": 5250351,
+      "sha256": "387e4151cd4dfc3dad8c7fb2c3cba91dba9403ea9c1bb15ee70e4605ecc8d335",
+      "group": "train",
+      "split": "train"
+    },
+    "train/data/biz_105/SoBanHang_2026.xlsx": {
+      "path": "/code/training_code/data/train/data/biz_105/SoBanHang_2026.xlsx",
+      "size_bytes": 2198939,
+      "sha256": "fb1fd5da18bd4128429a6f8c8c07de13ada8f75cb79b795344daf72e86f08273",
+      "group": "train",
+      "split": "train"
+    },
+    "train/data/biz_105/SoNhapHang.xlsx": {
+      "path": "/code/training_code/data/train/data/biz_105/SoNhapHang.xlsx",
+      "size_bytes": 60958,
+      "sha256": "f462d1bb26ef9c33b647c8b2382670dd11265bc96270baf5b75907a5959680b6",
+      "group": "train",
+      "split": "train"
+    },
+    "train/data/biz_105/TonKho.xlsx": {
+      "path": "/code/training_code/data/train/data/biz_105/TonKho.xlsx",
+      "size_bytes": 6067,
+      "sha256": "093fa583177476dccf4cc23ff1376cc3aa493fd365049632e2b5404269055ef9",
+      "group": "train",
+      "split": "train"
+    },
+    "train/data/biz_106/BaoCaoTonKho.xlsx": {
+      "path": "/code/training_code/data/train/data/biz_106/BaoCaoTonKho.xlsx",
+      "size_bytes": 6422,
+      "sha256": "df3bd6d0acfaab22c1a69dba3ac6643d971a06776b3ca417e4bb8f3653da967d",
+      "group": "train",
+      "split": "train"
+    },
+    "train/data/biz_106/DanhSachChiTietNhapHang.xlsx": {
+      "path": "/code/training_code/data/train/data/biz_106/DanhSachChiTietNhapHang.xlsx",
+      "size_bytes": 50490,
+      "sha256": "4bfa60cf0851d3102820f1dd0724cb7a3e89f6f25fdbbcdc8693bbb4c3509e12",
+      "group": "train",
+      "split": "train"
+    },
+    "train/data/biz_106/DanhSachDonViTinh.xlsx": {
+      "path": "/code/training_code/data/train/data/biz_106/DanhSachDonViTinh.xlsx",
+      "size_bytes": 4941,
+      "sha256": "d885d01ac84278ad12caeac6fff3a1fa68a045f1de5be84dc446371600b230ba",
+      "group": "train",
+      "split": "train"
+    },
+    "train/data/biz_106/DanhSachHoaDon.xlsx": {
+      "path": "/code/training_code/data/train/data/biz_106/DanhSachHoaDon.xlsx",
+      "size_bytes": 4490407,
+      "sha256": "bdb2cd6da60abb0355072478f29f906378fccb7e4a40bb0bb436d2a8c7644cc1",
+      "group": "train",
+      "split": "train"
+    },
+    "train/data/biz_106/DanhSachHoaDonChiTiet_1.xlsx": {
+      "path": "/code/training_code/data/train/data/biz_106/DanhSachHoaDonChiTiet_1.xlsx",
+      "size_bytes": 4855395,
+      "sha256": "89f31dd5d91536fa133008ca8e0032ce0253bb61f580bb3f98f7a1d1cd277804",
+      "group": "train",
+      "split": "train"
+    },
+    "train/data/biz_106/DanhSachHoaDonChiTiet_2.xlsx": {
+      "path": "/code/training_code/data/train/data/biz_106/DanhSachHoaDonChiTiet_2.xlsx",
+      "size_bytes": 1431527,
+      "sha256": "9737a62da1e22537927005dbd8280f1a1e9f9fd0a63cf42b4da1092fdfd6dc7d",
+      "group": "train",
+      "split": "train"
+    },
+    "train/data/biz_106/DanhSachKhachHang.xlsx": {
+      "path": "/code/training_code/data/train/data/biz_106/DanhSachKhachHang.xlsx",
+      "size_bytes": 17679,
+      "sha256": "e430bf5a46802d2167660d0b645d36a0afc2a7f45697958cdef0a1e9b738efc9",
+      "group": "train",
+      "split": "train"
+    },
+    "train/data/biz_106/DanhSachNhapHang.xlsx": {
+      "path": "/code/training_code/data/train/data/biz_106/DanhSachNhapHang.xlsx",
+      "size_bytes": 19054,
+      "sha256": "53a6371723c69eb1cf3cb24fd188e7168532a6368f97fefa490c9fcbf35ade32",
+      "group": "train",
+      "split": "train"
+    },
+    "train/data/biz_106/DanhSachSanPham.xlsx": {
+      "path": "/code/training_code/data/train/data/biz_106/DanhSachSanPham.xlsx",
+      "size_bytes": 9031,
+      "sha256": "8118bb300d091607fa1f6f4c862aa45757a00cbbf4a9a238c2a487dd844c3025",
+      "group": "train",
+      "split": "train"
+    },
+    "train/data/biz_106/README.md": {
+      "path": "/code/training_code/data/train/data/biz_106/README.md",
+      "size_bytes": 1135,
+      "sha256": "f9a2ed4a39f784cc16180f013a2f56ae44b7aab33e5fbaa4899af8c54bbb3515",
+      "group": "train",
+      "split": "train"
+    },
+    "train/data/biz_106/SoQuy.xlsx": {
+      "path": "/code/training_code/data/train/data/biz_106/SoQuy.xlsx",
+      "size_bytes": 2621767,
+      "sha256": "3b60c2a2fe0ec33ed756af91f7686cf591487be426047e0163f378a24c34a523",
+      "group": "train",
+      "split": "train"
+    },
+    "train/data/biz_107/README.md": {
+      "path": "/code/training_code/data/train/data/biz_107/README.md",
+      "size_bytes": 4259,
+      "sha256": "8f1bb9e115bffdad77e112e42642ec86ab806af7f13bcfdb24dfcfa5e8c964df",
+      "group": "train",
+      "split": "train"
+    },
+    "train/data/biz_107/SoBanHang.xlsx": {
+      "path": "/code/training_code/data/train/data/biz_107/SoBanHang.xlsx",
+      "size_bytes": 1697393,
+      "sha256": "3c3b863d1c88656ca4efe2048240c24decfa0b6ac40655f0e57df5a4f2c7f188",
+      "group": "train",
+      "split": "train"
+    },
+    "train/data/biz_108/BaoCaoTonKho.xlsx": {
+      "path": "/code/training_code/data/train/data/biz_108/BaoCaoTonKho.xlsx",
+      "size_bytes": 7156,
+      "sha256": "d409c65e108b55167bfaed3738eab9581589519c07589f68e3e5928a4e7625d9",
+      "group": "train",
+      "split": "train"
+    },
+    "train/data/biz_108/DanhSachChiTietNhapHang.xlsx": {
+      "path": "/code/training_code/data/train/data/biz_108/DanhSachChiTietNhapHang.xlsx",
+      "size_bytes": 70954,
+      "sha256": "498f816fd4f3e16716d4ee61c4d69999499031e9ac4d055b276605b353b8fbe3",
+      "group": "train",
+      "split": "train"
+    },
+    "train/data/biz_108/DanhSachHoaDon.xlsx": {
+      "path": "/code/training_code/data/train/data/biz_108/DanhSachHoaDon.xlsx",
+      "size_bytes": 2054137,
+      "sha256": "3c5b6b6b2cdbb4378654454373a800d15d5a50a1dd80063126cf894b98f9a26b",
+      "group": "train",
+      "split": "train"
+    },
+    "train/data/biz_108/DanhSachHoaDonChiTiet.xlsx": {
+      "path": "/code/training_code/data/train/data/biz_108/DanhSachHoaDonChiTiet.xlsx",
+      "size_bytes": 3945077,
+      "sha256": "33492fdea8d49a72e5da58f9f0bfa13cc2bbb352003937cf85956d094e6dd425",
+      "group": "train",
+      "split": "train"
+    },
+    "train/data/biz_108/DanhSachKhachHang.xlsx": {
+      "path": "/code/training_code/data/train/data/biz_108/DanhSachKhachHang.xlsx",
+      "size_bytes": 26957,
+      "sha256": "ee65181e469011c92e0d67d6fddff4459474be7388f7682e3a341a4f66ae4973",
+      "group": "train",
+      "split": "train"
+    },
+    "train/data/biz_108/DanhSachNhapHang.xlsx": {
+      "path": "/code/training_code/data/train/data/biz_108/DanhSachNhapHang.xlsx",
+      "size_bytes": 18728,
+      "sha256": "0082cdcd48c648f642c69e838dd6b3f91d588ef5c99fb208a697d32d45a8f591",
+      "group": "train",
+      "split": "train"
+    },
+    "train/data/biz_108/DanhSachSanPham.xlsx": {
+      "path": "/code/training_code/data/train/data/biz_108/DanhSachSanPham.xlsx",
+      "size_bytes": 8709,
+      "sha256": "41aa5f6d4cb612aca857294d4263f4bd071f80715d14134e14038fd54f6bbf21",
+      "group": "train",
+      "split": "train"
+    },
+    "train/data/biz_108/README.md": {
+      "path": "/code/training_code/data/train/data/biz_108/README.md",
+      "size_bytes": 7086,
+      "sha256": "47a853ffb79a0449190a5e331b209977a3a4b323943521c0d28037d01397e9c9",
+      "group": "train",
+      "split": "train"
+    },
+    "train/data/biz_109/DanhSachHoaDonChiTiet.xlsx": {
+      "path": "/code/training_code/data/train/data/biz_109/DanhSachHoaDonChiTiet.xlsx",
+      "size_bytes": 4680160,
+      "sha256": "5e12fc47c74736c4ffeedaebac162816686e9c190117dc1e05109b76024468b9",
+      "group": "train",
+      "split": "train"
+    },
+    "train/data/biz_109/DuLieuBanHang.xlsx": {
+      "path": "/code/training_code/data/train/data/biz_109/DuLieuBanHang.xlsx",
+      "size_bytes": 3611239,
+      "sha256": "36e462b86a18cfdd30c49dfe52367d5f49d08f92966039442d2b08f81001f600",
+      "group": "train",
+      "split": "train"
+    },
+    "train/data/biz_109/README.md": {
+      "path": "/code/training_code/data/train/data/biz_109/README.md",
+      "size_bytes": 1100,
+      "sha256": "77fad305fc6460c804107b5d928570d1c3abf4d1cd3c0e5a27a3053fb5f3c0d3",
+      "group": "train",
+      "split": "train"
+    },
+    "train/data/biz_110/danh_sach_hoa_don.csv": {
+      "path": "/code/training_code/data/train/data/biz_110/danh_sach_hoa_don.csv",
+      "size_bytes": 2263247,
+      "sha256": "5a9187792bbbd94b19b8526fd277a25f2a8e1f0b64cfe6b86e3853eeabd7494e",
+      "group": "train",
+      "split": "train"
+    },
+    "train/data/biz_110/README.md": {
+      "path": "/code/training_code/data/train/data/biz_110/README.md",
+      "size_bytes": 911,
+      "sha256": "85a5aecce97f14d3841cb259d375962131b0b04d1e6b009c343c39c3dcde265f",
+      "group": "train",
+      "split": "train"
+    },
+    "train/data/biz_111/chi_tiet_don.csv": {
+      "path": "/code/training_code/data/train/data/biz_111/chi_tiet_don.csv",
+      "size_bytes": 4262790,
+      "sha256": "977218d1b3d0b1a3eb9188d305275ab973fc4f3a9ae294e1b81c6de37d82ac1b",
+      "group": "train",
+      "split": "train"
+    },
+    "train/data/biz_111/don_hang.csv": {
+      "path": "/code/training_code/data/train/data/biz_111/don_hang.csv",
+      "size_bytes": 4148992,
+      "sha256": "18bca47e5ea21f43664ed7d69e3b6f1dc3c1e25b7b54f9052098777c22214a1e",
+      "group": "train",
+      "split": "train"
+    },
+    "train/data/biz_111/khach_hang.csv": {
+      "path": "/code/training_code/data/train/data/biz_111/khach_hang.csv",
+      "size_bytes": 23670,
+      "sha256": "d1b27ea42ee453059e9560f382bc2147b37a9146c88e864b0bc50a58c56c12d7",
+      "group": "train",
+      "split": "train"
+    },
+    "train/data/biz_111/README.md": {
+      "path": "/code/training_code/data/train/data/biz_111/README.md",
+      "size_bytes": 2033,
+      "sha256": "f8915c1d420a59ecad992ce62a0afe4ba1d017baf9ccf336d554ea5e9ce101a8",
+      "group": "train",
+      "split": "train"
+    },
+    "train/data/biz_111/san_pham.csv": {
+      "path": "/code/training_code/data/train/data/biz_111/san_pham.csv",
+      "size_bytes": 4027,
+      "sha256": "bc64ea41056fe880858a34d09a46693237428b5c19b37e04a148c79226fccea9",
+      "group": "train",
+      "split": "train"
+    },
+    "train/data/biz_111/thanh_toan.csv": {
+      "path": "/code/training_code/data/train/data/biz_111/thanh_toan.csv",
+      "size_bytes": 3519305,
+      "sha256": "5eb1967401e520dadb633af4ae82c26629d3fde54e74729a7c09bfc3c1b0af51",
+      "group": "train",
+      "split": "train"
+    },
+    "train/data/biz_112/Danh sách hàng hóa.xlsx": {
+      "path": "/code/training_code/data/train/data/biz_112/Danh sách hàng hóa.xlsx",
+      "size_bytes": 7759,
+      "sha256": "6f68e3121a8f3d8fc1de521527c9ca2f01fde91c4d6f7af8c2f0b9e0a9648de9",
+      "group": "train",
+      "split": "train"
+    },
+    "train/data/biz_112/README.md": {
+      "path": "/code/training_code/data/train/data/biz_112/README.md",
+      "size_bytes": 1726,
+      "sha256": "358a56a6030c5ec3ae1507c1f771d66d61c08c3521fcbbe32df58f343d9d5878",
+      "group": "train",
+      "split": "train"
+    },
+    "train/data/biz_112/So_chi_tiet_ban_hang_1.xlsx": {
+      "path": "/code/training_code/data/train/data/biz_112/So_chi_tiet_ban_hang_1.xlsx",
+      "size_bytes": 3723763,
+      "sha256": "0aaba15ef31bb48c48cb34280d80844819d631692c26e4e20af2430421523c06",
+      "group": "train",
+      "split": "train"
+    },
+    "train/data/biz_112/So_chi_tiet_ban_hang_2026.xlsx": {
+      "path": "/code/training_code/data/train/data/biz_112/So_chi_tiet_ban_hang_2026.xlsx",
+      "size_bytes": 567451,
+      "sha256": "547c093995c1709e72c7afbf010a817720a00b4168a4df1992f246cf6466bdd1",
+      "group": "train",
+      "split": "train"
+    },
+    "train/data/biz_113/README.md": {
+      "path": "/code/training_code/data/train/data/biz_113/README.md",
+      "size_bytes": 1330,
+      "sha256": "b4049fceb2bc428c311fceb768e68fd448739cb58136f682f591b6f7ca1e894c",
+      "group": "train",
+      "split": "train"
+    },
+    "train/data/biz_113/SoBanHang.xlsx": {
+      "path": "/code/training_code/data/train/data/biz_113/SoBanHang.xlsx",
+      "size_bytes": 1261484,
+      "sha256": "187ca4ebbe8a453b0f679303d25713d10aed087db742c271462a011a6307257d",
+      "group": "train",
+      "split": "train"
+    },
+    "train/data/biz_114/ban_hang.csv": {
+      "path": "/code/training_code/data/train/data/biz_114/ban_hang.csv",
+      "size_bytes": 2672061,
+      "sha256": "1f99dfcf691eb2ee1b250871f3a7b4fb0e0374e81b557099b338f928fff06db3",
+      "group": "train",
+      "split": "train"
+    },
+    "train/data/biz_114/README.md": {
+      "path": "/code/training_code/data/train/data/biz_114/README.md",
+      "size_bytes": 1286,
+      "sha256": "f4b00c37c2c8e21cef94b2bbe6d2dc97752c6a8035b784cf9f5b507c7d01bc03",
+      "group": "train",
+      "split": "train"
+    },
+    "train/data/biz_115/Bảng kê phiếu giao hàng.xlsx": {
+      "path": "/code/training_code/data/train/data/biz_115/Bảng kê phiếu giao hàng.xlsx",
+      "size_bytes": 955401,
+      "sha256": "64141d9a1d5f5535955fcab7be5dcc56cfcaa86c4682b046e126f8c7282b2fb3",
+      "group": "train",
+      "split": "train"
+    },
+    "train/data/biz_115/Chi tiết công nợ theo hạn.xlsx": {
+      "path": "/code/training_code/data/train/data/biz_115/Chi tiết công nợ theo hạn.xlsx",
+      "size_bytes": 41522,
+      "sha256": "814f7133ead26f2a435f0cd5ea1f1451186ac9d9d8ab90e80252dcff8dbf322f",
+      "group": "train",
+      "split": "train"
+    },
+    "train/data/biz_115/Danh sách hàng hóa.xlsx": {
+      "path": "/code/training_code/data/train/data/biz_115/Danh sách hàng hóa.xlsx",
+      "size_bytes": 8637,
+      "sha256": "2ecfe29c692c080181092c18d5d7bb6d48ff9d796229099a8e221f1c09b53581",
+      "group": "train",
+      "split": "train"
+    },
+    "train/data/biz_115/README.md": {
+      "path": "/code/training_code/data/train/data/biz_115/README.md",
+      "size_bytes": 3253,
+      "sha256": "b30a5c7e5fa7c1d95cbd228a4ee95c9109c7a2e51f98b3011e37edd57edb9bb8",
+      "group": "train",
+      "split": "train"
+    },
+    "train/data/biz_115/So_chi_tiet_ban_hang.xlsx": {
+      "path": "/code/training_code/data/train/data/biz_115/So_chi_tiet_ban_hang.xlsx",
+      "size_bytes": 1537339,
+      "sha256": "02f4854ba155fa8a26d5586db9408fa36bc0566863ce81945d521000f82f16ed",
+      "group": "train",
+      "split": "train"
+    },
+    "train/data/biz_116/Bao_cao_ban_hang.xlsx": {
+      "path": "/code/training_code/data/train/data/biz_116/Bao_cao_ban_hang.xlsx",
+      "size_bytes": 3467387,
+      "sha256": "7e9579fd32e96bc0dbd0602e1b36522d41479c31ccd10d18c709fa5d413a2227",
+      "group": "train",
+      "split": "train"
+    },
+    "train/data/biz_116/README.md": {
+      "path": "/code/training_code/data/train/data/biz_116/README.md",
+      "size_bytes": 3348,
+      "sha256": "e0faa6edace43bad6e8db0a90dfe716eb09cdd38abb89ecdce3a926850cc3f1c",
+      "group": "train",
+      "split": "train"
+    },
+    "train/data/biz_117/BangGia.xlsx": {
+      "path": "/code/training_code/data/train/data/biz_117/BangGia.xlsx",
+      "size_bytes": 7933,
+      "sha256": "b2b124b20abde7a53dabc177973958b72cd171bd1678400fcddd048c057c0fb5",
+      "group": "train",
+      "split": "train"
+    },
+    "train/data/biz_117/DanhMuc.xlsx": {
+      "path": "/code/training_code/data/train/data/biz_117/DanhMuc.xlsx",
+      "size_bytes": 5419,
+      "sha256": "83ccf3e364c3680f706c33c3d87b6fc099ff5766cb08fd2b88cc95d96a828c2d",
+      "group": "train",
+      "split": "train"
+    },
+    "train/data/biz_117/README.md": {
+      "path": "/code/training_code/data/train/data/biz_117/README.md",
+      "size_bytes": 3721,
+      "sha256": "0e237a73fe29dcd5a8e4aab110e8d9b6abf2fd5be9555e1f25a2a242ee463e26",
+      "group": "train",
+      "split": "train"
+    },
+    "train/data/biz_117/SoBanHang.xlsx": {
+      "path": "/code/training_code/data/train/data/biz_117/SoBanHang.xlsx",
+      "size_bytes": 2057708,
+      "sha256": "56212e51338d57c82dbca1685fdefc5a2cecfbdf2f3ae1750adfa7f2c2b2f2d9",
+      "group": "train",
+      "split": "train"
+    },
+    "train/data/biz_117/SoGiaoHang.xlsx": {
+      "path": "/code/training_code/data/train/data/biz_117/SoGiaoHang.xlsx",
+      "size_bytes": 1105555,
+      "sha256": "be376b68d6bc845f46cd7f9dd9740b1021f7f03ba32181127b98e783072bdddd",
+      "group": "train",
+      "split": "train"
+    },
+    "train/data/biz_117/SoHanNo.xlsx": {
+      "path": "/code/training_code/data/train/data/biz_117/SoHanNo.xlsx",
+      "size_bytes": 50319,
+      "sha256": "f6738ec0b1b3ae512a73b3e7323c9d68d7c1e4853c69d3c96c987139cb240fa5",
+      "group": "train",
+      "split": "train"
+    },
+    "train/data/biz_117/SoNhapHang.xlsx": {
+      "path": "/code/training_code/data/train/data/biz_117/SoNhapHang.xlsx",
+      "size_bytes": 62646,
+      "sha256": "3075b73996e748da0ae7f258211715c2eaa0f61e3ba6005bdcb9fa7b6691e50e",
+      "group": "train",
+      "split": "train"
+    },
+    "train/data/biz_117/TonKho.xlsx": {
+      "path": "/code/training_code/data/train/data/biz_117/TonKho.xlsx",
+      "size_bytes": 6986,
+      "sha256": "4240a49832a6ae6a53c01d03f1e667361d4f1f493f785a1500561fad707d3ada",
+      "group": "train",
+      "split": "train"
+    },
+    "train/data/biz_118/Bảng kê phiếu giao hàng.xlsx": {
+      "path": "/code/training_code/data/train/data/biz_118/Bảng kê phiếu giao hàng.xlsx",
+      "size_bytes": 1543852,
+      "sha256": "df15e7d9ff4e16c582c68042cbd177be178368e5703beaa058f9d129b3e6eeef",
+      "group": "train",
+      "split": "train"
+    },
+    "train/data/biz_118/Chi tiết công nợ theo hạn.xlsx": {
+      "path": "/code/training_code/data/train/data/biz_118/Chi tiết công nợ theo hạn.xlsx",
+      "size_bytes": 79885,
+      "sha256": "79b6b0915631bbb45dd6fd74c3687a15942b374e3c21c65bfe4f13213c320992",
+      "group": "train",
+      "split": "train"
+    },
+    "train/data/biz_118/Danh sách hàng hóa.xlsx": {
+      "path": "/code/training_code/data/train/data/biz_118/Danh sách hàng hóa.xlsx",
+      "size_bytes": 8303,
+      "sha256": "45e78e28e83974a34b2106d3a8ce986280e54ded37418fd313bce2fe75a2ae20",
+      "group": "train",
+      "split": "train"
+    },
+    "train/data/biz_118/README.md": {
+      "path": "/code/training_code/data/train/data/biz_118/README.md",
+      "size_bytes": 3065,
+      "sha256": "823953d5c57f774e437c05b2a1f9115007c82fdf5de875dcef8f44e0532de371",
+      "group": "train",
+      "split": "train"
+    },
+    "train/data/biz_118/So_chi_tiet_ban_hang.xlsx": {
+      "path": "/code/training_code/data/train/data/biz_118/So_chi_tiet_ban_hang.xlsx",
+      "size_bytes": 2405611,
+      "sha256": "4d3e8e670d1a1c2f9b1a097e9d160d0a807545d882bb441c9c45feda9158e861",
+      "group": "train",
+      "split": "train"
+    },
+    "train/data/biz_119/BaoCaoTonKho.xlsx": {
+      "path": "/code/training_code/data/train/data/biz_119/BaoCaoTonKho.xlsx",
+      "size_bytes": 7744,
+      "sha256": "7f520c4eb36ded3632f00555f3cf1389df23dd5133ca11647ac22dc2e08a2e14",
+      "group": "train",
+      "split": "train"
+    },
+    "train/data/biz_119/DanhSachChiTietNhapHang.xlsx": {
+      "path": "/code/training_code/data/train/data/biz_119/DanhSachChiTietNhapHang.xlsx",
+      "size_bytes": 135947,
+      "sha256": "d80d35cc37a61534dc7025895e274d12a2d5c36a93dea8e0155fea8ef02e82b7",
+      "group": "train",
+      "split": "train"
+    },
+    "train/data/biz_119/DanhSachHoaDon.xlsx": {
+      "path": "/code/training_code/data/train/data/biz_119/DanhSachHoaDon.xlsx",
+      "size_bytes": 2009534,
+      "sha256": "237db13e939fda4e8abedfc90cb58683c531da12efbab246f5deccb82357d1ab",
+      "group": "train",
+      "split": "train"
+    },
+    "train/data/biz_119/DanhSachHoaDonChiTiet.xlsx": {
+      "path": "/code/training_code/data/train/data/biz_119/DanhSachHoaDonChiTiet.xlsx",
+      "size_bytes": 3131071,
+      "sha256": "8ad4ccb7bbb07aa789bd68f69ec1916bcdb576d63e59f0503aa7fda0cdccd10a",
+      "group": "train",
+      "split": "train"
+    },
+    "train/data/biz_119/DanhSachHoaDonChiTietLo.xlsx": {
+      "path": "/code/training_code/data/train/data/biz_119/DanhSachHoaDonChiTietLo.xlsx",
+      "size_bytes": 1505076,
+      "sha256": "b1274a6524414f4191083947722d405200e819ac5d416671c792ebc2c5820f70",
+      "group": "train",
+      "split": "train"
+    },
+    "train/data/biz_119/DanhSachKhachHang.xlsx": {
+      "path": "/code/training_code/data/train/data/biz_119/DanhSachKhachHang.xlsx",
+      "size_bytes": 21353,
+      "sha256": "645458b98c79dca8b4d267a5c2e4513e73676d15475b284323c5452268f851e0",
+      "group": "train",
+      "split": "train"
+    },
+    "train/data/biz_119/DanhSachLoHang.xlsx": {
+      "path": "/code/training_code/data/train/data/biz_119/DanhSachLoHang.xlsx",
+      "size_bytes": 97602,
+      "sha256": "1b380811ac5fdf8504ff0d182e511f1060d75c819ae786161b5e2ad96d1e88ce",
+      "group": "train",
+      "split": "train"
+    },
+    "train/data/biz_119/DanhSachNhapHang.xlsx": {
+      "path": "/code/training_code/data/train/data/biz_119/DanhSachNhapHang.xlsx",
+      "size_bytes": 20043,
+      "sha256": "60f833a0f2b7dc46b397c1e7e098e77d23293e6e8d8fdb59452d49ccd60c110b",
+      "group": "train",
+      "split": "train"
+    },
+    "train/data/biz_119/DanhSachSanPham.xlsx": {
+      "path": "/code/training_code/data/train/data/biz_119/DanhSachSanPham.xlsx",
+      "size_bytes": 10015,
+      "sha256": "a5445594a3621adf82126affdfe9c900dd9eb7b86514c814c114ca4275e56c61",
+      "group": "train",
+      "split": "train"
+    },
+    "train/data/biz_119/DanhSachThuoc.xlsx": {
+      "path": "/code/training_code/data/train/data/biz_119/DanhSachThuoc.xlsx",
+      "size_bytes": 6602,
+      "sha256": "cf7c82fa578aba3b63106d49ec12a661a43bb1d2ce9ec102ef4d0cf79c06d18c",
+      "group": "train",
+      "split": "train"
+    },
+    "train/data/biz_119/README.md": {
+      "path": "/code/training_code/data/train/data/biz_119/README.md",
+      "size_bytes": 9605,
+      "sha256": "67ff934147166289e20602783fc5dfa2368fc4593f272d5154c20ae5a1af30f2",
+      "group": "train",
+      "split": "train"
+    },
+    "train/data/biz_120/BaoCaoTonKho.xlsx": {
+      "path": "/code/training_code/data/train/data/biz_120/BaoCaoTonKho.xlsx",
+      "size_bytes": 8250,
+      "sha256": "e5068ac3804be2482c6e73a881b1f65886a3127ed4e9854da42065e11e3e2ff5",
+      "group": "train",
+      "split": "train"
+    },
+    "train/data/biz_120/DanhSachChiTietNhapHang.xlsx": {
+      "path": "/code/training_code/data/train/data/biz_120/DanhSachChiTietNhapHang.xlsx",
+      "size_bytes": 168010,
+      "sha256": "3b6409c460c1fae8bfc4bbb4f63c1e6b38a3cbbb3de13fb1055caab96bbfef55",
+      "group": "train",
+      "split": "train"
+    },
+    "train/data/biz_120/DanhSachHoaDon.xlsx": {
+      "path": "/code/training_code/data/train/data/biz_120/DanhSachHoaDon.xlsx",
+      "size_bytes": 2795116,
+      "sha256": "55520fba7e8f292cc3ec7790f305683a36ea9900d6278545347dd9f57a312a8c",
+      "group": "train",
+      "split": "train"
+    },
+    "train/data/biz_120/DanhSachHoaDonChiTiet.xlsx": {
+      "path": "/code/training_code/data/train/data/biz_120/DanhSachHoaDonChiTiet.xlsx",
+      "size_bytes": 4117462,
+      "sha256": "3787512bbc99b778568dba82eec1b8314cdb10525ed4cbeec84a0347fbea6c7e",
+      "group": "train",
+      "split": "train"
+    },
+    "train/data/biz_120/DanhSachHoaDonChiTietLo.xlsx": {
+      "path": "/code/training_code/data/train/data/biz_120/DanhSachHoaDonChiTietLo.xlsx",
+      "size_bytes": 2137397,
+      "sha256": "c66dfa664f5dd506ec6a193fbad2057fa627d518d599e8de45eeae329c09615d",
+      "group": "train",
+      "split": "train"
+    },
+    "train/data/biz_120/DanhSachKhachHang.xlsx": {
+      "path": "/code/training_code/data/train/data/biz_120/DanhSachKhachHang.xlsx",
+      "size_bytes": 22756,
+      "sha256": "1b95d9f0f46dc7312d1a2cd5641d52f9b8547fda324509fc5f83b2ab3d7fb6a8",
+      "group": "train",
+      "split": "train"
+    },
+    "train/data/biz_120/DanhSachLoHang.xlsx": {
+      "path": "/code/training_code/data/train/data/biz_120/DanhSachLoHang.xlsx",
+      "size_bytes": 119578,
+      "sha256": "5e9fd36c331b532ae77542e9751623a952acdcdf8e29bc0c9f210c2362a1ddc1",
+      "group": "train",
+      "split": "train"
+    },
+    "train/data/biz_120/DanhSachNhapHang.xlsx": {
+      "path": "/code/training_code/data/train/data/biz_120/DanhSachNhapHang.xlsx",
+      "size_bytes": 19502,
+      "sha256": "347f3888286060305399da3364317bb9bd99430868a6fb8ed91173a0531d5fb3",
+      "group": "train",
+      "split": "train"
+    },
+    "train/data/biz_120/DanhSachSanPham.xlsx": {
+      "path": "/code/training_code/data/train/data/biz_120/DanhSachSanPham.xlsx",
+      "size_bytes": 11009,
+      "sha256": "e05c20c2282ef34e8938336045cf97e263c03a72f60426a5403a4f1962da8003",
+      "group": "train",
+      "split": "train"
+    },
+    "train/data/biz_120/DanhSachThuoc.xlsx": {
+      "path": "/code/training_code/data/train/data/biz_120/DanhSachThuoc.xlsx",
+      "size_bytes": 6755,
+      "sha256": "2296cacdc8f805c2bec3e5dd0534f47b37109bade426ba21ede5aebba5626a84",
+      "group": "train",
+      "split": "train"
+    },
+    "train/data/biz_120/README.md": {
+      "path": "/code/training_code/data/train/data/biz_120/README.md",
+      "size_bytes": 10107,
+      "sha256": "4e6629c7ebc7470383ffeccdbffb5454ff5e14759cdb887c98d5e9fa64bd6cab",
+      "group": "train",
+      "split": "train"
+    },
+    "train/data/biz_121/DonHang_ChiTiet.xlsx": {
+      "path": "/code/training_code/data/train/data/biz_121/DonHang_ChiTiet.xlsx",
+      "size_bytes": 3680417,
+      "sha256": "99c7946a44f8d6a216986865f326340a9adb778d458c6087648b3053b140dd48",
+      "group": "train",
+      "split": "train"
+    },
+    "train/data/biz_121/DuLieuXuat.xlsx": {
+      "path": "/code/training_code/data/train/data/biz_121/DuLieuXuat.xlsx",
+      "size_bytes": 1846509,
+      "sha256": "6a75d08950187c632f4a93c1a7b7ffd06bb56e164e91338631f6f06fc9aadae4",
+      "group": "train",
+      "split": "train"
+    },
+    "train/data/biz_121/README.md": {
+      "path": "/code/training_code/data/train/data/biz_121/README.md",
+      "size_bytes": 2880,
+      "sha256": "f1f925a1e0ae764824cab5aa55e1a4c91cafb65814af8e92ae7742974bf670d3",
+      "group": "train",
+      "split": "train"
+    },
+    "train/data/biz_122/DanhSachQuyDoi.xlsx": {
+      "path": "/code/training_code/data/train/data/biz_122/DanhSachQuyDoi.xlsx",
+      "size_bytes": 7415,
+      "sha256": "ac63597704ebba4d95a8dd94b6af4d4254c4e1a874a8fc40403a14056120a393",
+      "group": "train",
+      "split": "train"
+    },
+    "train/data/biz_122/DanhSachSanPham.xlsx": {
+      "path": "/code/training_code/data/train/data/biz_122/DanhSachSanPham.xlsx",
+      "size_bytes": 9409,
+      "sha256": "9a5b9a3cb59ed2ccfed349dfa989b293de38e500247e2baedb86c29b881c8681",
+      "group": "train",
+      "split": "train"
+    },
+    "train/data/biz_122/DanhSachThuoc.xlsx": {
+      "path": "/code/training_code/data/train/data/biz_122/DanhSachThuoc.xlsx",
+      "size_bytes": 6693,
+      "sha256": "23c41e1856b9b513f5b839daf9a08e8ad285368902a746be63b5ed184e587081",
+      "group": "train",
+      "split": "train"
+    },
+    "train/data/biz_122/DonHang_ChiTiet_1.xlsx": {
+      "path": "/code/training_code/data/train/data/biz_122/DonHang_ChiTiet_1.xlsx",
+      "size_bytes": 4221329,
+      "sha256": "457096ecdc360ac26a561387b304ad2c64f58925a693e5357c08f26664eac98e",
+      "group": "train",
+      "split": "train"
+    },
+    "train/data/biz_122/DonHang_ChiTiet_2026.xlsx": {
+      "path": "/code/training_code/data/train/data/biz_122/DonHang_ChiTiet_2026.xlsx",
+      "size_bytes": 415854,
+      "sha256": "cd4d1841c3c6d6ad8f442e37fa61c12c8c674d3cf689a5bfc9b90dc824fbd7e0",
+      "group": "train",
+      "split": "train"
+    },
+    "train/data/biz_122/DonHang_Lo_1.xlsx": {
+      "path": "/code/training_code/data/train/data/biz_122/DonHang_Lo_1.xlsx",
+      "size_bytes": 2020408,
+      "sha256": "03ab4756d30856932f3f01593bfe857cabd208b93fbffc7899ceb4493f39efd3",
+      "group": "train",
+      "split": "train"
+    },
+    "train/data/biz_122/DonHang_Lo_2.xlsx": {
+      "path": "/code/training_code/data/train/data/biz_122/DonHang_Lo_2.xlsx",
+      "size_bytes": 122668,
+      "sha256": "5a92c7ec03f0fd7dd01dc951c91baa014333aeab9a05c39a5bd377cfae916d60",
+      "group": "train",
+      "split": "train"
+    },
+    "train/data/biz_122/DonNhapHang.xlsx": {
+      "path": "/code/training_code/data/train/data/biz_122/DonNhapHang.xlsx",
+      "size_bytes": 14349,
+      "sha256": "c9642049218bc446f8d0483ca02864baa5ea9bdca3d0ceab9852263a5b2148a4",
+      "group": "train",
+      "split": "train"
+    },
+    "train/data/biz_122/DonNhapHang_ChiTiet.xlsx": {
+      "path": "/code/training_code/data/train/data/biz_122/DonNhapHang_ChiTiet.xlsx",
+      "size_bytes": 125026,
+      "sha256": "a7b15ef5eb79e564e17bca2c47bdef47a7a018525a68cc0774e47787c30aab3e",
+      "group": "train",
+      "split": "train"
+    },
+    "train/data/biz_122/README.md": {
+      "path": "/code/training_code/data/train/data/biz_122/README.md",
+      "size_bytes": 3669,
+      "sha256": "2ea579b13f08f31fcf21f6dca27ca35c4671bab764f4e435c593b3375e2abe51",
+      "group": "train",
+      "split": "train"
+    },
+    "train/data/biz_123/pos.sqlite": {
+      "path": "/code/training_code/data/train/data/biz_123/pos.sqlite",
+      "size_bytes": 18591744,
+      "sha256": "6d20469b9412637c3236ae0b673632aa9ef65578db558da34fc80ecc761671cc",
+      "group": "train",
+      "split": "train"
+    },
+    "train/data/biz_123/README.md": {
+      "path": "/code/training_code/data/train/data/biz_123/README.md",
+      "size_bytes": 2414,
+      "sha256": "75ca6deca11dcb39d204080a4b262cbdbfd0e229415dd1cccab9110160231240",
+      "group": "train",
+      "split": "train"
+    },
+    "train/data/biz_124/BanHang_BanTheoLo.xlsx": {
+      "path": "/code/training_code/data/train/data/biz_124/BanHang_BanTheoLo.xlsx",
+      "size_bytes": 2299706,
+      "sha256": "244e26922fe1de962365c3190a76e46c3cc5b7af237fb584322b8a6e872b8511",
+      "group": "train",
+      "split": "train"
+    },
+    "train/data/biz_124/BanHang_ChiTietHoaDon.xlsx": {
+      "path": "/code/training_code/data/train/data/biz_124/BanHang_ChiTietHoaDon.xlsx",
+      "size_bytes": 5920874,
+      "sha256": "61bb039b98af6e8f1a3074407fa8f1987d011da691894c546f17b7ddb1f935dc",
+      "group": "train",
+      "split": "train"
+    },
+    "train/data/biz_124/BanHang_DonViQuyDoi.xlsx": {
+      "path": "/code/training_code/data/train/data/biz_124/BanHang_DonViQuyDoi.xlsx",
+      "size_bytes": 6628,
+      "sha256": "bcef6132640be1182c01a718c078f852622b4878e40d48e9e5b093a7904fe2bb",
+      "group": "train",
+      "split": "train"
+    },
+    "train/data/biz_124/BanHang_HangHoa.xlsx": {
+      "path": "/code/training_code/data/train/data/biz_124/BanHang_HangHoa.xlsx",
+      "size_bytes": 10120,
+      "sha256": "9ee2ad5ecc01e71761d76a4b8fff98410ad7f53364c6098eeaadfb2346e98528",
+      "group": "train",
+      "split": "train"
+    },
+    "train/data/biz_124/BanHang_HoaDon.xlsx": {
+      "path": "/code/training_code/data/train/data/biz_124/BanHang_HoaDon.xlsx",
+      "size_bytes": 3642860,
+      "sha256": "2ddc870f7f35aa44c17cdc3002d163abd8766849e8126d500bc6cb186d901e96",
+      "group": "train",
+      "split": "train"
+    },
+    "train/data/biz_124/BanHang_KhachHang.xlsx": {
+      "path": "/code/training_code/data/train/data/biz_124/BanHang_KhachHang.xlsx",
+      "size_bytes": 25161,
+      "sha256": "39258b99627ac67ba51a25a78b7c9d276456957861ef9e21b154767ad8957ab9",
+      "group": "train",
+      "split": "train"
+    },
+    "train/data/biz_124/BanHang_LichSuGia.xlsx": {
+      "path": "/code/training_code/data/train/data/biz_124/BanHang_LichSuGia.xlsx",
+      "size_bytes": 9207,
+      "sha256": "8c29d13a6cc34818d881d2aea65aab845e13f145bb18f923796b8ca7585512bd",
+      "group": "train",
+      "split": "train"
+    },
+    "train/data/biz_124/BanHang_LoHang.xlsx": {
+      "path": "/code/training_code/data/train/data/biz_124/BanHang_LoHang.xlsx",
+      "size_bytes": 124813,
+      "sha256": "7c1605ae8819e1493416688277dd061264ad4411ac845564e7193a57913def14",
+      "group": "train",
+      "split": "train"
+    },
+    "train/data/biz_124/BanHang_PhieuThu.xlsx": {
+      "path": "/code/training_code/data/train/data/biz_124/BanHang_PhieuThu.xlsx",
+      "size_bytes": 1729121,
+      "sha256": "eb67cda450a44a6548ff4d40c4869eb05d7e9b0e3d7b16d59c2fd61080f21c15",
+      "group": "train",
+      "split": "train"
+    },
+    "train/data/biz_124/BanHang_Thuoc.xlsx": {
+      "path": "/code/training_code/data/train/data/biz_124/BanHang_Thuoc.xlsx",
+      "size_bytes": 6748,
+      "sha256": "3edb70c6febde7f22d0681210cd2be3ff30802015855b6d61e90033d13fae1bc",
+      "group": "train",
+      "split": "train"
+    },
+    "train/data/biz_124/README.md": {
+      "path": "/code/training_code/data/train/data/biz_124/README.md",
+      "size_bytes": 2429,
+      "sha256": "a84ebff9b52edcc0c5e68793e8e15cdf8852d63d6b116617b082febc4846aa54",
+      "group": "train",
+      "split": "train"
+    },
+    "train/data/biz_124/SoTay_ChiPhi.xlsx": {
+      "path": "/code/training_code/data/train/data/biz_124/SoTay_ChiPhi.xlsx",
+      "size_bytes": 6465,
+      "sha256": "dba3ac82d944cd47e8f99496b9f42b049070321cfbd398019ab94bef0f90a3e0",
+      "group": "train",
+      "split": "train"
+    },
+    "train/data/biz_124/SoTay_NhapHang.xlsx": {
+      "path": "/code/training_code/data/train/data/biz_124/SoTay_NhapHang.xlsx",
+      "size_bytes": 262334,
+      "sha256": "49a2799b5b34c14cbf542ae00dd60311d0881bc9a54e333ccbabd8d2c27567f1",
+      "group": "train",
+      "split": "train"
+    },
+    "train/data/biz_124/ton_kho.csv": {
+      "path": "/code/training_code/data/train/data/biz_124/ton_kho.csv",
+      "size_bytes": 4469,
+      "sha256": "d7c53abc1a471793dd65d33ac13bd9a7e8b8f37d41a5df6ddbf42b6eef28d357",
+      "group": "train",
+      "split": "train"
+    },
+    "train/data/biz_125/ban_hang.csv": {
+      "path": "/code/training_code/data/train/data/biz_125/ban_hang.csv",
+      "size_bytes": 8018553,
+      "sha256": "02636b47a1dbac21678808fd6d1e7f65a7a353ffef377c55655cf2539524ba19",
+      "group": "train",
+      "split": "train"
+    },
+    "train/data/biz_125/README.md": {
+      "path": "/code/training_code/data/train/data/biz_125/README.md",
+      "size_bytes": 1257,
+      "sha256": "cf97c5b9193c16d138c1ed72b1c1933503e3a1c4fd5b289260fb721af0d729ad",
+      "group": "train",
+      "split": "train"
+    },
+    "train/data/biz_126/README.md": {
+      "path": "/code/training_code/data/train/data/biz_126/README.md",
+      "size_bytes": 1249,
+      "sha256": "f4891e2a70845c86afcdb27c8f115b6f66f69b1dbd193d965778959e91a1a441",
+      "group": "train",
+      "split": "train"
+    },
+    "train/data/biz_126/SoBanHang.xlsx": {
+      "path": "/code/training_code/data/train/data/biz_126/SoBanHang.xlsx",
+      "size_bytes": 2497068,
+      "sha256": "16fb6d1b796f12a8333f73823f08fe130649e41e7567c0c048553e7c5dbf269d",
+      "group": "train",
+      "split": "train"
+    },
+    "train/data/biz_127/chi_tiet_don.csv": {
+      "path": "/code/training_code/data/train/data/biz_127/chi_tiet_don.csv",
+      "size_bytes": 5805224,
+      "sha256": "ca26b72ad489cda8abd819f6b47d639805d58133a139a8fea55d01af74e90930",
+      "group": "train",
+      "split": "train"
+    },
+    "train/data/biz_127/don_hang.csv": {
+      "path": "/code/training_code/data/train/data/biz_127/don_hang.csv",
+      "size_bytes": 2221071,
+      "sha256": "127a7df4b6a896a44c4ba363554afd096293c21651234d5de56236af332c6e85",
+      "group": "train",
+      "split": "train"
+    },
+    "train/data/biz_127/khach_hang.csv": {
+      "path": "/code/training_code/data/train/data/biz_127/khach_hang.csv",
+      "size_bytes": 17234,
+      "sha256": "1dc13d72f069d503573117a6be5ce12ed5897a3c9455d9abf3def0a929b60103",
+      "group": "train",
+      "split": "train"
+    },
+    "train/data/biz_127/README.md": {
+      "path": "/code/training_code/data/train/data/biz_127/README.md",
+      "size_bytes": 2548,
+      "sha256": "5870360d102d5a33b113a6a42432aad9ceac93d0c46834e380065bf4c091246b",
+      "group": "train",
+      "split": "train"
+    },
+    "train/data/biz_127/san_pham.csv": {
+      "path": "/code/training_code/data/train/data/biz_127/san_pham.csv",
+      "size_bytes": 5533,
+      "sha256": "2135b02feed31217230814dccfe03a5bfe1a02664e63454aa8588c255fbcce23",
+      "group": "train",
+      "split": "train"
+    },
+    "train/data/biz_127/thanh_toan.csv": {
+      "path": "/code/training_code/data/train/data/biz_127/thanh_toan.csv",
+      "size_bytes": 1804055,
+      "sha256": "9ca965687543761de7fec83c1c1758c87f8ffbae0197fd0fe02700fe68773ec6",
+      "group": "train",
+      "split": "train"
+    },
+    "train/data/biz_128/BaoCaoTonKho.xlsx": {
+      "path": "/code/training_code/data/train/data/biz_128/BaoCaoTonKho.xlsx",
+      "size_bytes": 6839,
+      "sha256": "36ea29a59aa71b117dd14b77f386edcdb10c95b05b4e70f9f6fb2d9317ea3021",
+      "group": "train",
+      "split": "train"
+    },
+    "train/data/biz_128/DanhSachChiTietNhapHang.xlsx": {
+      "path": "/code/training_code/data/train/data/biz_128/DanhSachChiTietNhapHang.xlsx",
+      "size_bytes": 48676,
+      "sha256": "66deaf39963473d40f92d756af89adfe9d33255edf1554eba404463f66fd447c",
+      "group": "train",
+      "split": "train"
+    },
+    "train/data/biz_128/DanhSachHoaDon.xlsx": {
+      "path": "/code/training_code/data/train/data/biz_128/DanhSachHoaDon.xlsx",
+      "size_bytes": 1576827,
+      "sha256": "5d103fcc80d822e4443a922b773fff41919c4cd49f7af6aa558c5c03ed90838f",
+      "group": "train",
+      "split": "train"
+    },
+    "train/data/biz_128/DanhSachHoaDonChiTiet.xlsx": {
+      "path": "/code/training_code/data/train/data/biz_128/DanhSachHoaDonChiTiet.xlsx",
+      "size_bytes": 4230261,
+      "sha256": "40be6ea2e5a8efbc8561999916e12f5d10c882c1783a8e24c00eddadc8b1a5b7",
+      "group": "train",
+      "split": "train"
+    },
+    "train/data/biz_128/DanhSachHoaDonPhongBan.xlsx": {
+      "path": "/code/training_code/data/train/data/biz_128/DanhSachHoaDonPhongBan.xlsx",
+      "size_bytes": 472422,
+      "sha256": "9d4fe223d8ef20351c3ed4f2e1e7f479bf293b2c5961eda532109408ebf496dd",
+      "group": "train",
+      "split": "train"
+    },
+    "train/data/biz_128/DanhSachKhachHang.xlsx": {
+      "path": "/code/training_code/data/train/data/biz_128/DanhSachKhachHang.xlsx",
+      "size_bytes": 16616,
+      "sha256": "219bce436771d2d029f35ff58f0d82738b63d14b2e6d972a7b6f4855715dbe83",
+      "group": "train",
+      "split": "train"
+    },
+    "train/data/biz_128/DanhSachNhapHang.xlsx": {
+      "path": "/code/training_code/data/train/data/biz_128/DanhSachNhapHang.xlsx",
+      "size_bytes": 18179,
+      "sha256": "8417752e780360338c684fc004829246bc224f7d6706c95a2ed2100ef3b4afd5",
+      "group": "train",
+      "split": "train"
+    },
+    "train/data/biz_128/DanhSachSanPham.xlsx": {
+      "path": "/code/training_code/data/train/data/biz_128/DanhSachSanPham.xlsx",
+      "size_bytes": 8698,
+      "sha256": "8e017e0c00754a72879b47b486e4a54d54bf288c08067f534e6c9b53b121831f",
+      "group": "train",
+      "split": "train"
+    },
+    "train/data/biz_128/README.md": {
+      "path": "/code/training_code/data/train/data/biz_128/README.md",
+      "size_bytes": 4445,
+      "sha256": "4a3bf5e4ad896fda5a8a3949c0ffb0cdc77c235579beb41dc4475a3372c97066",
+      "group": "train",
+      "split": "train"
+    },
+    "train/data/biz_129/chi_tiet_don.csv": {
+      "path": "/code/training_code/data/train/data/biz_129/chi_tiet_don.csv",
+      "size_bytes": 6738227,
+      "sha256": "85f9d0f8bdd902477a896c33bc1216cb018df472806fe201e044c6d4d6fb3363",
+      "group": "train",
+      "split": "train"
+    },
+    "train/data/biz_129/don_hang.csv": {
+      "path": "/code/training_code/data/train/data/biz_129/don_hang.csv",
+      "size_bytes": 2251873,
+      "sha256": "57bcc3ca7c760ef0ea5ee2df727f4d47fa9da205beb7f107635095a2a78f32a7",
+      "group": "train",
+      "split": "train"
+    },
+    "train/data/biz_129/khach_hang.csv": {
+      "path": "/code/training_code/data/train/data/biz_129/khach_hang.csv",
+      "size_bytes": 20493,
+      "sha256": "8f7b5d2c5b9723ba1791e77a42fc17e06b94e79524a83358b8635c8a62e9b8c7",
+      "group": "train",
+      "split": "train"
+    },
+    "train/data/biz_129/README.md": {
+      "path": "/code/training_code/data/train/data/biz_129/README.md",
+      "size_bytes": 2530,
+      "sha256": "7fcf56e75836f707a6041995158a4c309caa828f704cbc46c23685e873b7a348",
+      "group": "train",
+      "split": "train"
+    },
+    "train/data/biz_129/san_pham.csv": {
+      "path": "/code/training_code/data/train/data/biz_129/san_pham.csv",
+      "size_bytes": 6034,
+      "sha256": "cc362461fde64c1e69928cc38d4f8506aa0f636c3c19bb5ee020ec92da2fbd4d",
+      "group": "train",
+      "split": "train"
+    },
+    "train/data/biz_129/thanh_toan.csv": {
+      "path": "/code/training_code/data/train/data/biz_129/thanh_toan.csv",
+      "size_bytes": 2052493,
+      "sha256": "f17e228b252516fa0e3fae3e8a4ecd6838ab40321d896ee62477a14e606f2b40",
+      "group": "train",
+      "split": "train"
+    },
+    "train/data/biz_130/Danh sách hàng hóa.xlsx": {
+      "path": "/code/training_code/data/train/data/biz_130/Danh sách hàng hóa.xlsx",
+      "size_bytes": 8474,
+      "sha256": "046acbf4854ad6798e614a8273ec5fa299cfc201a04f653c95ab440c5563de19",
+      "group": "train",
+      "split": "train"
+    },
+    "train/data/biz_130/README.md": {
+      "path": "/code/training_code/data/train/data/biz_130/README.md",
+      "size_bytes": 2018,
+      "sha256": "0793980b1f0ed2d6b7810ed340071d0b511b65c63610f23d7f8c3b1d0cb7cb42",
+      "group": "train",
+      "split": "train"
+    },
+    "train/data/biz_130/So_chi_tiet_ban_hang_1.xlsx": {
+      "path": "/code/training_code/data/train/data/biz_130/So_chi_tiet_ban_hang_1.xlsx",
+      "size_bytes": 4147195,
+      "sha256": "8bbdcfb8aa0fdccf72c37e099e0e2209beb3388eeb7156d5aeff80a3e6471f51",
+      "group": "train",
+      "split": "train"
+    },
+    "train/data/biz_130/So_chi_tiet_ban_hang_2.xlsx": {
+      "path": "/code/training_code/data/train/data/biz_130/So_chi_tiet_ban_hang_2.xlsx",
+      "size_bytes": 3015637,
+      "sha256": "2d9543a29fa6f74ea73f14ee688eead68a398f12de1ae4f34ab7bdc73b16a536",
+      "group": "train",
+      "split": "train"
+    },
+    "train/questions.jsonl": {
+      "path": "/code/training_code/data/train/questions.jsonl",
+      "size_bytes": 504081,
+      "sha256": "b258ebd978a6d51b3b0b431b26926f958e56522beeb7da2984fea8333e21cec1",
+      "group": "train",
+      "split": "train",
+      "rows": 3000
+    },
+    "train/rulebook.md": {
+      "path": "/code/training_code/data/train/rulebook.md",
+      "size_bytes": 18657,
+      "sha256": "44c3b54e9cce5671ad4b84bf43f38d0fefcb18cd8fd8ca77738370bf534cde1a",
+      "group": "train",
+      "split": "train"
     }
   }
 }
