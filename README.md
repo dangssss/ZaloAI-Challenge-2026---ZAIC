@@ -74,7 +74,9 @@ size, fee lines.
 Solvers for the rulebook's question families (§1–§9): revenue, orders and cancellations,
 profit, shares and percent changes, rankings, shifts, payment methods and channels, units
 sold, unit prices, stock and stock value, lots and expiry, customer debt, prescriptions.
-Each answer carries a reason naming the branch that produced it. When no solver answers,
+Each answer carries a reason naming the branch that produced it. A customer who "mua nhiều
+nhất" with no word of money is ranked by orders; "nhiều tiền", "chi tiêu" rank by spend.
+When no solver answers,
 `router/template_router.py` finds the nearest train question with the same slots and P0
 tries its wording. `llm/canonicalizer.py` (the
 `canon` adapter) rewrites a doubtful question (a word left unread, a slip mended, marks
@@ -100,7 +102,8 @@ LLM call: the branch's precision, the normalizer's repairs and unread words, unm
 canon rewrite, and above all the words the solver never met in its right answers on two other
 train shops ("trung bình mỗi đơn" asked of a solver that sums all sales). It is learned out of
 shop on P0 answers of the train sets (`training_code/p0_confidence.py`); about 1–2% of trusted
-answers are checked. `DATAMATE_P0_CONFIDENCE=0` turns it off.
+answers are checked. `DATAMATE_P0_CONFIDENCE=0` turns it off. When the parser then gives no
+answer and the confidence is below 0.5, the P0 answer is withheld rather than sent alone.
 
 ### 7. LLM parser (`src/datamate/llm/`, `src/datamate/engine/`)
 
@@ -131,7 +134,8 @@ says which side to believe for the remaining disagreements. Anything else is `ab
 - `guard/intent_view.py`: when P0 alone answered, a sentence encoder trained to place a noisy
   question where its clean wording is (JEPA-style, see §2) finds the nearest train
   questions; if none of them asks the kind of answer P0 gave, the parser is asked, and P0's
-  answer stands only if the parser's value is the same.
+  answer stands only if the parser's value is the same. A different parser value replaces it
+  when that engine status was at least 80% precise on the train shops; otherwise withheld.
 - `one_name`: a question asking for one name gets one name; a list stays a list (§9).
 - `guard/answer_guard.py`: types and formats of §9, no empty list ever submitted.
 

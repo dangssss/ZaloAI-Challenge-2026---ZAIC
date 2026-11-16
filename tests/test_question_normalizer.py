@@ -25,6 +25,10 @@ class NormalizerTests(unittest.TestCase):
         self.assertTrue(n("T5/2025 trung bình").text.startswith("tháng 5/2025"))
         self.assertEqual(n("doanh thu T5 tuần này").text, "doanh thu T5 tuần này")  # T5 alone may be thứ Năm
 
+    def test_a_letter_dropped_from_don_hang(self):
+        self.assertIn("đơn hang", n("khach nao mua nhieu dn hang nhat").text)
+        self.assertIn("dn ", n("dn nay ban gi").text)  # "dn" alone is not "đơn"
+
     def test_teencode_and_abbreviations(self):
         result = n("tíh đến hết ngày 3/4/2026, kòn mấy khách nợ bnhiu đh z")
         self.assertEqual(result.text, "tính đến hết ngày 3/4/2026, còn mấy khách nợ bao nhiêu đơn hàng vậy")

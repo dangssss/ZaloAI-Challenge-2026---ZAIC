@@ -842,6 +842,23 @@ class CrossCheckTests(unittest.TestCase):
             self.assertEqual(branch, "p0_agreed" if doubted else "p0")
             self.assertEqual(any(m.startswith("confidence") for m in trace.extra.get("unread", [])), doubted)
 
+    def test_a_likely_wrong_p0_answer_without_a_second_voice_is_withheld(self):
+        from types import SimpleNamespace
+        import datamate.pipeline as pipeline_module
+        from datamate.guard.p0_confidence import Confidence
+        from datamate.guard.router import Route, TrustTable
+        question = "Doanh thu trung bình mỗi đơn tháng 3/2026 là bao nhiêu?"
+        p0 = {"id": "q", "type": "number", "answer": 100}
+        pipeline_module.CONFIDENCE = Confidence(["novel"], [0.0], [1.0], [-3.0], 3.0, 0.85)  # p = 0.14 here
+        pipeline = self._pipeline({"id": "q", "type": "abstain", "answer": None})
+        pipeline.trust = TrustTable({}, 0.9)
+        trace = SimpleNamespace(normalized=question, llm_status="", p0_reason="planner E5. Total Revenue", llm=None,
+                                route=Route("p0", "trusted", 0.99), time=None, extra={"unread_words": [], "read_changes": []})
+        with mock.patch.object(pipeline_module, "signature_words",
+                               lambda: {"number:planner e# total revenue": {"doanh", "thu", "thang", "la", "bao", "nhieu"}}):
+            final, branch = pipeline._trusted_p0({"id": "q", "question": question}, p0, None, trace)
+        self.assertEqual((final["type"], branch), ("abstain", "p0_doubted"))
+
     def test_a_checked_p0_answer_stands_when_the_llm_agrees_or_has_none(self):
         self.assertEqual(self._run({"id": "q", "type": "number", "answer": 100}), (
             {"id": "q", "type": "number", "answer": 100}, "p0_agreed"))
@@ -985,14 +1002,21 @@ class ConsensusTests(unittest.TestCase):
 class IntentLLMTests(unittest.TestCase):
     """A P0 answer the intent view doubts is kept only when the parser reads the same value."""
 
-    def _run(self, llm_answer, asked_before=None):
+    def _run(self, llm_answer, asked_before=None, status_record=(10, 6)):
         from types import SimpleNamespace
         from unittest import mock
         from datamate import pipeline as pl
+        from datamate.guard.llm_trust import LLMTrust
         pipeline = object.__new__(pl.Pipeline)
         pipeline.policy, pipeline.parser = "router", object()
+        pipeline.llm_trust = LLMTrust({"dpc:value:order_count": list(status_record)})
         calls = []
-        pipeline._llm = lambda question, normalized, ws, trace: calls.append(1) or llm_answer
+
+        def ask(question, normalized, ws, trace):
+            calls.append(1)
+            trace.llm_status = "dpc:value:order_count"
+            return llm_answer
+        pipeline._llm = ask
         trace = pl.Trace(normalized="so don hang quy 1", p0_reason="§1/§2 số lượng đơn hàng",
                          final_branch="p0", llm=asked_before)
         doubt = SimpleNamespace(disagrees=lambda q, reason, shop=None: "intent_view: asked like 'x'")
@@ -1009,6 +1033,10 @@ class IntentLLMTests(unittest.TestCase):
         for llm in ({"id": "q", "type": "number", "answer": 37}, {"id": "q", "type": "abstain"}):
             final, branch, _ = self._run(llm)
             self.assertEqual((final["type"], branch), ("abstain", "intent_view"))
+
+    def test_a_trusted_parser_value_replaces_the_doubted_answer(self):
+        final, branch, _ = self._run({"id": "q", "type": "number", "answer": 37}, status_record=(10, 9))
+        self.assertEqual((final["answer"], branch), (37, "intent_llm_over_p0"))
 
     def test_a_parser_already_asked_is_not_asked_again(self):
         final, branch, calls = self._run({"id": "q", "type": "number", "answer": 120}, asked_before={"raw": {}})

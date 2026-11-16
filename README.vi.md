@@ -72,7 +72,8 @@ hiệu hay kích cỡ của mặt hàng, các dòng phí.
 Solver cho các dạng câu của rulebook (§1–§9): doanh thu, đơn hàng và đơn huỷ, lãi, tỉ trọng
 và % thay đổi, xếp hạng, ca, hình thức thanh toán và kênh bán, số lượng bán, đơn giá, tồn và
 giá trị tồn, lô và hạn dùng, công nợ khách, thuốc kê đơn. Mỗi đáp án kèm lý do nêu nhánh đã
-tính ra nó. Khi không solver nào trả lời, `router/template_router.py` tìm câu train gần nhất
+tính ra nó. Khách "mua nhiều nhất" mà câu không nói gì tới tiền thì xếp theo số đơn; "nhiều
+tiền", "chi tiêu" thì xếp theo tiền. Khi không solver nào trả lời, `router/template_router.py` tìm câu train gần nhất
 có cùng các ô (kỳ, tên…) và P0 thử theo cách viết đó. `llm/canonicalizer.py` (adapter `canon`)
 viết lại câu đáng ngờ (còn chữ không đọc được, có chữ vừa sửa lỗi gõ, mất dấu) và P0 chạy lại
 trên câu viết lại nếu nó giữ nguyên mọi con số và mọi từ có nghĩa.
@@ -97,7 +98,8 @@ cũng được đưa cho parser. Đó là mô hình logistic trên các dấu hi
 viết lại câu, và nhất là các chữ mà solver chưa từng gặp trong đáp án đúng ở hai shop train khác
 ("trung bình mỗi đơn" hỏi một solver chỉ biết cộng tổng doanh thu). Nó được học kiểu chừa từng
 shop ra trên đáp án P0 của các bộ train (`training_code/p0_confidence.py`); khoảng 1–2% đáp án
-đáng tin bị kiểm thêm. `DATAMATE_P0_CONFIDENCE=0` để tắt.
+đáng tin bị kiểm thêm. `DATAMATE_P0_CONFIDENCE=0` để tắt. Nếu parser khi đó không trả lời và
+độ tin cậy dưới 0.5 thì đáp án P0 bị bỏ trống chứ không gửi một mình.
 
 ### 7. LLM parser (`src/datamate/llm/`, `src/datamate/engine/`)
 
@@ -127,7 +129,8 @@ bất đồng còn lại. Ngoài ra thì `abstain`.
 - `guard/intent_view.py`: khi P0 trả lời một mình, một bộ mã hoá câu được huấn luyện để đặt câu
   nhiễu vào đúng chỗ của câu viết sạch (kiểu JEPA, xem mục 2) tìm các câu train gần nhất; nếu
   không câu nào hỏi loại đáp án P0 đưa ra thì hỏi parser, và đáp án P0 chỉ được giữ khi parser
-  ra cùng giá trị.
+  ra cùng giá trị. Parser ra giá trị khác thì thay P0 nếu trạng thái engine đó chính xác từ 80%
+  trở lên trên các shop train; còn lại bỏ trống.
 - `one_name`: câu hỏi một tên thì trả một tên; danh sách vẫn là danh sách (§9).
 - `guard/answer_guard.py`: kiểu và định dạng theo §9, không bao giờ nộp danh sách rỗng.
 

@@ -205,6 +205,12 @@ class SolverTests(unittest.TestCase):
         self.assertEqual(family("09/2025 ai dat nhieu don nhat?"), "most_orders_customer")
         self.assertEqual(family("Th1/2026 khách nào mua nhiềuđơn nhất tiệm vậy?"), "most_orders_customer")
         self.assertNotEqual(family("mai mua nhieu don nhat"), "most_orders_customer")
+        # buying "the most" with no money word is buying most often; money says so
+        self.assertEqual(family("cho hỏi khách nào mua nhiều nhất tháng 1/2026 nhỉ?"), "most_orders_customer")
+        self.assertEqual(family("tuần này ai mua hàng nhiều nhất vậy anh?"), "most_orders_customer")
+        for money in ("Tuần rồi ai mua hàng nhiều tiền nhất?", "khách nào chi tiêu nhiều nhất tháng 8",
+                      "khách nào mua nhiều tiền nhất tháng 7"):
+            self.assertNotEqual(family(money), "most_orders_customer")
 
     def test_months_written_any_way_and_spans(self):
         from datamate.solvers.sequence_solvers import asked_months

@@ -1053,7 +1053,12 @@ class SemanticPlanner:
             # D1. Customer Ranking
             if any(k in q_clean for k in ["khach", "ai_mua", "chi_tieu"]):
                 try:
-                    is_by_order = any(k in q_clean for k in ["so_don", "nhieu_lan", "tinh_theo_so_don", "mua_nhieu_lan", "may_lan", "so_lan"])
+                    # by orders: "số đơn", "nhiều đơn", or buying "nhiều nhất" with no money word
+                    is_by_order = any(k in q_clean for k in ["so_don", "nhieu_lan", "tinh_theo_so_don", "mua_nhieu_lan", "may_lan", "so_lan",
+                                                             "mua_nhieu_don", "co_nhieu_don", "nhieu_don_nhat", "nhieu_don_hang_nhat",
+                                                             "nhieu_bill_nhat", "nhieu_hoa_don_nhat"]) or (
+                        any(k in q_clean for k in ["mua_nhieu_nhat", "mua_hang_nhieu_nhat"])
+                        and not any(k in q_clean for k in ["tien", "chi_tieu", "chi_nhieu", "doanh"]))
                     order_clause = "COUNT(DISTINCT _order_id) DESC, _customer ASC" if is_by_order else "total_rev DESC, _customer ASC"
                     rows = ws.duckdb_conn.execute(f"""
                         SELECT _customer, SUM(_amount) as total_rev

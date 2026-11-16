@@ -155,6 +155,8 @@ COLLOCATION_RULES: tuple[tuple[re.Pattern[str], str], ...] = (
     # Product expressions
     (re.compile(r"\bsan\s+phan\b", re.IGNORECASE), "sản phẩm"),
     (re.compile(r"\bsan\s+phamm\b", re.IGNORECASE), "sản phẩm"),
+    # "dn hàng": "đơn hàng" with a letter dropped ("dn" alone may be "doanh nghiệp")
+    (re.compile(r"\bdn\s+(?=h[aà]ng\b)", re.IGNORECASE), "đơn "),
     (re.compile(r"\bmat\s+hnag\b", re.IGNORECASE), "mặt hàng"),
     (re.compile(r"\bmat\s+han\b", re.IGNORECASE), "mặt hàng"),
     # Order expressions ("o đờ" is "order"; unmarked "o do" is "ở đó", so only the marked spellings)

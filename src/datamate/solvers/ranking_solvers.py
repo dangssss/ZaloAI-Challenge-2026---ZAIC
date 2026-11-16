@@ -98,14 +98,20 @@ def family(question: str) -> Optional[str]:
     # thu (§1)".  That is total revenue, NOT the average order value — the AOV
     # ranking belongs to "khách sộp nhất" alone and only among customers with >= 3
     # orders.  Conflating the two picks a big single order over a year of buying.
-    # "ai mua nhiều đơn nhất" asks the customer without the word "khách"; "nhiềuđơn" typed glued
+    # "ai mua nhiều đơn nhất" asks the customer without the word "khách"; "nhiềuđơn" typed glued.
+    # "khách nào mua nhiều nhất" names no money: buying the most is buying most often, as
+    # "bán nhiều nhất" is by quantity, never by money (§3, §5); money says "nhiều tiền", "chi tiêu".
+    # Every customer ranking of the train and public questions names its measure.
+    if re.search(r"(?:khach|\bai)( la khach)? (nao )?(mua|dat) (hang )?(nhieu|nhiu) nhat", q) and \
+            not re.search(r"\b(?:tien|chi|tieu|doanh)\b", q):
+        return "most_orders_customer"
     if re.search(r"(?:khach|\bai)( la khach)? (nao )?(mua|dat) (nhieu|nhiu) ?(don|hoa don|bill)( hang)? nhat|"
                  r"khach (nao )?(co )?(nhieu|nhiu) ?(don|bill)( hang)? nhat|"
                  r"(nhieu|nhiu) ?don( hang)? nhat.*khach|khach.*(nhieu|nhiu) ?don( hang)? nhat", q):
         return "most_orders_customer"
     if re.search(r"khach sop nhat|khach nao sop|ong lon nhat", q):
         return "richest_customer"
-    if re.search(r"khach mua nhieu tien nhat|khach mua nhieu nhat|khach nao mua nhieu tien|"
+    if re.search(r"khach mua nhieu tien nhat|khach nao mua nhieu tien|"
                  r"khach chi nhieu nhat|khach nao chi nhieu", q):
         return "top_spender"
     if re.search(r"khach (trung thanh|quen) nhat|trung thanh nhat|khach (nao )?(ghe )?mua nhieu ngay nhat|nhieu ngay (co )?mua nhat", q):

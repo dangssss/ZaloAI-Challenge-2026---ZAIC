@@ -81,6 +81,9 @@ CROSS_CHECK = True
 # A P0 answer the intent view doubts is asked of the parser before it is withheld: the same
 # value from the parser's own reading of the question keeps it. DATAMATE_INTENT_LLM=0: withheld.
 INTENT_LLM = os.environ.get("DATAMATE_INTENT_LLM", "1") != "0"
+# The parser's own answer replaces a P0 answer the intent view doubts when its engine status
+# was right this often on the train shops (resources/llm_trust.json).
+INTENT_LLM_PRECISION = 0.8
 # Also checked: a trusted P0 answer to a question with a word nothing could read, and one that
 # canon's rewrite gave in place of P0's own answer. When the parser reads such a question it
 # agreed with P0's right answers ~99 % of the time on the wild sets. DATAMATE_READ_CHECK=0: off.
@@ -88,6 +91,9 @@ READ_CHECK = os.environ.get("DATAMATE_READ_CHECK", "1") != "0"
 # Also checked: a trusted P0 answer the per-question confidence (guard/p0_confidence.py) puts
 # below its threshold. It is computed from the trace, no LLM call. DATAMATE_P0_CONFIDENCE=0: off.
 CONFIDENCE = Confidence.load() if os.environ.get("DATAMATE_P0_CONFIDENCE", "1") != "0" else None
+# Below this confidence a P0 answer the LLM could not confirm is withheld: out of shop on the
+# train sets, P0 answers under 0.5 were right 6 times of 47 (0.5-0.6: 16 of 27).
+P0_ALONE_FLOOR = 0.5
 # What a shop sold or how many orders it had: a flow over a period. The rulebook has no
 # default period, and no train question asks one without a period; P0 answering it over
 # all the data read the question's period nowhere ("30 ngày gần đê", "số đơn hoom ngày nay").
@@ -362,6 +368,14 @@ class Pipeline:
             if llm.get("type") not in (None, "abstain") and not disagree(final, llm):
                 trace.final_branch = "intent_llm_agreed"
                 return final
+            # The view doubts P0 and the parser read another value: the parser's answer stands
+            # when its engine status was right often on train (7 of 8 such answers on the train
+            # sets, where P0 was wrong every time).
+            precision = self.llm_trust.precision(trace.llm_status)
+            if llm.get("type") not in (None, "abstain", "unanswerable") and precision is not None \
+                    and precision >= INTENT_LLM_PRECISION:
+                trace.final_branch = "intent_llm_over_p0"
+                return llm
         trace.final_branch = "intent_view"
         return OutputFormatter.format(question["id"], "abstain", None, why)
 
@@ -409,6 +423,7 @@ class Pipeline:
             missed += [f"word {w}" for w in trace.extra.get("unread_words", [])]
             if "canonicalized over" in str(trace.p0_reason or ""):
                 missed.append("rewrite over P0")
+        sure = None
         if CROSS_CHECK and CONFIDENCE is not None:
             sure = CONFIDENCE.probability(self._confidence_signs(question, p0, trace))
             trace.extra["p0_confidence"] = round(sure, 4)
@@ -423,6 +438,8 @@ class Pipeline:
         if llm.get("type") in ("abstain", "unanswerable"):
             if item:  # the whole shop's value for a question about one item is no answer to it
                 return OutputFormatter.format(question["id"], "abstain", None), "p0_item_unread"
+            if sure is not None and sure < P0_ALONE_FLOOR:  # no second voice for a likely wrong answer
+                return OutputFormatter.format(question["id"], "abstain", None), "p0_doubted"
             return p0, "p0"
         if not disagree(p0, llm):
             return p0, "p0_agreed"
