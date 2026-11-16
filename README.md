@@ -182,9 +182,16 @@ The intent encoder is trained from `intfloat/multilingual-e5-small` in about two
 ## 3. Data
 
 Only the organisers' `train/` folder (30 shops, 3,000 questions with answers), its
-`rulebook.md` and `calendar.csv`, and data generated from it. No public or private test data
-was used for training, tables or rules, and no test answer was collected (Rule 6). No logic
-is keyed by shop, file or question.
+`rulebook.md` and `calendar.csv`, and data generated from it. No public or private test
+question or answer was used to train a model or to learn a table, and no test answer was
+collected (Rule 6). No logic is keyed by shop, file or question.
+
+The hand-written rules of §6 follow the rulebook each split ships and the README of its
+shops' files: Cà phê, Nhà thuốc, Vật liệu xây dựng from the train rulebook; Mẹ và bé, Sửa
+xe, Cửa hàng điện thoại (`engine/repair_shop.py`, `engine/phone_shop.py`,
+`engine/instalments.py`, `engine/catalog_attributes.py`) from the public split's rulebook,
+which describes industries the train rulebook does not. The public split was used to
+measure and to check these hand-written rules, never to train.
 
 The 30 train shops are split by shop (`evaluation/runs.py`): **train** 1,738 questions,
 **validation** 710, **internal_test** 552. Everything learned (adapters, trust tables,

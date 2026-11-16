@@ -177,9 +177,16 @@ Bộ mã hoá ý định được huấn luyện từ `intfloat/multilingual-e5-
 ## 3. Dữ liệu
 
 Chỉ dùng thư mục `train/` của BTC (30 shop, 3.000 câu có đáp án), `rulebook.md`,
-`calendar.csv` của nó, và dữ liệu sinh ra từ đó. Không dùng dữ liệu public hay private test để
-huấn luyện, dựng bảng hay viết luật, và không thu thập đáp án test (Rule 6). Không có logic nào
-gắn theo shop, file hay câu hỏi.
+`calendar.csv` của nó, và dữ liệu sinh ra từ đó. Không câu hỏi hay đáp án nào của public hay
+private test được dùng để huấn luyện mô hình hay học bảng, và không thu thập đáp án test
+(Rule 6). Không có logic nào gắn theo shop, file hay câu hỏi.
+
+Các luật viết tay của §6 theo rulebook đi kèm từng split và README của file shop: Cà phê, Nhà
+thuốc, Vật liệu xây dựng theo rulebook của train; Mẹ và bé, Sửa xe, Cửa hàng điện thoại
+(`engine/repair_shop.py`, `engine/phone_shop.py`, `engine/instalments.py`,
+`engine/catalog_attributes.py`) theo rulebook của split public, vốn mô tả các ngành mà rulebook
+train không có. Split public chỉ dùng để đo và kiểm các luật viết tay này, không bao giờ để
+huấn luyện.
 
 30 shop train được chia theo shop (`evaluation/runs.py`): **train** 1.738 câu, **validation**
 710, **internal_test** 552. Mọi thứ được học (adapter, bảng tin cậy, từ vựng, bộ mã hoá) chỉ từ

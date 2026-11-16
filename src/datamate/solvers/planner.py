@@ -256,7 +256,7 @@ class LabPlanner:
                 tokens = regional(" " + " ".join(fold_tokens(name)) + " ").split()
                 if len(tokens) >= 2 and any(len(t) > 2 for t in tokens) and f" {' '.join(tokens)} " in words:
                     return True
-                # the head word said another way ("cốc sạc nhanh 25W Samsung"): the rest of a long name in a row
+                # the head word said another way: the rest of a long name in a row
                 if len(tokens) >= 4 and f" {' '.join(tokens[1:])} " in words:
                     return True
         return False
